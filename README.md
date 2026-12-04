@@ -142,6 +142,7 @@ En la carpeta del paquete, después de analizarlo:
 | `db/paquete.json` | lo que vale para todo el paquete: régimen, fecha de solicitud, inventario de archivos |
 | `db/manifiesto.json` | qué documento es cada página |
 | `db/extraido/`, `db/evaluado/` | lo que escribió cada lector, antes de fundirse en las fichas |
+| `db/gapev/padron.json` | el padrón social de GAPEV, cuando se importó, para cruzarlo contra el núcleo declarado |
 | `informe.md` | el resumen del paquete, cuando se pide |
 
 Lo que va al Gestor y a la cooperativa son **las observaciones**, que la analista
