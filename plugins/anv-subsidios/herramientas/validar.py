@@ -628,12 +628,24 @@ def validar_manifiesto(doc):
             problemas.append(f"manifiesto  {ruta}: es de cooperativa y trae socio")
         if a.get("nivel") == "socio" and a.get("socio") is None:
             problemas.append(f"manifiesto  {ruta}: es de socio y no dice cuál")
-        # El modelo o sigue la tabla, o se explica. Un ruteo silencioso no se
-        # puede auditar ni calibrar.
+        # Que modelo leyo el archivo o coincide con la tabla, o se explica. Ya
+        # no es una prediccion que se puede contradecir: el `modelo` del
+        # manifiesto derivado es QUIEN LEYO DE HECHO. Asi que lo que se audita
+        # es lo unico que importa para la plata y para la calidad: un archivo
+        # que la tabla manda al modelo caro y que leyo uno barato, sin decir por
+        # que. El caso al revés —la tabla dice barato y lo leyo el caro— no es
+        # un problema de lectura sino de costo, y lo reporta el derivador con el
+        # reparto, que es donde se ve si vale la pena.
         esperado = modelo_de(tipo)
-        if a.get("modelo") and a["modelo"] != esperado and not a.get("excepcion"):
-            avisos.append(f"manifiesto  {ruta}: usa {a['modelo']} y la tabla dice "
-                          f"{esperado}, sin decir por qué (falta `excepcion`)")
+        orden = {"haiku": 0, "sonnet": 1, "opus": 2}
+        usado = a.get("modelo")
+        if (usado and usado != esperado
+                and orden.get(usado, 1) < orden.get(esperado, 1)
+                and not a.get("excepcion")):
+            avisos.append(f"manifiesto  {ruta}: lo leyó {usado} y la tabla lo manda a "
+                          f"{esperado}, sin decir por qué (falta `excepcion`). Si vino "
+                          f"impreso, eso es la excepción y hay que escribirla: es el "
+                          f"único insumo para calibrar la tabla")
         # La excepcion tiene que ser coherente con lo que el propio agente dijo
         # del archivo. Paso en COVIMA 90: un F21 con `naturaleza: manuscrito` y
         # la excepcion «F21 impreso, no manuscrito» para bajarlo a sonnet. Los
@@ -660,26 +672,170 @@ def validar_manifiesto(doc):
     return problemas, avisos, notas
 
 
-def grupos_de(manifiesto):
-    """Las tandas de extraccion: una por (unidad x modelo).
+# ---------------------------------------------------------------- el disco
+# Lo que sigue mira el disco en vez de creerle a un agente. Vivia en
+# `fusionar-manifiesto.py`, que era quien chequeaba la cobertura al fundir los
+# trozos del clasificador; desde que clasificar y extraer son un solo acto, el
+# chequeo se hace ANTES —cuando el lector valida su fragmento, con las paginas
+# todavia en contexto— asi que las funciones suben aca, donde las ve todo el
+# mundo: `validar.py` ya lo importan como modulo `estado-paquete.py`,
+# `cobertura-datos.py` y los fusionadores.
 
-    Es deterministico, asi que lo hace un script y no un agente. Agrupar por
-    modelo —y no un agente por documento— deja ~2 agentes por socio en vez de 7,
-    con el mismo ruteo: medido, el 92% de los archivos van a sonnet y el 7% a
-    opus, y los manuscritos se concentran en cuatro tipos de documento.
+RUIDO = ("Thumbs.db",)
+
+# Lo que se puede legitimamente leer. El `.xlsx` no es un descuido: el Cuadro de
+# Division de Cuotas TIENE que ser un xlsx de verdad —C16 observa si llega como
+# PDF o escaneo— asi que es un documento, no ruido. Medido: el corpus tiene tres
+# Cuadros en .xlsx, y con el filtro viejo —solo .jpg— el primer paquete de
+# usuarios habria dicho que su Cuadro «no existe».
+CLASIFICABLE = (".jpg", ".xlsx")
+
+
+def es_original_con_renders(p: pathlib.Path):
+    """Un PDF cuyas paginas ya estan renderizadas al lado: es el origen, no un
+    documento.
+
+    Vale aunque no viva en `PDFsORI/`: COVIDECO 1 lo deja suelto en `DOCS/` y un
+    clasificador lo tomo por un Acta mas. Leerlo hace que el mismo documento se
+    lea —y ahora, con el merge, se EXTRAIGA— dos veces: una por el PDF y otra
+    por sus renders, y las dos copias caen en el mismo tipo.
     """
-    g = {}
-    for a in manifiesto.get("archivos") or []:
-        unidad = "cooperativa" if a.get("nivel") == "cooperativa"             else f"socio-{a.get('socio')}"
-        clave = (unidad, a.get("modelo") or modelo_de(a.get("documento")))
-        d = g.setdefault(clave, {"unidad": unidad, "modelo": clave[1],
-                                 "documentos": set(), "archivos": 0})
-        d["documentos"].add(a.get("documento"))
-        d["archivos"] += 1
-    return sorted(({"unidad": v["unidad"], "modelo": v["modelo"],
-                    "documentos": sorted(x for x in v["documentos"] if x),
-                    "archivos": v["archivos"]} for v in g.values()),
-                  key=lambda x: (x["unidad"] != "cooperativa", x["unidad"], x["modelo"]))
+    if p.suffix.lower() != ".pdf":
+        return False
+    return any(p.parent.glob(p.stem + "-[0-9][0-9][0-9][0-9].jpg"))
+
+
+def renders_del_paquete(raiz: pathlib.Path):
+    """Lo que de verdad hay en disco para leer, relativo a la raiz."""
+    out = set()
+    for p in pathlib.Path(raiz).rglob("*"):
+        if p.is_dir() or p.suffix.lower() not in CLASIFICABLE:
+            continue
+        rel = p.relative_to(raiz).as_posix()
+        if rel.startswith("db/") or "/PDFsORI/" in rel or p.name in RUIDO:
+            continue
+        # `<pagina>-limpio.jpg` es la MISMA pagina renderizada sin anotaciones,
+        # para que el lector compare y vea que se dibujo encima. No es una
+        # pagina mas: contarla la dejaria eternamente «sin leer».
+        if p.stem.endswith("-limpio"):
+            continue
+        out.add(rel)
+    return out
+
+
+def originales_del_paquete(raiz: pathlib.Path):
+    """Los PDF que son origen de renders, relativos a la raiz."""
+    out = set()
+    for p in pathlib.Path(raiz).rglob("*.pdf"):
+        rel = p.relative_to(raiz).as_posix()
+        if rel.startswith("db/") or not es_original_con_renders(p):
+            continue
+        out.add(rel)
+    return out
+
+
+def unidad_de_ruta(rel: str):
+    """A que unidad pertenece una pagina, POR CARPETA.
+
+    Ojo con para que sirve: esto NO es el nivel del documento —un Acta de
+    Asamblea dentro de `12/Obs/` es de cooperativa aunque viva en la carpeta del
+    socio 12— y se usa SOLO para cobertura, o sea para contar que ninguna pagina
+    del disco quede sin leer. Para decidir el nivel hay que haber leido la
+    pagina, y eso no lo puede hacer un script.
+
+    Se puede usar para eso porque esta medido: de los 1.866 archivos de los
+    manifiestos del corpus, 0 tienen la carpeta discrepando de la unidad que se
+    les asigno. Y sirve en los tres layouts, porque hasta el preclasificado
+    —COVICELAM, con su `Socio N - Nombre - Vivienda M/` adentro— tiene el numero
+    de socio en la carpeta de primer nivel.
+    """
+    cab = (rel or "").split("/")[0]
+    return f"socio-{int(cab)}" if re.fullmatch(r"\d{1,3}", cab) else "cooperativa"
+
+
+def docs_sin_paginas():
+    """Las claves que el diccionario declara SIN papel en la carpeta.
+
+    `bps` es un cuadro de control —que mayor de 18 presento que respaldo— y el
+    papel vive en `bps_hln`, `bps_negativo` o `bps_consulta_actividad`; un recibo
+    de pago del BPS es un ingreso y va en `recibos`. Fallo en 7 unidades, y con
+    el merge el dano es mayor: el lector ya no solo rutea a `bps`, EXTRAE ahi, y
+    entonces `cobertura-datos.py` lo cuenta como documento presentado y dice que
+    la extraccion alcanza — con la Liquidacion Presuntiva perdida.
+    """
+    return {k for k, v in (DOCUMENTOS or {}).items() if v.get("sin_paginas")}
+
+
+# Los fragmentos de las corridas anteriores, cuando el nombre del archivo era el
+# modelo y no la etapa. Se reconocen para que un paquete ya extraido no aparezca
+# como pendiente: `estado-paquete.py` es el unico lugar que decide que falta, y
+# no puede pedir trabajo que ya esta hecho.
+ETAPAS_VIEJAS = ("sonnet.json", "opus.json", "haiku.json")
+
+
+def diferidos_de(fragmento):
+    """Los documentos que un fragmento de lectura reconocio y NO leyo."""
+    return [d for d in (fragmento.get("diferidos") or []) if isinstance(d, dict)]
+
+
+def _leer(f: pathlib.Path):
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def grupos_de(raiz):
+    """Las tandas de lectura de un paquete, derivadas del DISCO.
+
+    Antes salian del manifiesto, con una tanda por (unidad x modelo), porque el
+    ruteo era una precondicion: habia que saber que documento era cada pagina
+    para elegirle el modelo. Eso costaba una pasada de vision entera que el
+    extractor despues repetia, y producia un reparto medido en 91,7% sonnet y
+    6,6% opus — casi constante.
+
+    Ahora hay una tanda de `lectura` por unidad, y una de `diferidos` SOLO si la
+    lectura dejo algo diferido. Las dos cosas salen del disco: las unidades del
+    inventario y las paginas de la carpeta. Lo que hace derivable «falta la
+    pasada opus de la unidad N» es que el fragmento de lectura declara
+    `diferidos` siempre, vacio incluido: si esta vacio no se genera grupo, asi
+    que una unidad sin manuscritos no espera a nadie. Con el ruteo predicho eso
+    no se podia expresar — el grupo `<unidad>/opus` existia o no segun lo que un
+    clasificador hubiera adivinado.
+    """
+    raiz = pathlib.Path(raiz)
+    db = raiz / "db"
+    inv = _leer(db / "paquete.json").get("inventario") or {}
+
+    paginas = {}
+    for r in renders_del_paquete(raiz):
+        paginas[unidad_de_ruta(r)] = paginas.get(unidad_de_ruta(r), 0) + 1
+
+    unidades = ["cooperativa"] + [f"socio-{n}" for n in (inv.get("socios") or [])]
+    # Una unidad con paginas en disco que el inventario no nombra va igual: el
+    # inventario puede estar desfasado, y una pagina que nadie lee es el peor
+    # modo de falla del pipeline.
+    unidades += sorted(u for u in paginas if u not in unidades)
+
+    out = []
+    for u in unidades:
+        carpeta = db / "extraido" / u
+        lectura = carpeta / "lectura.json"
+        hecho = lectura.exists() or any((carpeta / v).exists() for v in ETAPAS_VIEJAS)
+        out.append({"unidad": u, "etapa": "lectura",
+                    "modelo": MODELOS.get("por_defecto", "sonnet"),
+                    "documentos": [], "archivos": paginas.get(u, 0),
+                    "hecho": hecho})
+        dif = diferidos_de(_leer(lectura)) if lectura.exists() else []
+        if dif:
+            out.append({"unidad": u, "etapa": "diferidos", "modelo": "opus",
+                        "documentos": sorted({d.get("documento") for d in dif
+                                              if d.get("documento")}),
+                        "archivos": sum(len(d.get("archivos") or []) for d in dif),
+                        "hecho": (carpeta / "diferidos.json").exists()})
+    return sorted(out, key=lambda x: (x["unidad"] != "cooperativa", x["unidad"],
+                                      x["etapa"] != "lectura"))
 
 
 def validar_paquete(doc):
@@ -710,6 +866,13 @@ def validar_paquete(doc):
     return problemas, avisos, notas
 
 
+# Lo que un fragmento de lectura puede traer. Es la lista blanca que
+# `validar()` aplica y que `fusionar-extraido.py` tiene que fundir: las dos
+# tienen que decir lo mismo, porque lo que una deja pasar y la otra no, se
+# pierde entre la validacion y la ficha.
+CLAVES_FRAGMENTO = ("documentos", "archivos_sin_ubicar", "diferidos",
+                    "sin_clasificar", "avisos", "modelo_usado")
+
 IDENT_OK = ("cooperativa", "departamento", "regimen", "mes_carga",
             "socio", "vivienda", "primera_vez", "fecha_solicitud")
 
@@ -738,6 +901,76 @@ def rutas_del_manifiesto(db: pathlib.Path):
     return out
 
 
+def paginas_sin_cuenta(raiz):
+    """{unidad: [(ruta, documento|None)]} — paginas en DISCO que nadie contabilizo.
+
+    Vivia duplicada en `estado-paquete.py` y en `cobertura-datos.py`, con la
+    misma logica escrita dos veces; esta aca porque los dos importan este modulo
+    y porque dos copias de un invariante terminan diciendo cosas distintas.
+
+    Una pagina esta contabilizada si pasa cualquiera de estas cuatro cosas, y
+    las cuatro son respuestas:
+      - una ficha la reclama (la leyeron),
+      - un fragmento la difirio (la reconocieron y la va a leer la pasada cara),
+      - un fragmento la dejo en `sin_clasificar` (el catalogo no la declara),
+      - el manifiesto la dejo en `sin_clasificar` (idem, en las corridas que
+        tenian una etapa de clasificacion aparte).
+
+    Lo que queda afuera de las cuatro es el peor modo de falla del pipeline: la
+    pagina llego y la ficha dice que ese documento no existe. Paso de verdad y
+    los tres guardias lo aprobaron — `--estricto` dio ✓, la compuerta de
+    cobertura dijo «la extraccion alcanza» contando la Historia Laboral entre
+    los documentos no presentados, y cuatro controles derivaron a la analista
+    con el hallazgo «no hay bps_hln en la ficha». Las paginas estaban en disco.
+
+    SOLO cuenta unidades que ya tienen ficha: una unidad sin ficha tiene todas
+    sus paginas sin reclamar y eso no es una perdida, es trabajo que no se hizo
+    —y eso ya lo dice el renglon `siguiente:`—. Sin esa distincion, un paquete a
+    mitad de camino reporta 652 paginas «perdidas» y el aviso deja de significar
+    nada.
+    """
+    raiz = pathlib.Path(raiz)
+    db = raiz / "db"
+    en_disco = renders_del_paquete(raiz)
+    if not en_disco:
+        return {}
+
+    reclamadas, con_ficha = set(), set()
+    for f in sorted(db.glob("*.json")):
+        if f.name in ("paquete.json", "manifiesto.json"):
+            continue
+        doc = _leer(f)
+        if not doc:
+            continue
+        con_ficha.add(f.stem)
+        reclamadas |= rutas_reclamadas(doc)
+
+    apartadas = set()
+    ext = db / "extraido"
+    if ext.is_dir():
+        for f in sorted(ext.glob("*/*.json")):
+            frag = _leer(f)
+            if not frag:
+                continue
+            apartadas |= {x["ruta"] for x in (frag.get("sin_clasificar") or [])
+                          if isinstance(x, dict) and x.get("ruta")}
+            apartadas |= rutas_diferidas(frag)
+    man = _leer(db / "manifiesto.json")
+    apartadas |= {x["ruta"] for x in (man.get("sin_clasificar") or [])
+                  if isinstance(x, dict) and x.get("ruta")}
+    # De que documento es cada ruta, para el detalle. Sale del manifiesto si
+    # esta; si no, la ruta sola alcanza para ir a mirarla.
+    de_que = {a["ruta"]: a.get("documento") for a in (man.get("archivos") or [])
+              if isinstance(a, dict) and a.get("ruta")}
+
+    out = {}
+    for ruta in sorted(en_disco - reclamadas - apartadas):
+        unidad = unidad_de_ruta(ruta)
+        if unidad in con_ficha:
+            out.setdefault(unidad, []).append((ruta, de_que.get(ruta)))
+    return out
+
+
 def rutas_reclamadas(ficha):
     """Las rutas que una ficha o un fragmento dice haber leido o no ubicado."""
     out = set()
@@ -755,40 +988,91 @@ def rutas_reclamadas(ficha):
     return out
 
 
-def paginas_perdidas(fragmento, p_ruta):
-    """Rutas que el manifiesto le asigno a este fragmento y el fragmento no trae.
+def rutas_diferidas(fragmento):
+    """Las rutas que un fragmento reconocio y difirio a la pasada cara."""
+    out = set()
+    for d in diferidos_de(fragmento):
+        for a in (d.get("archivos") or []):
+            if isinstance(a, dict) and a.get("ruta"):
+                out.add(a["ruta"])
+    return out
 
-    El peor modo de falla del pipeline, y no es teorico: un clasificador puso 29
-    paginas seguidas de un socio como `servicios`, el extractor leyo el grupo y
-    no reclamo cuatro de ellas —dos Historias Laborales Nominadas—, y la ficha
+
+def paginas_sin_cubrir(fragmento, p_ruta):
+    """Paginas que estan en DISCO, en la carpeta de esta unidad, y que el
+    fragmento no nombra en ningun lado.
+
+    El peor modo de falla del pipeline, y no es teorico: 29 paginas seguidas de
+    un socio se clasificaron como `servicios`, el extractor leyo el grupo y no
+    reclamo cuatro de ellas —dos Historias Laborales Nominadas—, y la ficha
     quedo diciendo que ese documento no habia llegado. `--estricto` la aprobo,
     `cobertura-datos.py` dijo que la extraccion alcanzaba, y cuatro controles
-    derivaron a la analista con el hallazgo «no hay bps_hln en la ficha».
+    derivaron a la analista con el hallazgo «no hay bps_hln en la ficha». Las
+    paginas estaban en disco, con 0,95 de confianza.
 
-    Las paginas estaban en disco, clasificadas con 0,95 de confianza. Si nadie
-    hubiera leido el informe del extractor, la analista le habria pedido a la
-    cooperativa un documento que ya estaba en la carpeta.
+    Compara contra el disco y no contra el manifiesto, por dos razones medidas:
 
-    Es exacto, no heuristico: una ruta clasificada esta reclamada o no esta.
+    1. Contra el manifiesto el guardia se APAGA SOLO cuando no hay con que
+       comparar, y la version anterior lo hacia en silencio (`if not asignadas:
+       return []`, mas un filtro por modelo). Un guardia que se apaga callado es
+       peor que ninguno. El disco no tiene estado de apagado: la carpeta existe
+       o la unidad no existe.
+    2. Una pagina que NADIE nombro no estaba en el manifiesto, asi que el
+       guardia viejo no la veia — la veia recien el fusionador, despues de
+       pagar todos los fragmentos. Contra el disco, un solo invariante tapa los
+       dos agujeros.
+
+    Es exacto, no heuristico: una pagina del disco esta nombrada o no esta.
     """
-    # `db/extraido/<unidad>/<modelo>.json`: db esta DOS niveles arriba,
-    # igual que en `identificacion_del_paquete()`.
-    db = p_ruta.parents[2]
-    unidad, modelo = p_ruta.parent.name, p_ruta.stem
-    asignadas = {r for r, (u, m, _) in rutas_del_manifiesto(db).items()
-                 if u == unidad and m == modelo}
-    if not asignadas:
-        return []                 # sin manifiesto no se puede comparar
-    faltan = sorted(asignadas - rutas_reclamadas(fragmento))
+    # `<raiz>/db/extraido/<unidad>/<etapa>.json`
+    if len(p_ruta.parents) < 4:
+        return []
+    raiz, unidad = p_ruta.parents[3], p_ruta.parent.name
+
+    # Un fragmento cuyo nombre es un MODELO viene de la arquitectura de dos
+    # pasadas, donde la cobertura era por (unidad x modelo): ese fragmento
+    # legitimamente cubria una parte de la carpeta, asi que compararlo contra la
+    # carpeta entera inventaria paginas faltantes. No se chequea, y `validar()`
+    # lo dice en un aviso — no en silencio, que es el modo de falla que esta
+    # funcion existe para no repetir.
+    if p_ruta.name in ETAPAS_VIEJAS:
+        return []
+
+    # La pasada de diferidos cubre SOLO lo que le difirio la de lectura, no la
+    # carpeta entera: pedirle el resto seria pedirle que lea lo que ya se leyo.
+    if p_ruta.stem == "diferidos":
+        lect = p_ruta.with_name("lectura.json")
+        if not lect.exists():
+            return ["perdidas  hay un fragmento de diferidos y no hay `lectura.json` "
+                    "al lado: la lista de diferidos sale de la pasada de lectura, "
+                    "asi que no se puede saber que te tocaba."]
+        pedidas = rutas_diferidas(_leer(lect))
+        faltan = sorted(pedidas - rutas_reclamadas(fragmento))
+        if not faltan:
+            return []
+        return [f"perdidas  la pasada de lectura te dirifio {len(faltan)} archivo(s) "
+                f"que este fragmento no reclama: {', '.join(faltan[:4])}"
+                + (f" y {len(faltan) - 4} mas" if len(faltan) > 4 else "")
+                + ". Si alguno no era para vos, decilo en `archivos_sin_ubicar`; "
+                  "si lo dejas afuera, la ficha va a decir que no llego."]
+
+    en_disco = {r for r in renders_del_paquete(raiz) if unidad_de_ruta(r) == unidad}
+    if not en_disco:
+        return []
+    cubiertas = (rutas_reclamadas(fragmento) | rutas_diferidas(fragmento)
+                 | {x.get("ruta") for x in (fragmento.get("sin_clasificar") or [])
+                    if isinstance(x, dict) and x.get("ruta")})
+    faltan = sorted(en_disco - cubiertas)
     if not faltan:
         return []
-    docs = rutas_del_manifiesto(db)
-    detalle = ", ".join(f"{r} ({docs[r][2]})" for r in faltan[:4])
-    return [f"perdidas  el manifiesto te asigno {len(faltan)} archivo(s) que este "
-            f"fragmento no reclama ni pone en `archivos_sin_ubicar`: {detalle}"
+    return [f"perdidas  tu carpeta tiene {len(faltan)} pagina(s) que este fragmento "
+            f"no nombra en ningun lado: {', '.join(faltan[:4])}"
             + (f" y {len(faltan) - 4} mas" if len(faltan) > 4 else "")
-            + ". Una pagina clasificada y no leida desaparece: la ficha va a "
-              "decir que el documento no llego."]
+            + ". Toda pagina de tu unidad tiene que aparecer: leida en "
+              "`documentos`, diferida en `diferidos`, sin ubicar en "
+              "`archivos_sin_ubicar` o sin reconocer en `sin_clasificar`. Una "
+              "pagina que no esta en ninguno desaparece, y la ficha va a decir "
+              "que el documento no llego."]
 
 
 def identificacion_del_paquete(p_ruta):
@@ -814,34 +1098,83 @@ def validar(ruta, solo_extraccion=False):
     """`solo_extraccion=True` valida una ficha a MITAD de camino: documentos y
     datos escritos, controles todavia vacios. Es el modo del extractor."""
     ficha = json.loads(pathlib.Path(ruta).read_text(encoding="utf-8"))
-    perdidas_frag = []          # paginas que el manifiesto asigno y nadie leyo
+    perdidas_frag = []          # paginas del disco que el fragmento no nombra
     if pathlib.Path(ruta).name == "manifiesto.json":
         return validar_manifiesto(ficha)
-    # Un TROZO de manifiesto: `db/manifiesto/<unidad>.json`. Clasificar es por
-    # unidad —285 paginas no entran en la ventana de un agente— y sin esto el
-    # agente no tiene como chequear lo que escribio: se enteraria recien al
-    # fundir, con diez trozos ya pagados. El andamiaje lo pone el fusionador,
-    # asi que se completa aca para poder correr el mismo chequeo.
-    # Un FRAGMENTO de extraccion: `db/extraido/<unidad>/<modelo>.json`. Un socio
-    # se extrae con dos o tres agentes —uno por modelo— y cada uno escribe
-    # `{documentos}` sin andamiaje. Sin esto, el agente no tiene con que
+    # Un FRAGMENTO de lectura: `db/extraido/<unidad>/lectura.json`, o
+    # `diferidos.json` si es la pasada cara. El agente escribe `{documentos}` y
+    # sus tres claves de unidad, sin andamiaje. Sin esto no tiene con que
     # chequearse: las instrucciones le decian que validara la ficha, que recien
     # existe despues de fundir, y entonces el validador le reclamaba seis cosas
     # que no son suyas (`schema_version`, `tipo`, `identificacion`, `estado`,
     # `controles`, `version_actual`). Paso al extraer el cabezal de COVIMA 90.
+    #
+    # Y es el punto mas barato para chequear la cobertura: el lector corre esto
+    # con las paginas todavia abiertas, asi que un error que antes aparecia al
+    # fundir —y costaba relanzar el agente desde cero— lo corrige el mismo.
     p_ruta = pathlib.Path(ruta)
     if len(p_ruta.parents) > 1 and p_ruta.parents[1].name == "extraido":
         if not isinstance(ficha, dict) or not isinstance(ficha.get("documentos"), dict):
             return ([f"fragmento  tiene que ser un objeto con `documentos`; "
                      f"es {type(ficha).__name__}"], [], [])
-        if not ficha["documentos"]:
-            return ([f"fragmento  `documentos` esta vacio: no se extrajo nada. "
-                     f"Si de verdad no habia nada que leer, eso se dice en el "
-                     f"informe, no entregando un fragmento vacio."], [], [])
-        # El guardia de paginas perdidas. Va ACA, que es el punto mas barato:
-        # el extractor corre esto antes de entregar, asi que el error se atrapa
-        # antes de fundir y antes de gastar un evaluador.
-        perdidas_frag = paginas_perdidas(ficha, p_ruta)
+        if not ficha["documentos"] and not diferidos_de(ficha):
+            return ([f"fragmento  `documentos` esta vacio y no difirio nada: no se "
+                     f"leyo ni se reconocio nada. Si de verdad no habia nada que "
+                     f"leer, eso se dice en el informe, no entregando un fragmento "
+                     f"vacio."], [], [])
+        # Un fragmento de lectura PUEDE no extraer nada y ser correcto: pasa con
+        # un cabezal cuyos unicos documentos son el Acta y el F20, que son los
+        # dos manuscritos y van los dos a la pasada cara. Exigirle `documentos`
+        # haria que ese fragmento no pudiera ser valido.
+        # Una clave que no esta en la lista blanca se DESCARTA antes de validar,
+        # asi que un typo desaparecia sin ruido: `diferidoss` en vez de
+        # `diferidos` dejaba el fragmento ✓ y la pasada opus sin lanzar. El
+        # chequeo va antes del descarte, que es el unico lugar donde se puede
+        # ver lo que se va a tirar.
+        _sobran = sorted(k for k in ficha if k not in CLAVES_FRAGMENTO)
+        if _sobran:
+            return ([f"fragmento  clave(s) que un fragmento no declara: "
+                     f"{', '.join(_sobran)}. Las que puede traer son "
+                     f"{', '.join(sorted(CLAVES_FRAGMENTO))}. Si es un typo, el "
+                     f"contenido se perdia en silencio; si es un campo nuevo, hay "
+                     f"que declararlo en el esquema y en CLAVES_FRAGMENTO."], [], [])
+
+        # Los guardias del fragmento. Van ACA, que es el punto mas barato: el
+        # lector corre esto antes de entregar, asi que el error se atrapa en su
+        # propia corrida —con las paginas todavia en contexto— y no al fundir,
+        # cuando corregir cuesta relanzar el agente desde cero. De las 15
+        # reclasificaciones de un paquete de 41 unidades, las que disparaba el
+        # fusionador eran estas tres.
+        perdidas_frag = paginas_sin_cubrir(ficha, p_ruta)
+
+        # Un documento que el diccionario declara SIN paginas no puede traer
+        # archivos. Antes el clasificador solo lo RUTEABA mal; ahora el lector
+        # extrae ahi, y entonces `cobertura-datos.py` lo cuenta como presentado
+        # y dice que la extraccion alcanza, con el papel perdido.
+        _sin_pag = docs_sin_paginas()
+        for _tipo, _d in ficha["documentos"].items():
+            if _tipo not in _sin_pag or not isinstance(_d, dict):
+                continue
+            if any((v.get("archivos") or []) for v in (_d.get("versiones") or [])
+                   if isinstance(v, dict)):
+                perdidas_frag.append(
+                    f"fragmento  `documentos.{_tipo}` trae archivos y el diccionario "
+                    f"lo declara `sin_paginas`: es un cuadro de control, no un papel. "
+                    f"El papel del BPS va en `bps_hln`, `bps_negativo` o "
+                    f"`bps_consulta_actividad`, y un recibo de pago del BPS es un "
+                    f"ingreso y va en `recibos`.")
+
+        # Un PDF que tiene sus renders al lado es el ORIGEN de esas paginas, no
+        # un documento aparte. Leerlo hace que el mismo documento se extraiga
+        # dos veces, y las dos copias caen en el mismo tipo.
+        _orig = originales_del_paquete(p_ruta.parents[3]) if len(p_ruta.parents) > 3 else set()
+        _reclamados = (rutas_reclamadas(ficha) | rutas_diferidas(ficha)) & _orig
+        if _reclamados:
+            perdidas_frag.append(
+                f"fragmento  reclamas {len(_reclamados)} PDF que tiene sus renders "
+                f"`-0001.jpg`… al lado: {', '.join(sorted(_reclamados)[:3])}. Es el "
+                f"original del que salieron las paginas, no un documento aparte; el "
+                f"documento se lee de los `.jpg`, una sola vez.")
         ficha = {
             "schema_version": ESQUEMA.get("properties", {}).get(
                 "schema_version", {}).get("const", "1.2"),
@@ -854,8 +1187,7 @@ def validar(ruta, solo_extraccion=False):
             "identificacion": identificacion_del_paquete(p_ruta),
             "estado": {"resultado": "en_analisis", "ronda": 1},
             "controles": {},
-            **{k: v for k, v in ficha.items()
-               if k in ("documentos", "archivos_sin_ubicar")},
+            **{k: v for k, v in ficha.items() if k in CLAVES_FRAGMENTO},
         }
         for d in ficha["documentos"].values():
             vs = [v.get("v") for v in (d.get("versiones") or [])
@@ -864,23 +1196,29 @@ def validar(ruta, solo_extraccion=False):
                 d.setdefault("version_actual", max(vs))
         solo_extraccion = True
 
-    if pathlib.Path(ruta).parent.name == "manifiesto":
-        if not isinstance(ficha, dict):
-            return ([f"manifiesto  el trozo es {type(ficha).__name__} y tiene que "
-                     f"ser un objeto con `archivos`, `sin_clasificar` y `avisos`"],
-                    [], [])
-        return validar_manifiesto({
-            "schema_version": "1.0",
-            "paquete": pathlib.Path(ruta).parents[2].name,
-            **{k: v for k, v in ficha.items()
-               if k in ("archivos", "sin_clasificar", "avisos",
-                        "generado", "modelo_usado")},
-        })
+    # Aca vivia la rama del TROZO de manifiesto —`db/manifiesto/<unidad>.json`—,
+    # que un clasificador escribia por unidad y un fusionador juntaba. No hay
+    # trozos: el manifiesto se deriva de los fragmentos, y lo que el clasificador
+    # escribia por unidad ahora lo escribe el lector dentro de su fragmento. Los
+    # trozos de las corridas viejas siguen validando como manifiesto completo si
+    # alguien los pasa a mano, por el nombre del archivo.
     if pathlib.Path(ruta).name == "paquete.json" or (
             "identificacion" in ficha and "controles" not in ficha
             and "inventario" in ficha):
         return validar_paquete(ficha)
     problemas = list(perdidas_frag)
+    # Un fragmento de la arquitectura de dos pasadas: la cobertura no se pudo
+    # chequear, y eso se dice. Es la unica forma honesta de no chequear algo.
+    avisos_previos = []
+    if (len(pathlib.Path(ruta).parents) > 1
+            and pathlib.Path(ruta).parents[1].name == "extraido"
+            and pathlib.Path(ruta).name in ETAPAS_VIEJAS):
+        avisos_previos.append(
+            f"fragmento  se llama `{pathlib.Path(ruta).name}`, que es de la "
+            f"arquitectura de dos pasadas (un agente por unidad x modelo). La "
+            f"cobertura de paginas NO se chequeo: hoy se compara contra el disco, y "
+            f"este fragmento cubria solo su parte de la carpeta. Los fragmentos "
+            f"nuevos se llaman `lectura.json` y `diferidos.json`.")
 
     for e in sorted(Draft202012Validator(ESQUEMA).iter_errors(ficha), key=lambda x: list(x.path)):
         problemas.append(f"esquema  {'/'.join(map(str, e.path)) or '(raíz)'}: {e.message}")
@@ -902,7 +1240,7 @@ def validar(ruta, solo_extraccion=False):
     # El vocabulario se exige a las fichas nuevas. Las escritas antes de que
     # existiera documentos.yml traen deriva de nombres que no vale la pena mapear
     # a mano: se re-analizan con el diccionario en el prompt.
-    avisos = vocabulario(ficha)
+    avisos = avisos_previos + vocabulario(ficha)
     if not solo_extraccion:
         # En etapa de extraccion los controles todavia no existen: exigir
         # cobertura ahi haria que el extractor reporte `x` siempre.

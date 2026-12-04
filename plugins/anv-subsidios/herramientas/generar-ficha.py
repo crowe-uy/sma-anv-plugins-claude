@@ -268,12 +268,13 @@ def main():
     coop = base / "cooperativa.json"
     if coop.exists():
         fichas.append(cargar(coop))
-    # `db/` tiene subcarpetas de ANDAMIAJE que no son fichas: `manifiesto/` son
-    # los trozos del clasificador y `extraido/` los fragmentos de los
-    # extractores, y los dos usan el mismo nombre `socio-NN.json`. Sin esta
-    # exclusión el visor los levantaba como fichas y reventaba con KeyError,
-    # porque un trozo no tiene `tipo`. El `*/` sigue ahí para los paquetes
-    # viejos que guardaban la ficha dentro de la carpeta del socio.
+    # `db/` tiene subcarpetas de ANDAMIAJE que no son fichas: `extraido/` son
+    # los fragmentos de los lectores y `manifiesto/` eran los trozos del
+    # clasificador, que ya no existe pero puede quedar en paquetes viejos. Los
+    # dos usan el mismo nombre `socio-NN.json`. Sin esta exclusión el visor los
+    # levantaba como fichas y reventaba con KeyError, porque un fragmento no
+    # tiene `tipo`. El `*/` sigue ahí para los paquetes viejos que guardaban la
+    # ficha dentro de la carpeta del socio.
     ANDAMIAJE = {"manifiesto", "extraido"}
     sueltas = sorted(base.glob("socio-*.json"))
     anidadas = [f for f in sorted(base.glob("*/socio-*.json"))

@@ -13,10 +13,10 @@ persona lo haya mirado.
 |---|---|
 | `catalogo/` | `documentos.yml` (qué documentos hay, qué campos y de qué tipo) y `controles.yml` (los 55 controles, C01–C25 y S01–S30, con criterio y texto de observación) |
 | `esquema/` | el esquema de la ficha y sus migraciones |
-| `herramientas/` | preparar y mirar el paquete (`preparar-paquete.py`, `estado-paquete.py`, `render-pdfs.py`), fundir lo que escriben los agentes (`fusionar-manifiesto.py`, `fusionar-extraido.py`), chequear (`validar.py`, `cobertura-datos.py`, `normalizar-vocabulario.py`, `migrar.py`) y el visor (`generar-ficha.py` + `plantilla.html`, `abrir-paquete.py`) |
+| `herramientas/` | preparar y mirar el paquete (`preparar-paquete.py`, `estado-paquete.py`, `render-pdfs.py`), fundir lo que escriben los agentes (`fusionar-extraido.py`, `derivar-manifiesto.py`), chequear (`validar.py`, `cobertura-datos.py`, `normalizar-vocabulario.py`, `migrar.py`) y el visor (`generar-ficha.py` + `plantilla.html`, `abrir-paquete.py`) |
 | `protocolo.md` | las reglas que lee cada agente antes de abrir un documento |
 | `referencia/` | la forma de la ficha, el criterio de confianza, y un ejemplo real anonimizado |
-| `skills/`, `agents/` | las tres skills, y un agente por etapa: `clasificador`, `extractor`, `evaluador` |
+| `skills/`, `agents/` | las tres skills, y un agente por etapa: `lector` —que nombra y extrae en el mismo acto— y `evaluador` |
 
 El catálogo **viaja con el plugin**: ajustar un criterio es publicar una versión nueva,
 y los analistas la reciben con `claude plugin update`. Así nadie trabaja con criterios
@@ -37,23 +37,30 @@ casos/<AÑO-MES>/<COOPERATIVA (DEPARTAMENTO)>/
 Pedile a Claude *"revisá el socio 43 de este paquete"* y la skill `revisar-socio`
 delega en el subagente, que lee los documentos y escribe `db/socio-43.json`.
 
-### El paquete entero, en tres etapas
+### El paquete entero, en dos etapas
 
 Un socio suelto lo hace un agente. Un paquete de 285 páginas, no: leer una página con
-visión cuesta del orden de 3,4k tokens, así que el trabajo se reparte y va en tres
-etapas, **clasificar → extraer → evaluar**. Nada que pueda decidir un script llega a un
-agente: el estado sale del disco, el ruteo de modelos sale de la tabla `modelos` del
-diccionario, y el andamiaje de las fichas lo ponen los fusionadores.
+visión cuesta del orden de 3,4k tokens, así que el trabajo se reparte y va en dos etapas,
+**leer → evaluar**. Nada que pueda decidir un script llega a un agente: el estado sale del
+disco, el ruteo de modelos sale de la tabla `modelos` del diccionario, y el andamiaje de
+las fichas lo ponen los fusionadores.
 
 ```bash
 python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar
 python "<plugin>/herramientas/estado-paquete.py"   "<paquete>"   # qué falta, siempre
-#   clasificar: un agente POR UNIDAD -> db/manifiesto/<unidad>.json
-python "<plugin>/herramientas/fusionar-manifiesto.py" "<paquete>" --aplicar
-#   extraer: un agente por (unidad x modelo) -> db/extraido/<unidad>/<modelo>.json
+#   leer: un agente POR UNIDAD -> db/extraido/<unidad>/lectura.json
+#   los diferidos: un lector con model=opus, sólo donde quedó algo manuscrito
 python "<plugin>/herramientas/fusionar-extraido.py"   "<paquete>" --aplicar
+python "<plugin>/herramientas/derivar-manifiesto.py"  "<paquete>" --aplicar
 python "<plugin>/herramientas/cobertura-datos.py"     "<paquete>" --detalle
 ```
+
+Eran tres: había una pasada de clasificación que sólo reconocía formularios, para decidir
+con qué modelo leerlos después. Se fundió con la lectura porque era mirar cada página dos
+veces con visión —el clasificador recibía los `.jpg`, no los PDF, así que era visión
+siempre— para producir un ruteo casi constante, 91,7% sonnet y 6,6% opus, que la pasada
+siguiente contradecía en 15 archivos de 946. Ahora el ruteo es un **diferimiento**: el lector nombra
+mientras lee, y lo manuscrito lo pasa con el nombre puesto.
 
 `estado-paquete.py` es el único lugar que decide qué sigue, y lo deriva del disco: si se
 corta la sesión, el progreso no se pierde. `cobertura-datos.py` es la compuerta antes de

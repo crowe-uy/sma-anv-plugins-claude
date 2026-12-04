@@ -216,6 +216,77 @@ def inventariar(raiz: pathlib.Path):
     return inv, pendientes
 
 
+def cargar_apartador():
+    """`apartar-gapev.py` lleva guion en el nombre: no se puede importar normal."""
+    import importlib.util
+    ruta = pathlib.Path(__file__).resolve().parent / "apartar-gapev.py"
+    if not ruta.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("apartar_gapev", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def ramal_gapev(raiz: pathlib.Path, aplicar: bool):
+    """Parsea el padron apartado y lo carga en las fichas. (lineas que decir)
+
+    El padron es la impresion de un sistema externo y su dato lo saca un script de
+    la capa de texto, gratis y exacto. Hasta ahora eso era manual y opcional —«si
+    la analista trajo el padron»— y lo que pasaba era lo peor de los dos mundos: un
+    paquete del corpus tenia el PDF ahi desde el principio, el lector le gasto 38
+    lecturas con vision para decir 38 veces «no es un recaudo», y nadie lo parseo
+    nunca, asi que sus C03, C04, C10 y S05 siguen sin dato.
+
+    Carga solo hechos transcriptos, nunca un veredicto: las comparaciones —C01,
+    C05, S09, S10— las sigue haciendo la analista. Y si el parseo deja problemas,
+    se imprimen y NO se carga.
+    """
+    import subprocess
+    db = raiz / "db"
+    fuente = db / "gapev-fuente"
+    pdfs = sorted(fuente.glob("*.pdf")) if fuente.is_dir() else []
+    if not pdfs:
+        return []
+    salida = db / "gapev.json"
+    lineas = []
+    if not aplicar:
+        return [f"parsearía {pdfs[0].name} -> db/gapev.json, y cargaría C03, C04, "
+                f"C10 y S05 en las fichas"]
+    r = subprocess.run([sys.executable,
+                        str(pathlib.Path(__file__).resolve().parent / "parsear-gapev.py"),
+                        str(pdfs[0]), str(salida)],
+                       capture_output=True, text=True, encoding="utf-8")
+    lineas += [x for x in (r.stdout or "").strip().splitlines() if x.strip()]
+    if r.returncode != 0:
+        return lineas + [f"✗ no se pudo parsear el padrón: "
+                         f"{(r.stderr or '').strip().splitlines()[-1:] or ['?']}"]
+    try:
+        g = json.loads(salida.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return lineas + [f"✗ el padrón parseado no se puede leer: {e}"]
+    if g.get("problemas"):
+        # Se carga solo si el padron salio limpio. No es puritanismo: de ahi salen
+        # C10 y C18 —que cuentan socios y unidades— y S05, S09 y S10 de cada socio,
+        # y un padron al que le falta un renglon los hace salir mal en silencio.
+        # Medido: de los 3 padrones parseados del corpus, 2 tienen problemas —un
+        # socio duplicado en uno, un renglon ilegible en otro.
+        out = lineas + [f"✗ el padrón tiene {len(g['problemas'])} problema(s), así que "
+                        f"NO se carga solo:"]
+        out += [f"    {x}" for x in g["problemas"][:6]]
+        if len(g["problemas"]) > 6:
+            out.append(f"    … y {len(g['problemas']) - 6} más")
+        out.append("  Mirá el padrón, y si el dato igual sirve cargalo a mano con "
+                   "`cargar-gapev.py \"<paquete>\" --aplicar`.")
+        return out
+    r = subprocess.run([sys.executable,
+                        str(pathlib.Path(__file__).resolve().parent / "cargar-gapev.py"),
+                        str(raiz), str(salida), "--aplicar"],
+                       capture_output=True, text=True, encoding="utf-8")
+    lineas += [x for x in (r.stdout or "").strip().splitlines() if x.strip()]
+    return lineas
+
+
 def cargar_render():
     """`render-pdfs.py` lleva guion en el nombre: no se puede importar normal."""
     import importlib.util
@@ -293,6 +364,24 @@ def main():
                   f"{destino.relative_to(raiz).as_posix()}: "
                   + ", ".join(x.name for x in mover[:6])
                   + (" …" if len(mover) > 6 else ""))
+
+    # El padron de GAPEV sale del area de lectura ANTES de inventariar, asi que
+    # `inventario.paginas` no lo cuenta y sus paginas no se renderizan nunca.
+    ap_mod = cargar_apartador()
+    if ap_mod:
+        padrones = ap_mod.detectar(raiz)
+        if padrones:
+            print()
+            print(f"  {len(padrones)} impresión(es) del padrón de GAPEV — no es un "
+                  f"recaudo: su dato lo saca un script de la capa de texto")
+            for pdf, paginas in padrones:
+                print(f"      {pdf.relative_to(raiz).as_posix()}  ({paginas} página(s))")
+            movidos, problemas = ap_mod.apartar(raiz, args.aplicar)
+            verbo = "movidos" if args.aplicar else "se moverían"
+            print(f"    {len(movidos)} archivo(s) {verbo} a "
+                  f"{ap_mod.DESTINO}/, fuera del área de lectura")
+            for x in problemas:
+                print(f"    ⚠ {x}")
 
     inv, pendientes = inventariar(raiz)
 
@@ -396,6 +485,17 @@ def main():
         print(f"\n  falta cargar: {', '.join(falta)} — son datos del paquete, no salen "
               f"de ningún documento")
 
+    # Un paquete sin una sola pagina para leer: es lo honesto que hay que decirle
+    # al analista, y pasa de verdad — un paquete del corpus trae SOLO la impresion
+    # del padron, asi que no llego ningun recaudo todavia.
+    if not inv["paginas"]:
+        print("")
+        print("  ✗ este paquete no tiene ni una página para leer. Si lo único "
+              "que llegó")
+        print("      fue la impresión de GAPEV, los recaudos todavía no están: no hay")
+        print("      nada que analizar hasta que la cooperativa los mande.")
+    for _x in ramal_gapev(raiz, args.aplicar) if not args.aplicar else []:
+        print(f"  {_x}")
     if not args.aplicar:
         print(f"\n  escribiría {pq.relative_to(raiz).as_posix()}")
         return 0
@@ -403,6 +503,16 @@ def main():
     db.mkdir(exist_ok=True)
     pq.write_bytes((json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     print(f"\n  escrito {pq.relative_to(raiz).as_posix()}")
+
+    # El ramal de GAPEV: parsear el padron apartado y cargarlo en las fichas. Va
+    # DESPUES de escribir paquete.json porque `cargar-gapev.py` escribe en las
+    # fichas, que ya tienen que existir.
+    _lineas = ramal_gapev(raiz, True)
+    if _lineas:
+        print("")
+        print("  el padrón de GAPEV:")
+        for _x in _lineas:
+            print(f"      {_x}")
 
     if args.propagar:
         # Cada ficha guarda su copia de estos datos para poder leerse sola.

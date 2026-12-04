@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anv.gub.uy/esquemas/manifiesto-1.0.json",
-  "title": "Manifiesto de clasificacion de un paquete",
-  "description": "Que es cada pagina del paquete. Lo escribe el agente clasificador, que mira con vision pero NO extrae datos: solo dice de que documento es cada archivo, a que unidad pertenece y que modelo conviene para leerlo.\n\nExiste porque sin clasificacion previa no se puede rutear: para saber si un documento va a Sonnet o a Opus hay que saber que documento es. La alternativa era que el orquestador mirara una pagina antes de decidir, que es gastar vision en la conversacion principal — justo lo que la arquitectura evita.\n\nEs una pasada barata: el clasificador no lee importes ni fechas, solo reconoce formularios.",
+  "title": "Manifiesto de un paquete (derivado)",
+  "description": "Que es cada pagina del paquete, archivo por archivo. **Ya no lo escribe un agente: lo DERIVA `derivar-manifiesto.py`** proyectando los fragmentos del lector, donde cada archivo trae su documento, su nivel, su socio y su naturaleza.\n\nLo escribia un clasificador, en una pasada propia, porque el ruteo de modelos era una precondicion: para saber si un documento iba a Sonnet o a Opus habia que saber que documento era. Eso costaba una pasada de vision entera sobre cada pagina —el clasificador no recibia PDF sino los `.jpg` renderizados, asi que era vision por construccion— para producir un reparto medido en 91,7% sonnet y 6,6% opus, y que la pasada siguiente contradecia: en un paquete de 946 paginas hubo 15 archivos donde el extractor, que leyo el contenido, nombro otro documento que el manifiesto.\n\nAhora el ruteo es un DIFERIMIENTO: el lector abre cada pagina una vez, la nombra y la extrae, y difiere lo manuscrito a la pasada cara. Este archivo sigue existiendo con los mismos campos porque es lo que leen `informe-paquete.py`, `cobertura-datos.py` y `estado-paquete.py` — cambia quien lo escribe y cuando, no su forma.",
   "type": "object",
   "required": ["schema_version", "paquete", "archivos"],
   "additionalProperties": false,
@@ -12,7 +12,7 @@
     "generado": { "type": "string", "format": "date-time" },
     "modelo_usado": {
       "type": "string",
-      "description": "Con que modelo se clasifico. Si despues se mide que uno mas barato alcanza, se cambia y se compara contra manifiestos viejos."
+      "description": "Con que modelo se leyo. Sale de los fragmentos, asi que es un HECHO y no una prediccion: es lo que permite medir el reparto real contra la tabla `modelos` del diccionario, que antes quedaba escrita y sin auditar."
     },
 
     "archivos": {
@@ -29,7 +29,7 @@
           },
           "md5": {
             "type": "string",
-            "description": "Lo calcula preparar-paquete.py, no el agente. Es lo que permite despues saber si un archivo de una ronda nueva ya estaba."
+            "description": "Lo trae el `hash` del archivo en la ficha, que calcula `fusionar-extraido.py`. Nunca un agente: es contenido de archivo, no lectura. Es lo que permite saber si un archivo de una ronda nueva ya estaba."
           },
           "nivel": {
             "enum": ["cooperativa", "socio"],
@@ -49,7 +49,7 @@
           },
           "pagina": {
             "type": ["integer", "null"],
-            "description": "Numero de pagina dentro del documento, 1 para la primera."
+            "description": "La pagina dentro del documento, 1 para la primera. La emite el derivador como `paginas[0]` cuando el archivo declara una sola; null si declara varias."
           },
           "naturaleza": {
             "enum": ["digital", "escaneado", "manuscrito"],
@@ -57,21 +57,21 @@
           },
           "modelo": {
             "enum": ["haiku", "sonnet", "opus"],
-            "description": "Lo normal es que salga de la tabla `modelos` del diccionario, por tipo de documento. Si el agente lo cambia, tiene que explicar por que en `excepcion`."
+            "description": "Con que modelo se leyo ESTE archivo, de hecho: el del fragmento que lo reclamo. `haiku` queda en el enum porque hay corridas historicas que lo usaron. Si no coincide con lo que la tabla `modelos` habria ruteado, el archivo tiene que decir por que en `excepcion`."
           },
           "excepcion": {
             "type": ["string", "null"],
-            "description": "Por que este archivo no sigue la tabla: un F21 que vino impreso y no necesita Opus, una factura fotografiada de noche que si lo necesita. Null = sigue la tabla."
+            "description": "Por que este archivo no se dirifio aunque la tabla lo manda a opus: vino impreso en vez de manuscrito. Null es el caso normal. Es el unico insumo para calibrar la tabla, y en el esquema anterior quedo poblado 5 veces en 1.866 archivos."
           },
           "legible": {
             "type": "boolean",
-            "description": "Primera impresion, no el veredicto de S02: ese lo emite el extractor, que mira con atencion. Acá alcanza con marcar lo que claramente no se puede leer."
+            "description": "Primera impresion, no el veredicto de S02: ese lo emite el mismo agente en `documentos.<tipo>.controles`, mirando con atencion."
           },
           "confianza": {
             "type": "number",
             "minimum": 0,
             "maximum": 1,
-            "description": "De la clasificacion, no de los datos. Por debajo de 0,85 el archivo va igual pero se le avisa a la analista."
+            "description": "De QUE DOCUMENTO ES, no de los datos. Viene del `confianza_tipo` del archivo en la ficha. Por debajo de 0,85 el archivo va igual pero se le avisa a la analista."
           },
           "nota": { "type": ["string", "null"] }
         }

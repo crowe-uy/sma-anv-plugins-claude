@@ -12,9 +12,22 @@ Carga SOLO hechos transcriptos de GAPEV, nunca un veredicto:
     C10  numero  total de socios de la cooperativa
     S05  numero  integrantes del padron social de ese socio
 
-Los campos de si/no —C01 el correo, C05 las autoridades contra las firmas, S09
-el titular, S10 el padron contra el nucleo— NO se cargan: son la comparacion
-misma, y esa la hace la analista. Quedan en `pendiente_dato`, como corresponde.
+**Carga el DATO, nunca el veredicto.** Eso es lo que separa este script de la
+analista, y la distincion estaba mal hecha: decia que C05, C18, S09 y S10 no se
+cargaban porque «son la comparacion misma». Pero la comparacion no es un juicio
+—los nueve controles de GAPEV son `decide: regla`— y el que la hace es el
+evaluador, leyendo dos conjuntos de datos, igual que con todo lo demas.
+
+Lo que los dejaba afuera era que el dato no estaba cargado: `preevaluar.py` manda
+a `pendiente_dato` todo control externo cuyo campo no este `cargado`, y en cuanto
+lo esta se lo pasa al agente. Asi que no cargarlos era pedirle a la analista que
+fuera a mirar GAPEV **teniendo la impresion de GAPEV en el paquete** — que es
+justo lo que ella quiso evitar al imprimirla.
+
+El unico que sigue sin cargarse es **C01**, por una razon distinta: necesita de
+que casilla LLEGO el correo, y eso no esta en el paquete ni en el padron, vive en
+Outlook. Cargarle la mitad que si tenemos lo sacaria de `pendiente_dato` para que
+el agente diga «no puedo»: peor que decir la verdad, que es que falta un dato.
 
 Simula por defecto.
 """
@@ -32,20 +45,40 @@ def iso(ddmmaaaa):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paquete")
-    ap.add_argument("gapev", help="el JSON que escribio parsear-gapev.py")
+    # Con default, porque el comando que la skill documenta —`cargar-gapev.py
+    # "<paquete>" --aplicar`— no podia correr: argparse exigia el posicional.
+    # Y de paso fija `db/gapev.json` como LA ruta canonica: el corpus tiene tres
+    # convenciones conviviendo (`db/gapev.json`, `db/gapev/padron.json`, y una con
+    # el PDF aparte) porque nunca se dijo cual era.
+    ap.add_argument("gapev", nargs="?",
+                    help="el JSON que escribio parsear-gapev.py "
+                         "(default: <paquete>/db/gapev.json)")
     ap.add_argument("--aplicar", action="store_true")
     args = ap.parse_args()
 
     raiz = pathlib.Path(args.paquete).resolve()
     db = raiz / "db"
-    g = json.loads(pathlib.Path(args.gapev).read_text(encoding="utf-8"))
+    ruta_g = pathlib.Path(args.gapev) if args.gapev else db / "gapev.json"
+    if not ruta_g.exists():
+        sys.exit(f"No hay {ruta_g}. Corré primero parsear-gapev.py sobre el PDF del "
+                 f"padrón, que preparar-paquete.py deja en db/gapev-fuente/.")
+    g = json.loads(ruta_g.read_text(encoding="utf-8"))
     cab, padron = g["cabezal"], g["padron"]
     sello = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    # De que archivo salio, de verdad. Estaba hardcodeado como "GAPEV.pdf", que es
+    # falso en 4 de los 5 padrones del corpus —los reales se llaman `GAPEV
+    # Covisinta.pdf`, `GAPEV COVITRASY.pdf`, `GAPEV esperanza.pdf` y uno con el
+    # nombre de otro documento del catalogo—. Una ficha que declara la procedencia
+    # de C03, C04, C10 y S05 citando un archivo que no existe es peor que una que
+    # no cita ninguno.
+    fuente = (g.get("fuente") or {}).get("ruta")
+    de_donde = (f"{fuente} (impresión que trajo la analista)" if fuente
+                else "la impresión de GAPEV que trajo la analista")
+
     def campo(valor, etiqueta):
         return {"etiqueta": etiqueta, "sistema": "GAPEV", "valor": valor,
-                "cargado": True, "por": "GAPEV.pdf (impresion que trajo la analista)",
-                "fecha": sello}
+                "cargado": True, "por": de_donde, "fecha": sello}
 
     plan = {}
     coop = {}
@@ -61,6 +94,20 @@ def main():
     if cab.get("total_socios"):
         coop["C10"] = campo(int(cab["total_socios"]),
                             "Cantidad de socios de la cooperativa seg\u00fan GAPEV")
+    # C05: las autoridades que GAPEV tiene registradas. El evaluador las compara
+    # contra las firmas del Acta, del F20 y del F21 — dos conjuntos de datos, que
+    # es exactamente lo que sabe hacer.
+    if cab.get("consejo_directivo"):
+        coop["C05"] = campo(
+            [{"ci": x.get("ci"), "nombre": x.get("nombre"), "cargo": x.get("cargo")}
+             for x in cab["consejo_directivo"]],
+            "¿Las autoridades vigentes registradas en GAPEV coinciden con los "
+            "firmantes del Acta, del F20 y del F21?")
+    # C18: cuantas unidades declara el padron, para cruzar contra el Cuadro.
+    if padron:
+        coop["C18"] = campo(len(padron),
+                            "Cantidad de unidades de la cooperativa según el "
+                            "padrón de GAPEV")
     if coop:
         plan["cooperativa.json"] = coop
 
@@ -70,10 +117,28 @@ def main():
         if nuc is None:
             print(f"  ! {f.name}: el socio {int(n)} no est\u00e1 en el padr\u00f3n de GAPEV")
             continue
-        plan[f.name] = {"S05": campo(
-            len(nuc["integrantes"]),
-            "Integrantes registrados en el padr\u00f3n social de GAPEV "
+        integrantes = nuc.get("integrantes") or []
+        campos_socio = {"S05": campo(
+            len(integrantes),
+            "Integrantes registrados en el padrón social de GAPEV "
             "(es el mismo dato que pide S10)")}
+        # S10: el nucleo que GAPEV tiene registrado, para cruzar contra el F21.
+        # Es `efecto: detiene`, el mas caro del catalogo, y su criterio contempla
+        # que una diferencia este justificada por un comprobante de tramite ante
+        # el MVOT — eso lo resuelve el evaluador, que tiene las tres entradas.
+        campos_socio["S10"] = campo(
+            [{"ci": x.get("ci"), "nombre": x.get("nombre"),
+              "parentesco": x.get("parentesco"), "nacimiento": x.get("nacimiento")}
+             for x in integrantes],
+            "¿El padrón social de GAPEV coincide con el núcleo "
+            "declarado?")
+        titular = next((x for x in integrantes if x.get("titular")), None)
+        if titular:
+            campos_socio["S09"] = campo(
+                {"ci": titular.get("ci"), "nombre": titular.get("nombre")},
+                "¿El socio titular que firmó el F21 coincide con el que "
+                "figura en GAPEV?")
+        plan[f.name] = campos_socio
 
     tocadas = 0
     for nombre, campos in sorted(plan.items()):
@@ -85,7 +150,12 @@ def main():
         ca = ficha.setdefault("campos_analista", {})
         nuevos = []
         for cid, c in campos.items():
-            if (ca.get(cid) or {}).get("cargado") and ca[cid].get("por", "").startswith("GAPEV") is False:
+            # Era `por.startswith("GAPEV")`, un test de prefijo sobre una frase
+            # legible: en cuanto `por` empieza con la ruta del archivo, este script
+            # leeria su propia carga anterior como ajena y dejaria de actualizar
+            # sus propios campos. `sistema` existe justamente para esto.
+            ya = ca.get(cid) or {}
+            if ya.get("cargado") and ya.get("sistema") != "GAPEV":
                 print(f"  = {nombre} {cid}: ya lo carg\u00f3 alguien m\u00e1s, no se pisa")
                 continue
             ca[cid] = c
@@ -101,8 +171,9 @@ def main():
 
     print(f"\n{tocadas} ficha(s) {'actualizadas' if args.aplicar else 'a actualizar'}"
           f"{'' if args.aplicar else '  (simulaci\u00f3n: pas\u00e1 --aplicar)'}")
-    print("NO se cargan C01, C05, C18, S09 ni S10: son veredictos, no datos. "
-          "Quedan para la analista.")
+    print("Se carga el DATO, nunca el veredicto: la comparación la hace el evaluador.")
+    print("C01 queda en `pendiente_dato` a propósito: necesita de qué casilla llegó el")
+    print("correo, y eso vive en Outlook, no en el paquete.")
 
 
 if __name__ == "__main__":

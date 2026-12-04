@@ -149,9 +149,53 @@ for n, s in padron.items():
     if len(cis) != len(set(cis)):
         problemas.append(f"socio {n}: cedula repetida dentro del nucleo")
 
-salida.write_text(json.dumps({"cabezal": cabezal, "padron": padron,
-                              "problemas": problemas},
-                             ensure_ascii=False, indent=2), encoding="utf-8")
+# De donde salio esto. Hace falta porque `cargar-gapev.py` escribe la procedencia
+# de C03, C04, C10 y S05 en las fichas, y la tenia hardcodeada como "GAPEV.pdf" —
+# un nombre que es falso en 4 de los 5 padrones del corpus. Una ficha que cita un
+# archivo que no existe es peor que una que no cita ninguno.
+_p = pathlib.Path(pdf).resolve()
+try:
+    _raiz = salida.resolve().parent
+    if _raiz.name in ("db", "gapev"):
+        _raiz = _raiz.parent if _raiz.name == "db" else _raiz.parent.parent
+    _ruta = _p.relative_to(_raiz).as_posix()
+except (ValueError, OSError):
+    _ruta = pdf
+import hashlib
+_h = hashlib.md5()
+with _p.open("rb") as _f:
+    for _t in iter(lambda: _f.read(1 << 20), b""):
+        _h.update(_t)
+fuente = {"ruta": _ruta, "md5": _h.hexdigest()}
+
+# Fundir, no pisar. Los JSON que ya existen traen claves que este script no
+# produce —`identificacion` en un paquete, `actualizado` en dos— y un re-parseo
+# las perdia en silencio. Sobreescribe sólo lo que es suyo.
+nuevo = {}
+if salida.exists():
+    try:
+        nuevo = json.loads(salida.read_text(encoding="utf-8"))
+    except ValueError:
+        nuevo = {}
+    if not isinstance(nuevo, dict):
+        nuevo = {}
+# El padron tiene que traer tantos socios como el cabezal declara. Se imprimia la
+# comparacion y no se contaba como problema, y eso era inocuo mientras la carga era
+# manual: la analista veia el renglon. Ahora `preparar-paquete.py` carga solo si
+# `problemas` esta vacio, asi que un padron parseado a medias se cargaria en
+# silencio — y de ahi salen C10, C18, S05, S09 y S10. Medido: en un paquete del
+# corpus el padron trae 122 entradas y el cabezal declara 123.
+_declara = cabezal.get("total_socios")
+if isinstance(_declara, int) and _declara != len(padron):
+    problemas.append(
+        f"el padron trae {len(padron)} socio(s) y el cabezal declara {_declara}: "
+        f"faltan {abs(_declara - len(padron))}. Puede ser un renglon que no se supo "
+        f"leer o una pagina que no entro al PDF; hasta resolverlo, los controles que "
+        f"cuentan socios o integrantes saldrian mal.")
+
+nuevo.update({"cabezal": cabezal, "padron": padron, "problemas": problemas,
+              "fuente": fuente})
+salida.write_text(json.dumps(nuevo, ensure_ascii=False, indent=2), encoding="utf-8")
 print(f"socios en el padron: {len(padron)}   (GAPEV declara {cabezal.get('total_socios')})")
 print(f"integrantes: {sum(len(s['integrantes']) for s in padron.values())}")
 print(f"problemas: {len(problemas)}")

@@ -254,8 +254,11 @@ ausencia de la clave.
 | `no_exigible` | aplica, pero este socio no tiene que presentarlo: no hay HLN porque nadie registra actividad, no hay versión previa en la ronda 1 |
 
 **`naturaleza`** del archivo — `digital`, `escaneado`, `manuscrito`. La escribe el
-clasificador y sirve para dos cosas: rutear el modelo (Sonnet / Opus) y fijar la
-confianza base de todo lo que se extraiga de ahí.
+lector, mirando la página que ya tiene abierta, y sirve para tres cosas: fijar la
+confianza base de todo lo que se extraiga de ahí, disparar la exigencia de corroborar
+un manuscrito, y **decidir quién lee el documento** — una página manuscrita no la
+extrae el lector, la difiere al modelo caro. Antes el ruteo lo decidía el tipo de
+documento, que era sólo un proxy de esto.
 
 ## El grafo cruza las dos fichas
 
@@ -298,11 +301,13 @@ envió.
 
 Nada de esto necesita abrir los documentos de la ronda anterior:
 
-1. Clasificar los archivos nuevos: tipo de documento, nivel (cooperativa o socio),
-   socio al que pertenecen (S01), naturaleza, y **hash del contenido**. Un hash que
-   ya está en la ficha significa que el archivo es el mismo de una ronda anterior,
-   aunque llegue con otro nombre: se registra y no se re-analiza.
-2. Extraer sus datos y abrir una versión nueva en `documentos.<t>.versiones`.
+1. **Leer** los archivos nuevos: en el mismo acto, el tipo de documento, el nivel
+   (cooperativa o socio), el socio al que pertenecen (S01), la naturaleza, los datos,
+   y el **hash del contenido** —que lo pone un script—. Un hash que ya está en la
+   ficha significa que el archivo es el mismo de una ronda anterior, aunque llegue con
+   otro nombre: se registra y no se re-analiza. Nombrar y extraer eran dos pasadas y
+   son una: la que nombra es la que tiene la página abierta.
+2. Abrir una versión nueva en `documentos.<t>.versiones` con esos datos.
 3. Diff contra `version_actual` anterior → `cambios`, y clasificar la versión según
    la tabla de arriba: `responde_a` si se le pidió, `aporta_a` si no. Un cambio con
    `era_lo_observado: false` dispara S12 o C21; un integrante retirado dispara S11.

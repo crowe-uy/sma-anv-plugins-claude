@@ -127,42 +127,19 @@ def revisar(ficha, val, extra_campos=frozenset(), extra_docs=frozenset()):
 
 
 def perdidas_del_paquete(db: pathlib.Path, val):
-    """Rutas que el manifiesto clasifico y NINGUNA ficha reclamo.
+    """{unidad: [(ruta, documento)]} — paginas que llegaron y nadie leyo.
 
     Un hueco es discutible —el documento esta y le falta un campo— pero una
-    pagina sin leer no: llego, alguien dijo que era un documento, y la ficha
-    dice que ese documento no existe.
+    pagina sin leer no: llego, y la ficha dice que ese documento no existe.
 
-    Paso de verdad y los tres guardias lo aprobaron: `--estricto` dio ✓, esta
-    compuerta dijo «la extraccion alcanza» contando la Historia Laboral entre
-    los documentos no presentados, y cuatro controles derivaron a la analista
-    con el hallazgo «no hay bps_hln en la ficha». Las paginas estaban en disco
-    con 0,95 de confianza.
+    El invariante vive en `validar.py::paginas_sin_cuenta` y compara contra el
+    DISCO, no contra el manifiesto: el manifiesto ahora se deriva de los
+    fragmentos, asi que compararlo contra las fichas seria tautologico y este
+    guardia se apagaria en silencio. Contra el disco, ademas, se ve la pagina
+    que nadie nombro — que antes no estaba en el manifiesto y por lo tanto no la
+    miraba nadie hasta el final.
     """
-    clasificadas = val.rutas_del_manifiesto(db)
-    if not clasificadas:
-        return {}
-    # SOLO las unidades que ya tienen ficha. Una unidad sin ficha tiene todas
-    # sus paginas sin reclamar y eso no es una perdida: es trabajo que no se
-    # hizo todavia, y eso ya lo dice `estado-paquete.py`. Sin esta distincion,
-    # un paquete a mitad de camino reporta 652 paginas «perdidas» y el aviso
-    # deja de significar algo.
-    reclamadas = set()
-    con_ficha = set()
-    for f in sorted(db.glob("*.json")):
-        if f.name in ("paquete.json", "manifiesto.json"):
-            continue
-        try:
-            doc = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        con_ficha.add(f.stem)
-        reclamadas |= val.rutas_reclamadas(doc)
-    perdidas = {}
-    for ruta, (unidad, _modelo, doc) in clasificadas.items():
-        if unidad in con_ficha and ruta not in reclamadas:
-            perdidas.setdefault(unidad, []).append((ruta, doc))
-    return perdidas
+    return val.paginas_sin_cuenta(db.parent)
 
 
 def main():

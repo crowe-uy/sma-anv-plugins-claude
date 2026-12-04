@@ -20,29 +20,62 @@ tapando cuatro nombres y cuadros de texto encima con otros nombres. Los original
 seguían vivos en la capa de texto porque nadie los borró: sólo los taparon. El F20 es
 declaración jurada.
 
-**Qué hacer:** pasáselo al extractor de esa unidad, con página y tipo de anotación, y
+**Qué hacer:** pasáselo al lector de esa unidad, con página y tipo de anotación, y
 decíselo al analista al final. **No lo resuelvas vos** — si es corrección legítima o
 adulteración lo decide él.
 
 Es raro: 1 de los 558 PDF del corpus. Por eso vale, nadie lo iba a mirar a mano.
 
+### `N impresión(es) del padrón de GAPEV`
+
+**No hay nada que hacer: ya está resuelto.** El padrón social es la impresión de un
+sistema externo, no un recaudo, y entra al análisis por su propio ramal: el script le saca
+la tabla entera de la capa de texto —gratis y exacto— y la carga en `campos_analista`,
+donde desbloquea C03, C04, C10 y S05. Las páginas se van a `db/gapev-fuente/`, fuera del
+área de lectura.
+
+Está acá porque la señal es informativa y conviene entender qué dice: **el padrón sí se
+lee, con la herramienta que lo lee bien.** Mientras estuvo en el área de lectura, un lector
+le gastó 38 páginas de visión —unos 129k tokens— para escribir 38 veces «esto es GAPEV, no
+es un recaudo», y ese paquete además nunca se había parseado.
+
+Se detecta por **contenido**, no por nombre: un paquete del corpus lo trajo dos veces, una
+como `GAPEV.pdf` y otra dentro de `DOCS/` con el nombre de un documento del catálogo.
+
+### `✗ este paquete no tiene ni una página para leer`
+
+Llegó el padrón y nada más: los recaudos todavía no están. **No lances ningún lector** —no
+hay nada que leer— y decíselo al analista. Pasó: un paquete del corpus tiene 17 páginas en
+disco y las 17 son el padrón.
+
+### `⚠ en db/gapev-fuente/ ya hay OTRO archivo con ese nombre`
+
+El apartador **nunca sobreescribe**. Dos padrones con el mismo nombre de archivo y
+contenido distinto: mirá cuál vale y renombrá el otro a mano. Si el aviso dice «ya hay una
+copia idéntica», no hay nada que decidir: es el mismo archivo y se puede borrar el que
+quedó afuera.
+
 ### `N documento(s) repetido(s)` · `N recaudo(s) de cooperativa dentro de la carpeta de un socio`
 
 Se detecta por MD5, o sea que es el **mismo archivo**, no uno parecido. Pasáselo al
-extractor de esa carpeta para que no lea dos veces lo mismo, y al analista.
+lector de esa carpeta para que no lea dos veces lo mismo, y al analista.
 
 Ojo con el segundo: sólo detecta **copias byte a byte** de algo que está en `DOCS/`. Un
 recaudo de cooperativa que sólo existe dentro de la carpeta de un socio —el Acta de una
-ronda 2, por ejemplo— no lo ve ningún script. Lo decide el clasificador, y su contrato ya
-lo dice: *el nivel lo decide qué documento ES, no en qué carpeta está*.
+ronda 2, por ejemplo— no lo ve ningún script. Lo decide el lector, y su contrato ya lo
+dice: *el nivel lo decide qué documento ES, no en qué carpeta está*.
 
 ---
 
-## `fusionar-manifiesto.py`
+## `derivar-manifiesto.py`
 
-### `✗ N archivo(s) clasificado(s) con una clave que el diccionario declara SIN páginas`
+Estas señales salen al final, cuando ya se leyó todo. Las tres primeras las atrapa además
+`validar.py --extraccion` sobre el fragmento, o sea **antes** de entregar, con las páginas
+todavía abiertas: si llegan hasta acá es porque alguien se salteó ese chequeo.
 
-**Reclasificá esa unidad.** No es cosmético: `bps` es un cuadro de control —qué respaldo
+### `✗ N archivo(s) con una clave que el diccionario declara SIN páginas`
+
+**Volvé a leer esa unidad.** No es cosmético: `bps` es un cuadro de control —qué respaldo
 presentó cada mayor de 18— y **no tiene dónde poner una página**. Un archivo ruteado ahí
 pierde su contenido.
 
@@ -50,23 +83,37 @@ Pasó en COVIMA 90 y volvió a pasar en COVIDECO 1, en dos unidades a la vez. Lo
 extractores lo corrigieron a mano citando al diccionario; si uno no lo hubiera hecho, una
 Liquidación Presuntiva de seguro de paro se perdía entera.
 
+Y ahora es peor que antes, por eso el chequeo se mudó al fragmento: el lector no sólo
+rutea a `bps`, **extrae** ahí — y entonces `cobertura-datos.py` cuenta el documento como
+presentado y dice que la extracción alcanza, con el papel perdido.
+
 El papel del BPS va en `bps_hln`, `bps_negativo` o `bps_consulta_actividad`, y un recibo
 de pago del BPS —jubilación, pensión, asignación familiar— **es un ingreso y va en
 `recibos`**.
 
-### `⚠ N PDF original(es) clasificado(s) como documento, descartado(s)`
+### `✗ N PDF reclamado(s) que tiene(n) sus renders al lado`
 
-No hay nada que hacer: el script ya lo sacó. Es el PDF del que salieron los `.jpg`, y si
-quedaba, el extractor leía el mismo documento dos veces. Aparece cuando el paquete deja
-el PDF suelto en `DOCS/` en vez de `PDFsORI/`.
+Es el PDF del que salieron los `.jpg`. Antes el script lo descartaba solo; ahora falla,
+porque con la lectura y la extracción fundidas el mismo documento no se lee dos veces: se
+**extrae** dos veces, y las dos copias caen en el mismo tipo — que es un choque que corta
+la fusión sin explicar por qué. Aparece cuando el paquete deja el PDF suelto en `DOCS/` en
+vez de `PDFsORI/`.
 
-### `✗ N página(s) del paquete que NADIE clasificó`
+### `✗ N página(s) del paquete que NADIE nombró`
 
-Falta correr el clasificador sobre esa unidad. Relanzalo.
+Falta leer esa unidad. Relanzá el lector.
+
+Es el invariante que más importa de todo el pipeline: una página que llegó y que nadie
+nombró **desaparece**, y la ficha va a decir que ese documento no llegó. Se compara contra
+el disco, no contra lo que dijo un agente, justamente para que no haya forma de que el
+chequeo se apague solo.
+
+Una página apartada no cuenta como perdida: `sin_clasificar` —el catálogo no la declara— y
+`diferidos` —la va a leer la pasada cara— son respuestas, no omisiones.
 
 ### `N página(s) repetida(s) byte a byte`
 
-**Puede ser un mes faltante o puede no serlo.** No concluyas vos: pasáselo al extractor,
+**Puede ser un mes faltante o puede no serlo.** No concluyas vos: pasáselo al lector,
 que tiene las páginas.
 
 - En COVIMA 90 **sí faltaba**: la hoja de detalle de setiembre de ANTEL no estaba y en su
@@ -80,11 +127,12 @@ que tiene las páginas.
 Documentos que el catálogo no declara. **Que nadie los fuerce a una clave que no les
 corresponde** — eso corrompe la ficha en silencio.
 
-Decíselos al analista con la descripción que dejó el clasificador. En COVIDECO 1 fueron
+Decíselos al analista con el `motivo` que dejó el lector, que es lo único que describe
+qué son: la ruta no dice nada. En COVIDECO 1 fueron
 una «Planilla de Nuevas Autoridades» del MVOT y tres tickets de Redpagos de pago de cuota
 a la ANV. Los tickets están bien afuera: el procedimiento dice que no se aceptan como
 comprobante. La planilla, en cambio, puede ser un documento de autoridades que el
-catálogo sí declara — vale una segunda mirada del clasificador antes de darla por fuera.
+catálogo sí declara — vale una segunda mirada del lector antes de darla por fuera.
 
 ---
 
@@ -114,7 +162,7 @@ sección de re-análisis de la skill.
 
 ### `✗ N ficha(s) con el fragmento extraído más nuevo`
 
-Alguien volvió a correr un extractor **después** de fundir, y lo que corrigió no está en
+Alguien volvió a correr un lector **después** de fundir, y lo que corrigió no está en
 la ficha. **No se nota solo**: las dos cosas validan, cada una por su lado.
 
 Pasó en COVIDECO 1: un extractor reabrió el F20, descubrió que la `X` estaba agregada

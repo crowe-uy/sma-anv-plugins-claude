@@ -15,7 +15,7 @@ Produce `<paquete>/db/socio-NN.json`: los datos de los recaudos extraídos al vo
 del diccionario, y los 30 controles S01–S30 resueltos.
 
 **Es el mismo pipeline que `analizar-paquete`, acotado a una unidad.** No hay un camino
-corto distinto: clasificar → extraer → evaluar, con `--unidad socio-NN` en cada script.
+corto distinto: leer → diferidos → evaluar, con `--unidad socio-NN` en cada script.
 Lo que cambia es el alcance, no el método.
 
 No analices nada en esta conversación: leer páginas con visión le arruina el contexto a
@@ -63,14 +63,15 @@ sección «Cómo se revalida un reenvío». Decíselo al analista y no lances na
 el agente se detiene a mitad por indicación del protocolo, después de leer páginas al
 pedo.
 
-## Las tres etapas, sobre esta unidad
+## Las etapas, sobre esta unidad
 
 ```bash
-# 1. clasificar — un agente clasificador (sonnet) sobre la carpeta del socio
-python "<plugin>/herramientas/validar.py" --estricto "<paquete>/db/manifiesto/socio-NN.json"
-python "<plugin>/herramientas/fusionar-manifiesto.py" "<paquete>" --aplicar
+# 1. leer — un agente lector (sonnet) sobre la carpeta del socio.
+#    Nombra cada página y extrae sus datos en el mismo acto; lo manuscrito lo difiere.
+python "<plugin>/herramientas/validar.py" --extraccion "<paquete>/db/extraido/socio-NN/lectura.json"
 
-# 2. extraer — un agente extractor por modelo que el manifiesto haya asignado
+# 2. los diferidos — un agente lector con model=opus, SÓLO si el fragmento de
+#    lectura declaró `diferidos` no vacío. Si está vacío, esta tanda no existe.
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad socio-NN --aplicar
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 python "<plugin>/herramientas/cobertura-datos.py"   "<paquete>" --detalle     # la compuerta
@@ -81,18 +82,23 @@ python "<plugin>/herramientas/preevaluar.py" "<paquete>" --unidad socio-NN --apl
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad socio-NN --aplicar
 ```
 
-**Ojo con `fusionar-manifiesto.py`**: funde el paquete entero y se queja de las unidades
-que nadie clasificó. Con una sola unidad eso es esperable — lo que importa es que la suya
-esté, y el trozo se valida solo con `validar.py --estricto` sobre
-`db/manifiesto/socio-NN.json`.
+**El manifiesto no se toca acá.** `derivar-manifiesto.py` proyecta el paquete entero desde
+los fragmentos y se queja de las unidades que nadie leyó, así que con una sola unidad eso
+es esperable. Corrélo cuando el paquete esté completo; para una unidad sola alcanza
+`validar.py --extraccion` sobre su fragmento, que ya chequea lo que importa —que ninguna
+página de esa carpeta quede sin nombrar.
 
 ### Qué pasarles en el prompt
 
 - **`$PLUGIN`** resuelto, no la variable: el agente corre en otro contexto y puede no
   expandirla. **`$PAQUETE`** en absoluto. Y **la unidad**, `socio-NN`.
-- Al **extractor**: nada del contenido —el manifiesto ya dice qué archivo es qué—, pero sí
-  la fecha de solicitud y si es supuesta, y lo que el inventario encontró para esa
-  carpeta: duplicados, archivos de otro socio, recaudos de cooperativa copiados ahí.
+- Al **lector**: nada del contenido —nombrar los documentos es parte de su trabajo—, pero
+  sí la fecha de solicitud y si es supuesta, y lo que el inventario encontró para esa
+  carpeta: duplicados, archivos de otro socio, recaudos de cooperativa copiados ahí, y
+  **si algún PDF de esa carpeta trae anotaciones**, que es lo único del análisis que puede
+  ser una adulteración y que una sola pasada se puede perder.
+- Al **lector de los diferidos**: la lista de documentos que la pasada de lectura difirió,
+  que está en su `diferidos`. Nada más: ya vienen nombrados.
 - Al **evaluador**: que lea `$PAQUETE/db/cooperativa.json`, porque hay controles de socio
   que se alimentan del cabezal —`acta.categorizacion` entra en S03—. Y lo que la
   extracción dejó dicho: datos flojos, documentos que no llegaron, cosas raras. **No le
@@ -100,13 +106,15 @@ esté, y el trozo se valida solo con `validar.py --estricto` sobre
   la ficha, y pasó de verdad más de una vez.
 
 **El modelo no lo elegís vos**: sale de la tabla `modelos` del diccionario, por tipo de
-documento, y el clasificador puede apartarse con una `excepcion` escrita. Esa tabla está
+documento, y además de lo que el lector lea como `manuscrito` — que es la propiedad que de
+verdad predice la falla, y el tipo era sólo un proxy. El lector puede leer igual algo que
+la tabla manda a opus, si vino impreso, con una `excepcion` escrita. Esa tabla está
 calibrada midiendo 970 archivos: tenerla en un lugar auditable es el punto.
 
-Pero **sí tenés que aplicarla**, pasándole `model: "opus"` al agente del grupo opus en la
-llamada. El de sonnet ya lo trae por defecto. Si te olvidás no se nota —el extractor
-hereda tu modelo, el caro, y el trabajo sale bien igual—, sólo que pagás opus por
-archivos que no lo necesitan.
+Pero **sí tenés que aplicarla**, pasándole `model: "opus"` al lector de los diferidos en
+la llamada. El de lectura ya trae sonnet por defecto. Si te olvidás no se nota —hereda tu
+modelo y el trabajo sale bien igual—, sólo que el manuscrito lo lee un modelo que la tabla
+no eligió.
 
 ## Al volver
 
@@ -137,5 +145,5 @@ archivos que no lo necesitan.
 ## Cuando un script se queje
 
 Está en `$PLUGIN/referencia/senales.md`: qué significa cada aviso de `preparar-paquete.py`,
-`fusionar-manifiesto.py`, `fusionar-extraido.py`, `estado-paquete.py` y `cobertura-datos.py`,
+`derivar-manifiesto.py`, `fusionar-extraido.py`, `estado-paquete.py` y `cobertura-datos.py`,
 y qué hacer con cada uno. Todos salieron de una corrida real que salió mal.
