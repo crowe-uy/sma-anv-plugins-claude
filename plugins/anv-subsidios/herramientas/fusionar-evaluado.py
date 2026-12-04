@@ -1,0 +1,419 @@
+#!/usr/bin/env python3
+"""Junta los veredictos mecánicos y los del agente, y arma `controles`.
+
+Uso:  python analisis/fusionar-evaluado.py "<paquete>"
+      python analisis/fusionar-evaluado.py "<paquete>" --unidad socio-43 --aplicar
+
+Lee `db/evaluado/<unidad>/mecanico.json` (lo escribe `preevaluar.py`) y
+`db/evaluado/<unidad>/juicio.json` (lo escribe el agente evaluador), y los funde
+en `controles` de la ficha.
+
+**El agente escribe cuatro campos por control**: `estado`, `hallazgo`,
+`entradas_resueltas` y, cuando observa, `observacion`. Todo lo demás lo deriva
+este script, por el mismo motivo que `fusionar-extraido.py` pone el andamiaje de
+la ficha:
+
+  efecto, decide   salen del catálogo, verbatim. Pedírselos al agente es invitar
+                   a que discrepen de él, y `validar.py` ya marca cuando pasa.
+  confianza        **el mínimo de las confianzas que hay en las rutas de
+                   `entradas_resueltas`**, que es lo que el esquema define: «la
+                   peor de las confianzas de sus entradas». Medido sobre el
+                   socio-49, los agentes viejos la calcularon a mano y la
+                   **erraron en 10 de 17 controles**.
+  evaluado_en      el documento y la versión que nombran esas mismas rutas.
+
+Y antes de escribir corre un **verificador aritmético**: vuelve a hacer por su
+cuenta las cuentas puras —C06, C17, S08— y canta si el agente concluyó otra
+cosa. No lo reemplaza; lo contradice en voz alta, que es lo que hace falta para
+después promover controles a determinista de a uno y con evidencia.
+
+Simula por defecto.
+"""
+import argparse
+import datetime
+import importlib.util
+import json
+import pathlib
+import re
+import sys
+
+RAIZ = pathlib.Path(__file__).resolve().parents[1]
+
+
+def cargar_validador():
+    ruta = RAIZ / "diseno" / "validar.py"
+    if not ruta.exists():
+        ruta = pathlib.Path(__file__).resolve().parent / "validar.py"
+    spec = importlib.util.spec_from_file_location("validar_mod", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def en_ruta(ficha, ruta, db=None):
+    """El valor en una ruta del estilo `documentos.f21.versiones[0].datos.x`.
+
+    Una ruta puede apuntar a OTRA ficha del paquete, con la forma
+    `cooperativa.json#documentos.f20.versiones[0].datos.socios`: varios controles
+    de socio se resuelven contra el cabezal —S01 cruza contra los socios del Acta
+    y del F20— y eso no está dentro de la ficha del socio.
+
+    La notación con `#` está declarada en el protocolo porque antes no lo estaba
+    y los agentes la improvisaron de tres formas distintas en la misma corrida:
+    `cooperativa.json <ruta>`, `cooperativa.json → <ruta>` y `cooperativa.json` a
+    secas. Ninguna de las tres se puede seguir con un script.
+    """
+    ruta = str(ruta)
+    if "#" in ruta:
+        otra, _, ruta = ruta.partition("#")
+        if db is None:
+            return None
+        p = pathlib.Path(db) / otra
+        if not p.exists():
+            return None
+        ficha = json.loads(p.read_text(encoding="utf-8"))
+    cur = ficha
+    for parte in re.findall(r"[^.\[\]]+", str(ruta)):
+        if isinstance(cur, list):
+            if not parte.isdigit() or int(parte) >= len(cur):
+                return None
+            cur = cur[int(parte)]
+        elif isinstance(cur, dict):
+            cur = cur.get(parte)
+        else:
+            return None
+        if cur is None:
+            return None
+    return cur
+
+
+def derivar(ctrl, ficha, cat, db=None):
+    """efecto, decide, confianza y evaluado_en. Ninguno de los cuatro es un juicio."""
+    ctrl["efecto"] = cat.get("efecto")
+    ctrl["decide"] = cat.get("decide")
+
+    confs, docs = [], []
+    for r in (ctrl.get("entradas_resueltas") or {}).values():
+        v = en_ruta(ficha, r, db)
+        if isinstance(v, dict) and isinstance(v.get("confianza"), (int, float)):
+            confs.append(v["confianza"])
+        m = re.match(r"documentos\.([^.\[]+)\.versiones\[(\d+)\]", str(r))
+        if m:
+            docs.append((m.group(1), int(m.group(2))))
+
+    if confs:
+        ctrl["confianza"] = round(min(confs), 4)
+    else:
+        ctrl.pop("confianza", None)
+
+    if docs:
+        # El documento que el catálogo le asigna al control, si resolvió alguna
+        # entrada suya; si no, el primero. La versión es el índice + 1, porque
+        # `v` arranca en 1 y el índice del array en 0.
+        preferido = cat.get("documento")
+        elegido = next((d for d in docs if d[0] == preferido), docs[0])
+        ctrl["evaluado_en"] = {"documento": elegido[0], "version": elegido[1] + 1}
+    else:
+        ctrl.pop("evaluado_en", None)
+    return ctrl
+
+
+# --- el verificador aritmético ------------------------------------------------
+
+def _num(x):
+    return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+
+def _dato(ficha, doc, campo):
+    """El `valor` de un campo, de la primera versión que lo traiga."""
+    for v in ((ficha.get("documentos") or {}).get(doc) or {}).get("versiones", []):
+        d = (v.get("datos") or {}).get(campo)
+        if isinstance(d, dict):
+            return d.get("valor")
+    return None
+
+
+def verificar(cid, ficha):
+    """(veredicto, por_qué) para los controles que son cuenta pura, o None.
+
+    Sólo tres por ahora, y a propósito: los que no tienen ninguna excepción en
+    prosa. S07 tiene la de gastos comunes y S21 la de «$150 a criterio del
+    analista», así que no entran hasta que alguien decida cómo se codifican.
+    """
+    if cid == "C06":                       # el Acta, a lo sumo 60 días
+        enc = _dato(ficha, "acta_asamblea", "encabezado")
+        fecha = enc.get("fecha") if isinstance(enc, dict) else None
+        sol = (ficha.get("identificacion") or {}).get("fecha_solicitud")
+        if not (fecha and sol):
+            return None
+        try:
+            d = (datetime.date.fromisoformat(sol) - datetime.date.fromisoformat(fecha)).days
+        except ValueError:
+            return None
+        return ("cumple" if d <= 60 else "observado",
+                f"del acta a la solicitud hay {d} día(s) corridos")
+
+    if cid == "C17":                       # los porcentajes suman 100 ± 0,5
+        enc = _dato(ficha, "cuadro_division", "encabezado")
+        s = _num(enc.get("suma_porcentajes")) if isinstance(enc, dict) else None
+        if s is None:
+            return None
+        return ("cumple" if abs(s - 100) <= 0.5 else "observado",
+                f"la suma declarada es {s}: se desvía {round(abs(s - 100), 4)} punto(s)")
+
+    if cid == "S08":                       # egresos <= suma de nominales
+        eg = _dato(ficha, "f21", "egresos")
+        tot = _num(eg.get("total")) if isinstance(eg, dict) else None
+        ing = _dato(ficha, "f21", "ingresos") or []
+        noms = [_num(f.get("nominal")) for f in ing if isinstance(f, dict)]
+        noms = [x for x in noms if x is not None]
+        if tot is None or not noms:
+            return None                    # sin nominales, S08 no se resuelve
+        return ("cumple" if tot <= sum(noms) else "observado",
+                f"egresos {tot} contra nominales {round(sum(noms), 2)}")
+    return None
+
+
+def fundir(ficha, mecanico, juicio, val, db=None):
+    """(controles, campos_analista, choques, discrepancias)."""
+    controles, choques, discrepancias = {}, [], []
+    mec = (mecanico or {}).get("controles") or {}
+    jui = (juicio or {}).get("controles") or {}
+    for cid in sorted(set(mec) | set(jui)):
+        if cid in mec and cid in jui:
+            choques.append(f"{cid}: lo resolvieron el script y el agente "
+                           f"({mec[cid].get('estado')} / {jui[cid].get('estado')}). "
+                           f"El agente sólo tiene que tocar los de `para_el_agente`.")
+            continue
+        cat = val.CATALOGO.get(cid)
+        if cat is None:
+            choques.append(f"{cid}: no existe en el catálogo")
+            continue
+        ctrl = dict(mec.get(cid) or jui.get(cid))
+        derivar(ctrl, ficha, cat, db)
+        v = verificar(cid, ficha)
+        if v and ctrl.get("estado") in ("cumple", "observado") and v[0] != ctrl["estado"]:
+            discrepancias.append(f"{cid}: el agente dice «{ctrl['estado']}» y la cuenta "
+                                 f"da «{v[0]}» — {v[1]}")
+        controles[cid] = ctrl
+    return controles, dict((mecanico or {}).get("campos_analista") or {}), choques, discrepancias
+
+
+def derivar_sin_respaldo(db, aplicar, solo=None):
+    """Manda a `revision_humana` lo que concluye sobre un dato flojo.
+
+    La regla es del propio proyecto —«una confianza baja no observa»— y hasta
+    ahora dependia de que cada agente se acordara. Va en una sola direccion: un
+    control concluido pasa a derivar, nunca al reves. Eso le da mas trabajo a la
+    analista y le ahorra a la cooperativa una ronda perdida por una observacion
+    apoyada en una lectura que nadie pudo sostener.
+    """
+    UMBRAL = 0.85
+    fichas = [f for f in sorted(db.glob("*.json"))
+              if f.name not in ("paquete.json", "manifiesto.json")]
+    if solo:
+        fichas = [f for f in fichas if f.stem == solo]
+    n = retiradas = 0
+    avisadas = []
+    for f in fichas:
+        ficha = json.loads(f.read_text(encoding="utf-8"))
+        tocado = False
+        for cid, c in sorted((ficha.get("controles") or {}).items()):
+            conf = c.get("confianza")
+            if conf is None or conf >= UMBRAL or c.get("estado") not in ("cumple", "observado"):
+                continue
+            # **Lo enviado no se retira.** Si la observacion ya salio, la
+            # cooperativa ya la recibio y esta trabajando en ella: des-hacerla
+            # en la ficha no la des-hace en el mundo, y deja el registro
+            # diciendo algo que no paso. Queda `observado` con la advertencia.
+            enviada = (c.get("observacion") or {}).get("enviada")
+            if enviada:
+                avisadas.append(f"{f.stem} {cid}: enviada el {enviada} sobre un dato "
+                                f"de confianza {conf}. Queda observada.")
+                if aplicar:
+                    c["hallazgo"] = (
+                        (c.get("hallazgo") or "").rstrip() + " "
+                        f"[El dato que sostiene esta observacion tiene confianza "
+                        f"{conf}, por debajo de {UMBRAL}. La observacion ya se envio "
+                        f"el {enviada}, asi que no se retira: hay que mirar la pagina "
+                        f"antes de insistir.]").strip()
+                    tocado = True
+                continue
+            era = c["estado"]
+            n += 1
+            retiradas += era == "observado"
+            print(f"    {f.stem:<14}{cid}: {era} -> revision_humana  (confianza {conf})"
+                  + ("   ← se retira una observacion" if era == "observado" else ""))
+            if aplicar:
+                c["estado"] = "revision_humana"
+                c["hallazgo"] = (
+                    (c.get("hallazgo") or "").rstrip() + " "
+                    f"[Derivado automaticamente: el control concluia «{era}» sobre un "
+                    f"dato de confianza {conf}, por debajo del umbral de {UMBRAL}. "
+                    f"Hay que mirar la pagina antes de concluir.]").strip()
+                if era == "observado":
+                    c["observacion"] = None
+                tocado = True
+        if tocado and aplicar:
+            f.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n")
+                          .encode("utf-8"))
+    print()
+    print(f"  {n} control(es) derivados · {retiradas} observacion(es) que no se envian")
+    if avisadas:
+        print()
+        print(f"  {len(avisadas)} observacion(es) YA ENVIADAS sobre datos flojos. "
+              f"No se retiran; se les deja la advertencia en el hallazgo:")
+        for x in avisadas:
+            print(f"      {x}")
+    if n and not aplicar:
+        print("  Revisá la lista antes de --aplicar: una observación retirada es trabajo "
+              "que la cooperativa ya no tiene que hacer, y una que sí debía hacer.")
+    return 0
+
+
+def recalcular(db, val, aplicar, solo=None):
+    """Recalcula `confianza` en fichas ya evaluadas, y canta lo que cambia.
+
+    Existe porque los agentes de una sola pasada la escribían a mano y la
+    erraron en 419 de 818 controles del corpus, **casi siempre hacia arriba**:
+    312 más alta contra 107 más baja. Y 49 cruzan el umbral de 0,85, que es el
+    que decide si un control concluye o deriva a la analista. Uno de ellos es
+    una observación emitida sobre un dato de confianza 0,62, que es justo lo que
+    la regla «confianza baja no observa» existe para impedir.
+
+    Bajar la confianza puede cambiar un veredicto, así que no se hace solo: lista
+    primero, y sólo escribe con --aplicar.
+    """
+    UMBRAL = 0.85
+    fichas = [f for f in sorted(db.glob("*.json"))
+              if f.name not in ("paquete.json", "manifiesto.json")]
+    if solo:
+        fichas = [f for f in fichas if f.stem == solo]
+    cambios = cruces = 0
+    for f in fichas:
+        ficha = json.loads(f.read_text(encoding="utf-8"))
+        n = 0
+        for cid, c in (ficha.get("controles") or {}).items():
+            cat = val.CATALOGO.get(cid)
+            if not cat:
+                continue
+            copia = {"entradas_resueltas": c.get("entradas_resueltas") or {}}
+            derivar(copia, ficha, cat, db)
+            nueva = copia.get("confianza")
+            vieja = c.get("confianza")
+            if nueva is None or vieja is None or abs(nueva - vieja) < 1e-9:
+                continue
+            n += 1
+            if (vieja >= UMBRAL) != (nueva >= UMBRAL):
+                cruces += 1
+                print(f"    {f.stem:<14}{cid} ({c.get('estado')}): {vieja} -> {nueva}"
+                      f"   CRUZA el umbral")
+            if aplicar:
+                c["confianza"] = nueva
+        cambios += n
+        if n and aplicar:
+            f.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n")
+                          .encode("utf-8"))
+    print()
+    print(f"  {cambios} confianza(s) distintas del mínimo de sus entradas · "
+          f"{cruces} cruzan el umbral de {UMBRAL}")
+    if cruces and not aplicar:
+        print("  Un cruce puede cambiar el veredicto: mirá la lista antes de --aplicar.")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paquete")
+    ap.add_argument("--unidad", help="sólo ésta: cooperativa, socio-43…")
+    ap.add_argument("--aplicar", action="store_true")
+    ap.add_argument("--derivar-sin-respaldo", action="store_true",
+                    help="manda a `revision_humana` los controles que concluyen "
+                         "sobre un dato por debajo de 0,85")
+    ap.add_argument("--recalcular-confianza", action="store_true",
+                    help="recalcula `confianza` en fichas YA evaluadas y dice "
+                         "cuáles cruzan el umbral de 0,85")
+    args = ap.parse_args()
+
+    raiz = pathlib.Path(args.paquete).resolve()
+    db = raiz / "db"
+    ev = db / "evaluado"
+    # Los dos modos de retrofit trabajan sobre fichas YA evaluadas, que pueden
+    # ser de antes de que existiera `db/evaluado/` — los cuatro paquetes viejos
+    # lo son. Exigirles esa carpeta los volvía inaplicables justo donde hacen
+    # falta.
+    retrofit = args.recalcular_confianza or args.derivar_sin_respaldo
+    if not ev.is_dir() and not retrofit:
+        sys.exit("No hay db/evaluado/: todavía no corrió preevaluar.py")
+    val = cargar_validador()
+    print(f"{raiz.name}" + ("" if args.aplicar else "   (simulación: pasá --aplicar)"))
+
+    if args.derivar_sin_respaldo:
+        return derivar_sin_respaldo(db, args.aplicar, args.unidad)
+    if args.recalcular_confianza:
+        return recalcular(db, val, args.aplicar, args.unidad)
+
+    unidades = [d for d in sorted(ev.iterdir()) if d.is_dir()]
+    if args.unidad:
+        unidades = [d for d in unidades if d.name == args.unidad]
+        if not unidades:
+            sys.exit(f"No hay db/evaluado/{args.unidad}/")
+
+    fallos = 0
+    for d in unidades:
+        destino = db / f"{d.name}.json"
+        if not destino.exists():
+            print(f"    {d.name}: no existe db/{d.name}.json")
+            fallos += 1
+            continue
+        ficha = json.loads(destino.read_text(encoding="utf-8"))
+
+        def leer(n):
+            p = d / f"{n}.json"
+            return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+        mecanico, juicio = leer("mecanico"), leer("juicio")
+        if juicio is None:
+            print(f"    {d.name}: falta juicio.json — el agente todavía no evaluó")
+            fallos += 1
+            continue
+
+        controles, campos, choques, disc = fundir(ficha, mecanico, juicio, val, db)
+        if choques:
+            print(f"    {d.name}: ✗ {len(choques)} choque(s)")
+            for c in choques[:5]:
+                print(f"        {c}")
+            fallos += 1
+            continue
+
+        n_mec = len((mecanico or {}).get("controles") or {})
+        print(f"    {d.name}: {len(controles)} control(es) "
+              f"({n_mec} del script, {len(controles) - n_mec} del agente)")
+        if disc:
+            fallos += 1
+            print("        ATENCIÓN: la cuenta no da lo mismo que el agente:")
+            for x in disc:
+                print(f"          {x}")
+        if not args.aplicar:
+            continue
+
+        ficha["controles"] = controles
+        if campos:
+            ficha.setdefault("campos_analista", {}).update(campos)
+        ficha["actualizado"] = datetime.datetime.now(
+            datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        destino.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n")
+                            .encode("utf-8"))
+        problemas, avisos, _ = val.validar(str(destino))
+        if problemas + avisos:
+            fallos += 1
+            print("        ✗ no pasa --estricto:")
+            for x in (problemas + avisos)[:5]:
+                print(f"          {x}")
+        else:
+            print(f"        ✓ {destino.name} pasa --estricto")
+    return 1 if fallos else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

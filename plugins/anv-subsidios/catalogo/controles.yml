@@ -1,0 +1,1409 @@
+# Catálogo de controles del análisis documental de subsidios — ANV
+#
+# 55 controles: C01-C25 (cooperativa) y S01-S30 (socio).
+# Validados con analista el 27/11/2026 y corregidos el 30/11/2026 sobre la
+# salida real de P1. Ver catalogo/registro-validacion-2026-11-27.md.
+#
+#   documento    clave de documentos.yml; `todos` = transversal, lo cumple
+#                cada documento; `ninguno` = se resuelve contra otro sistema
+#   campo        de qué campo del documento cuelga. Vacío = juzga el
+#                documento entero y se muestra en su encabezado
+#   entradas     datos que consume. Define qué re-ejecutar cuando llega una
+#                versión nueva de un documento
+#   fuente       documento = se resuelve con lo que mandan
+#                externo   = requiere un dato de GAPEV o SIGB
+#   efecto       observa | detiene | rechaza
+#   decide       regla = el resultado se deriva del criterio
+#                analista = admite juicio; la herramienta propone, no concluye
+#   alcance      skill = lo resuelve la herramienta
+#                previo = ya está resuelto antes del análisis documental
+#   remedia_con  documento que subsana la observación de este control
+#   ayuda        texto del relevamiento que se le muestra al analista
+#   nota         por qué el criterio dice lo que dice (auditoría)
+#
+# RIESGOS CONOCIDOS, fuera del alcance documental:
+#   - S11 observa cualquier retiro de un integrante ya declarado, pero la
+#     sección 6 del relevamiento admite bajas legítimas (fallecimiento,
+#     desvinculación, renuncia) con su documentación. Falso positivo.
+#   - S10 detiene ante cualquier diferencia de padrón, pero la sección 6
+#     permite tramitar sin actualizarlo si el divorcio está en trámite.
+#   - S05 y S10 comparan lo mismo con efectos distintos (observa vs detiene).
+#   - C17 tolera 0,5% de desvío en los porcentajes y C19 exige coincidencia
+#     exacta de la cuota, que se calcula a partir de esos porcentajes.
+#   - C21-C25 nunca pasaron por validación con la analista.
+#   - C10: el umbral es sobre los presentes en la votación y el padrón de
+#     GAPEV da el total de socios.
+
+version: 2.0
+
+controles:
+
+  - id: C01
+    nombre: Remitente es la casilla oficial de la cooperativa
+    documento: correo
+    entradas: [correo.remitente, gapev.correo_oficial, cert_notarial.autoridades]
+    tipo: lectura
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todas
+    efecto: rechaza
+    decide: regla
+    alcance: previo
+    estado: validado
+    # El dato es el correo, que vive en Outlook y no en el paquete. Sin esto el
+    # visor no dibuja dónde cargarlo y el `pendiente_dato` que le corresponde no
+    # valida. Lo encontró el evaluador en su primera corrida sobre un cabezal.
+    campo_analista: ¿El correo llegó desde la casilla oficial que la cooperativa tiene registrada en GAPEV?
+    campo_analista_tipo: valido
+    criterio: >
+      El correo debe provenir de la casilla oficial de la cooperativa registrada en
+      GAPEV. Si no, se rechaza y se solicita que reenvíen desde la casilla correcta.
+      Sólo se tramitan solicitudes de las Comisiones Directivas.
+    observacion: >
+      La solicitud fue remitida desde una casilla que no corresponde a la registrada
+      oficialmente para la cooperativa. Deben reenviarla desde la casilla oficial de
+      la Comisión Directiva.
+    nota: >
+      Fuera del alcance de la herramienta: cuando se hace el análisis documental
+      esto ya fue validado por el analista al armar el paquete.
+
+  - id: C02
+    nombre: Formato de los adjuntos
+    documento: correo
+    entradas: [correo.adjuntos]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: previo
+    estado: validado
+    # Mismo caso que C01: lo que se juzga son los adjuntos del correo. `sistema`
+    # es `otro` porque el dato no sale de GAPEV ni de SIGB: sale de mirar el mail.
+    sistema: otro
+    campo_analista: ¿Los adjuntos del correo son PDF o imágenes, sin enlaces a Drive u otra nube?
+    campo_analista_tipo: valido
+    criterio: >
+      Los adjuntos deben ser PDF o imágenes JPG/PNG. No se aceptan enlaces a Google
+      Drive, OneDrive u otros servidores en la nube. Se observa y se solicita que
+      envíen los documentos adjuntos en el correo.
+    observacion: >
+      La documentación debe enviarse como archivos adjuntos en formato PDF o imagen
+      (JPG/PNG). No se aceptan enlaces a servicios de almacenamiento en la nube.
+
+  - id: C03
+    nombre: Certificado de Autoridades vigente
+    documento: certificado_autoridades
+    entradas: [gapev.cert_autoridades, cert_notarial.autoridades, paquete.fecha_solicitud]
+    tipo: regla
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Fecha de vencimiento del Certificado de Autoridades según GAPEV
+    campo_analista_tipo: fecha
+    remedia_con: cert_notarial_autoridades
+    estado: validado
+    ayuda: >
+      La fecha de vencimiento del Certificado de Autoridades y las autoridades
+      vigentes se extrae de GAPEV. En caso de no estar vigentes se debe solicitar un
+      Certificado Notarial de Firmas con autoridades nuevas o extensión de la
+      anterior y el período de la misma. Si no hay respaldo notarial, se observa y
+      detiene el análisis.
+    criterio: >
+      No es un documento que envíe la cooperativa: es un control que el analista
+      hace contra GAPEV. Se compara la fecha de vencimiento del certificado contra
+      la fecha de solicitud, que es el día del correo. Si a esa fecha no estaba
+      vigente se observa y se solicita a la cooperativa un Certificado Notarial de
+      Autoridades expedido por Escribano Público, con las autoridades nuevas o la
+      extensión de las anteriores y el período de la misma; la skill de reproceso lo
+      analiza y extrae de ahí las autoridades vigentes (nombre, cédula y rol). No
+      detiene el análisis de los socios.
+    observacion: >
+      El Certificado de Autoridades no se encuentra vigente a la fecha de la
+      solicitud. Deben remitir Certificado Notarial de Autoridades expedido por
+      Escribano Público, con las autoridades nuevas o la extensión de las
+      anteriores, y el período de vigencia del ejercicio.
+    nota: >
+      Corregido en validación: no detiene el análisis, se observa. El documento que
+      remedia la observación es el Certificado Notarial de Autoridades, cuyo
+      análisis devuelve la tabla de autoridades vigentes.
+
+  - id: C04
+    nombre: Certificado de Regularidad vigente
+    documento: certificado_regularidad
+    campo: cert_regularidad
+    entradas: [gapev.cert_regularidad, constancia_regularizacion_mvot.constancia, paquete.fecha_solicitud]
+    tipo: regla
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Fecha de vigencia del Certificado de Regularidad en GAPEV (el F20 declara una fecha; el dato válido es el de GAPEV)
+    campo_analista_tipo: fecha
+    remedia_con: constancia_regularizacion_mvot
+    estado: validado
+    criterio: >
+      Se compara la fecha de vigencia del certificado contra la fecha de solicitud.
+      Vencido a esa fecha se observa, pero NO es restrictivo: se puede continuar con
+      el análisis de los socios. La cooperativa debe iniciar el trámite ante el MVOT
+      y avisar; puede presentar la constancia de que el trámite está en curso, y el
+      analista manda mail al MVOT informando el inicio. El subsidio no se puede
+      cargar hasta que la regularización se vea reflejada en GAPEV.
+    observacion: >
+      Certificado de Regularidad vencido. Deben iniciar la gestión de regularización
+      ante el MVOT y remitir la constancia del trámite en curso.
+    nota: >
+      Corregido en validación: en una versión anterior figuraba como bloqueante del
+      paquete completo. No lo es — bloquea la carga del subsidio, no el análisis de
+      los socios.
+
+  - id: C05
+    nombre: Autoridades vigentes coinciden con los firmantes
+    documento: certificado_autoridades
+    entradas: [gapev.autoridades, acta.firmas, f20.firmas_autoridades, f21.firmas, cert_notarial.autoridades]
+    tipo: mixto
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: ¿Las autoridades vigentes registradas en GAPEV coinciden con los firmantes del Acta, del F20 y del F21?
+    campo_analista_tipo: valido
+    remedia_con: cert_notarial_autoridades
+    estado: validado
+    criterio: >
+      Se controla que las autoridades vigentes coincidan en todos los documentos que
+      llevan firma de autoridades: Acta, F20 y F21. La observación es a la
+      cooperativa, no a un documento puntual.
+    observacion: >
+      Las autoridades firmantes no coinciden con las registradas como vigentes.
+      Deben enviar Certificado Notarial de Firmas con las autoridades actuales.
+
+  - id: C06
+    nombre: Antigüedad del Acta de Asamblea
+    documento: acta_asamblea
+    campo: fecha
+    entradas: [acta.fecha, paquete.fecha_solicitud]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: 60 días corridos hasta la fecha de envío del correo
+    estado: validado
+    criterio: >
+      La fecha de la asamblea no puede superar los 60 días corridos contados hasta
+      la fecha de solicitud, que es el día en que la cooperativa envía el correo.
+    observacion: >
+      El Acta de Asamblea supera los 60 días corridos. Deben enviar nueva acta dando
+      vigencia a la anterior.
+    nota: >
+      Validado: los 60 días se cuentan hasta la fecha de envío del correo, no hasta
+      la fecha de estudio del paquete.
+
+  - id: C07
+    nombre: Formalidades del libro de actas
+    documento: acta_asamblea
+    entradas: [acta.encabezado, acta.formalidades]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      El documento tiene que ser completamente legible. Deben constar nombre de la
+      cooperativa, número de acta y número de folio visible, con páginas completas
+      sin recortes. Si es impresión digital pegada al libro, no debe tapar el número
+      de folio.
+    observacion: >
+      El Acta presentada no es completamente legible o no permite verificar las
+      formalidades del libro. Deben reenviarla completa, legible y sin recortes.
+
+  - id: C08
+    nombre: Firmas de Presidente y Secretario en el Acta
+    documento: acta_asamblea
+    campo: firmas
+    entradas: [acta.firmas]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Firma de Presidente y Secretario, al final de la redacción o al pie de la
+      última página. Ambas ubicaciones se aceptan.
+    observacion: >
+      El Acta de Asamblea no presenta las firmas de Presidente y Secretario.
+
+  - id: C09
+    nombre: Detalle socio por socio en el Acta
+    documento: acta_asamblea
+    campo: socios
+    entradas: [acta.socios]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      El acta debe listar individualmente a cada socio solicitante. Alcanza con el
+      número de socio; no se exige el número de vivienda.
+    observacion: >
+      El Acta debe detallar individualmente cada socio solicitante con su número de
+      socio.
+
+  - id: C10
+    nombre: Resultado de la votación
+    documento: acta_asamblea
+    campo: votacion
+    entradas: [acta.votacion, gapev.cantidad_socios]
+    tipo: mixto
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Cantidad de socios de la cooperativa según GAPEV
+    campo_analista_tipo: numero
+    umbral: mitad más uno de los presentes en la votación
+    estado: validado
+    criterio: >
+      Debe constar el resultado de la votación por cada socio. Se admite la mención
+      "por unanimidad": si el acta lo declara así, se toma como válido. Cuando hay
+      votos negativos o abstenciones debe detallarse la cantidad. Se requiere voto
+      afirmativo de al menos la mitad más uno de los presentes; la cantidad de
+      socios se controla en GAPEV.
+    observacion: >
+      El Acta no permite determinar el resultado de la votación por cada socio.
+    nota: >
+      Corregido en validación: el relevamiento decía que no se admitía "por
+      unanimidad". En la práctica sí se acepta.
+
+  - id: C11
+    nombre: Categorización del trámite en el Acta
+    documento: acta_asamblea
+    entradas: [acta.categorizacion, acta.socios, sigb.historial_subsidios]
+    tipo: mixto
+    fuente: externo
+    sistema: SIGB
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Tipo de trámite de cada socio según el historial de subsidios de SIGB (Nueva / Renovación / Modificación)
+    campo_analista_tipo: texto
+    estado: validado
+    criterio: >
+      Si el trámite es una Modificación, el Acta debe aclararlo sí o sí. Si no lo
+      aclara, se observa el Acta. Para Nueva o Renovación alcanza con mencionar que
+      solicitan subsidio.
+    observacion: >
+      El Acta no aclara que el trámite del socio [N] corresponde a una Modificación
+      de subsidio vigente. Deben enviar acta refrendada.
+
+  - id: C12
+    nombre: Formato oficial del F20 sin alteraciones
+    documento: f20
+    campo: formato
+    entradas: [f20.formato]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: 11 renglones exactos
+    estado: validado
+    criterio: >
+      Debe ser el mismo formulario exacto que la cooperativa descarga de la web, sin
+      quitar ni agregar renglones. Si la cantidad de socios excede los 11 renglones,
+      deben completar otro formulario adicional.
+    observacion: >
+      El Formulario F20 presenta alteraciones en su estructura original de 11
+      renglones. Deben usar el formulario oficial sin modificaciones y, si los
+      socios exceden los 11 renglones, completar un formulario adicional.
+
+  - id: C13
+    nombre: Datos institucionales y de autoridades en el F20
+    documento: f20
+    entradas: [f20.datos_institucionales, f20.firmas_autoridades]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Se controlan siempre todos los campos: fecha de emisión, nombre de la
+      cooperativa, departamento, localidad, domicilio legal, teléfono, mail,
+      cantidad de viviendas, régimen, sistema, Nº PMV y fecha de vigencia del
+      Certificado de Regularidad. Datos y firmas de autoridades al pie.
+    observacion: >
+      El Formulario F20 está incompleto. Deben completar los datos institucionales y
+      las firmas de Presidente y Secretario al pie del formulario.
+    nota: >
+      Validado: régimen, sistema, PMV y vigencia del Certificado se controlan
+      siempre, pese a figurar como "no imprescindibles" en el relevamiento.
+
+  - id: C14
+    nombre: Firma de cada socio solicitante en el F20
+    documento: f20
+    campo: socios
+    entradas: [f20.socios]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Cada socio solicitante debe constar con nombre, número de socio y firma junto
+      a su renglón. Si falta una firma se observa a ese socio y deben reenviar el
+      F20 firmado.
+    observacion: >
+      Falta la firma del socio [N] en el Formulario F20. Deben reenviar el
+      formulario con la firma del socio solicitante.
+
+  - id: C15
+    nombre: Correspondencia Acta / F20 / documentación recibida
+    documento: f20
+    campo: socios
+    entradas: [acta.socios, f20.socios, paquete.socios_con_documentacion]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    ayuda: >
+      En el F20 van únicamente los socios que solicitan: ni de más, ni de menos.
+      Acta, F20 y documentación recibida tienen que listar los mismos socios. El
+      número de socio que vale es el que declaran el Acta y el F20. La carpeta la
+      arma el analista y puede tener el número equivocado: si los dos documentos
+      coinciden entre sí, se renombra la carpeta, no se observa a la cooperativa. Si
+      el Acta y el F20 difieren entre ellos, ahí sí se observa.
+    criterio: >
+      En el F20 deben figurar ÚNICAMENTE los socios que solicitan el subsidio: no
+      pueden declarar socios de más. Los tres conjuntos deben coincidir — los socios
+      del Acta, los del F20 y los que enviaron documentación. Cualquier socio que
+      esté en uno y falte en otro se observa, en los dos sentidos. Es normal que
+      haya más de un F20: el formulario tiene 11 renglones y si los socios los
+      exceden se completa otro. Varios F20 no es un hallazgo. El número de socio
+      debe coincidir entre el Acta y el F20. Si coinciden y la carpeta dice otro
+      número, el error es de armado del paquete: se corrige la carpeta. Si Acta y
+      F20 no coinciden entre sí, se observa.
+    observacion: >
+      No coinciden los socios solicitantes: el socio [N] figura en [documento] y no
+      en [documento]. En el Formulario F20 deben declararse únicamente los socios
+      que solicitan el subsidio, y deben ser los mismos que aprueba el Acta y los
+      que envían documentación.
+    nota: >
+      Validado con analista (27/11): la carpeta del socio la arma el analista y
+      puede confundirse; la autoridad sobre el número son el Acta y el F20.
+      Corregido con analista (30/11) sobre la salida de P1: antes el
+      criterio admitía que el Acta tuviera más socios que los solicitantes. No: en
+      el F20 van únicamente los que solicitan y los tres conjuntos coinciden.
+
+  - id: C16
+    nombre: Cuadro de División de Cuotas sin alterar
+    documento: cuadro_division
+    campo: formato
+    entradas: [cuadro.formato]
+    tipo: regla
+    fuente: documento
+    aplica_a: usuarios
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Debe presentarse en archivo Excel .xlsx, nunca escaneado, PDF ni .xls antiguo.
+      Tampoco deben modificar el formato del template que descargan: si lo
+      modifican, se observa.
+    observacion: >
+      El Cuadro de División de Cuotas debe enviarse en el formato original del
+      template, en archivo Excel (.xlsx), sin modificaciones.
+
+  - id: C17
+    nombre: Los porcentajes de distribución suman 100%
+    documento: cuadro_division
+    campo: encabezado
+    entradas: [cuadro.encabezado]
+    tipo: regla
+    fuente: documento
+    aplica_a: usuarios
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: la desviación no puede ser mayor a 0,5%
+    estado: validado
+    criterio: >
+      La columna "% de Distribución de la cuota" debe sumar 100%. Se tolera una
+      desviación por redondeo de decimales siempre que no sea mayor al 0,5%.
+    observacion: >
+      La columna de % de Distribución del Cuadro de División de Cuotas no suma 100%.
+      Deben corregir la distribución y reenviar el archivo.
+    nota: >
+      Corregido en validación: la tolerancia es 0,5%, no 1%. El Cuadro de P14
+      suma 99,96% (desviación 0,04%) y se tolera.
+
+  - id: C18
+    nombre: Integridad del padrón en el Cuadro
+    documento: cuadro_division
+    campo: unidades
+    entradas: [cuadro.unidades, gapev.padron]
+    tipo: regla
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: usuarios
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Cantidad de unidades de la cooperativa según el padrón de GAPEV
+    campo_analista_tipo: numero
+    estado: validado
+    criterio: >
+      Deben figurar todas las unidades de la cooperativa, soliciten o no subsidio,
+      sin duplicados ni omisiones. La cantidad debe coincidir exactamente con el
+      padrón de GAPEV: no se toleran unidades faltantes.
+    observacion: >
+      La cantidad de unidades del Cuadro de División de Cuotas no coincide con el
+      padrón registrado. Deben incluir todas las unidades de la cooperativa.
+
+  - id: C19
+    nombre: Cuota total y cuotas resultantes contra SIGB
+    documento: cuadro_division
+    campo: encabezado
+    entradas: [cuadro.encabezado, sigb.cuota_prestamo_principal]
+    tipo: regla
+    fuente: externo
+    sistema: SIGB
+    aplica_a: usuarios
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: ¿La Cuota Total y las Cuotas Resultantes del Cuadro coinciden con SIGB?
+    campo_analista_tipo: valido
+    umbral: coincidencia exacta, sin margen
+    estado: validado
+    criterio: >
+      La "Cuota total" del encabezado debe coincidir con el total de la siguiente
+      cuota a pagar sin subsidio de los préstamos principales en SIGB, y con la
+      sumatoria de la columna "Cuota resultante". Tiene que coincidir exacto: no hay
+      margen de tolerancia. La cuota resultante de cada socio se corrobora contra
+      SIGB antes de usarse como cuota real. El analista marca si coinciden o no; si
+      marca que no, se observa.
+    observacion: >
+      La Cuota Total declarada en el Cuadro de División de Cuotas no coincide con el
+      valor registrado para la cooperativa.
+    nota: >
+      Validado: a diferencia de C17, acá no hay margen por redondeo.
+
+  - id: C20
+    nombre: Planilla casa-socio
+    documento: planilla_casa_socio
+    campo: unidades
+    entradas: [planilla_casa_socio.unidades, paquete.primera_vez]
+    tipo: lectura
+    fuente: documento
+    aplica_a: propietarios_primera_vez
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Listado actualizado de la relación unidad/socio. Se exige únicamente a
+      cooperativas de propietarios a las que nunca se les estudió subsidio.
+    observacion: >
+      Deben presentar la planilla casa-socio con el detalle actualizado de la
+      relación entre unidades y socios.
+    nota: >
+      Validado: si la cooperativa se estudia por primera vez el analista lo sabe de
+      antemano, porque es quien arma el paquete.
+
+  - id: C21
+    nombre: El reenvío modifica únicamente lo observado
+    documento: todos
+    entradas: [documento.version_actual, historico.documento.version_previa, historico.observaciones]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: a_validar
+    criterio: >
+      Cuando la cooperativa responde una observación, debe corroborarse que
+      únicamente se haya modificado aquello que fue observado. Cualquier otro cambio
+      respecto de la versión anterior se observa. Es el equivalente de S12 para los
+      recaudos de la cooperativa.
+    observacion: >
+      La documentación reenviada presenta modificaciones que no corresponden a la
+      observación realizada.
+    nota: >
+      Agregado tras la corrida sobre P14: la cooperativa sustituyó el Acta de
+      Asamblea por una nueva que nadie había observado, y ningún control del nivel
+      cooperativa cubría ese caso. Pendiente de validar con la analista.
+
+  - id: C22
+    nombre: Formalidades del Certificado Notarial
+    documento: cert_notarial_autoridades
+    campo: otorgamiento
+    entradas: [cert_notarial.otorgamiento]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: a_validar
+    ayuda: >
+      El certificado debe estar expedido por Escribano Público, con su nombre y
+      número de matrícula visibles, y llevar timbre profesional adherido. Sin timbre
+      no se acepta.
+    criterio: >
+      Debe constar el nombre del Escribano Público y su número de matrícula, y el
+      documento debe llevar timbre profesional adherido. Se registra además el papel
+      notarial, el lugar y la fecha de expedición.
+    observacion: >
+      El Certificado Notarial presentado no cumple las formalidades: debe estar
+      expedido por Escribano Público con su matrícula y llevar timbre profesional
+      adherido.
+
+  - id: C23
+    nombre: El Certificado corresponde a la cooperativa analizada
+    documento: cert_notarial_autoridades
+    campo: persona_juridica
+    entradas: [cert_notarial.persona_juridica]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: a_validar
+    ayuda: >
+      El certificado tiene que referirse a la cooperativa cuyo paquete se está
+      analizando. Un certificado correcto pero de otra cooperativa no sirve.
+    criterio: >
+      La denominación de la persona jurídica que acredita el certificado debe
+      coincidir con la cooperativa del paquete. Se registran además el número de
+      registro de personas jurídicas, el RUT y el domicilio legal.
+    observacion: >
+      El Certificado Notarial presentado corresponde a otra cooperativa. Deben
+      remitir el certificado de la cooperativa solicitante.
+
+  - id: C24
+    nombre: Autoridades que acredita el Certificado Notarial
+    documento: cert_notarial_autoridades
+    campo: autoridades
+    entradas: [cert_notarial.autoridades]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: a_validar
+    ayuda: >
+      De este documento se extraen las autoridades vigentes: nombre, cédula y rol de
+      cada una. Es lo que después se compara contra los firmantes del Acta, del F20
+      y de los F21 en el control C05.
+    criterio: >
+      El certificado debe detallar las autoridades con nombre, cédula de identidad y
+      rol, indicando desde cuándo están en ejercicio. Debe permitir identificar al
+      menos Presidente y Secretario, que son quienes firman.
+    observacion: >
+      El Certificado Notarial no detalla las autoridades con nombre, cédula y cargo.
+      Deben remitir un certificado que las identifique.
+
+  - id: C25
+    nombre: Vigencia del poder que acredita el Certificado Notarial
+    documento: cert_notarial_autoridades
+    entradas: [cert_notarial.vigencia, cert_notarial.otorgamiento]
+    tipo: regla
+    fuente: documento
+    aplica_a: todas
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: a_validar
+    ayuda: >
+      Interesan dos fechas: cuándo se emitió el poder, y hasta cuándo se extiende el
+      ejercicio de las autoridades si el certificado lo aclara. Un certificado que
+      sólo declara que las autoridades continúan "a la fecha" acredita hasta su
+      propia emisión, no hacia adelante.
+    criterio: >
+      Debe constar la fecha de expedición del certificado y, si el documento lo
+      declara, el período hasta el cual se extiende el ejercicio de las autoridades.
+      Si sólo declara continuidad a la fecha de expedición, sin fin de ejercicio, se
+      registra así: acredita hasta esa fecha y no más allá.
+    observacion: >
+      El Certificado Notarial no indica hasta qué fecha se extiende el ejercicio de
+      las autoridades. Deben remitir un certificado que declare el período de
+      vigencia del mandato.
+    nota: >
+      **El criterio y el texto de observación se contradicen, y nadie los validó
+      todavía.** El criterio dice que un certificado que sólo declara continuidad
+      a la fecha de expedición, sin fin de ejercicio, «se registra así» — o sea
+      que eso CUMPLE—. El texto de observación describe exactamente ese escenario
+      como la falla que hay que corregir.
+
+      Tal como está, un agente que lea el criterio cierra `cumple` y uno que lea
+      la observación observa un certificado normal. Lo encontró el evaluador en
+      el cabezal de P8 y falló a favor del criterio, que es condicional
+      («si el documento lo declara»). Hay que zanjarlo al validar el control.
+
+  - id: S01
+    nombre: Pertenencia de los documentos al socio
+    documento: todos
+    entradas: [archivo.ruta, documento.controles, acta.socios, f20.socios]
+    tipo: mixto
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: analista
+    alcance: skill
+    estado: validado
+    ayuda: >
+      Es frecuente que en la carpeta de un socio aparezcan documentos de otro, o
+      documentos de nivel cooperativa. No se observa a la cooperativa por eso: la
+      clasificación los ubica donde corresponde. Sólo llega al analista el archivo
+      cuyo dueño no se pudo determinar.
+    criterio: >
+      La clasificación determina a qué socio pertenece cada archivo y lo ubica en la
+      ficha que corresponde, aunque haya llegado en otra carpeta. El número de la
+      carpeta no es autoridad: la arma el analista y puede estar equivocado. El
+      número válido es el que coincide entre el Acta y el F20. Si no se puede
+      determinar a quién pertenece un archivo, no se adivina: queda sin ubicar y se
+      deriva al analista.
+    observacion: >
+      No se pudo determinar a qué socio corresponde el documento [X]. Deben reenviar
+      la documentación identificando claramente a cada socio.
+    nota: >
+      Corregido tras la corrida sobre P14: antes observaba cada archivo mal
+      archivado. Ahora el archivo se reubica solo; el control se activa únicamente
+      cuando la clasificación queda en duda.
+
+  - id: S02
+    nombre: Legibilidad e integridad de los archivos
+    documento: todos
+    entradas: [archivo.naturaleza, documento.controles]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: analista
+    alcance: skill
+    estado: validado
+    criterio: >
+      La calidad de extracción del documento debe ser legible y confiable. Todos los
+      archivos deben estar completos y sin recortes. No se aceptan tickets de Abitab
+      o Red Pagos ni capturas de pantalla de transferencias bancarias.
+    observacion: >
+      El documento [X] resulta ilegible o se encuentra incompleto. Deben reenviarlo
+      completo y legible.
+    nota: >
+      Se evalúa con el índice de confiabilidad de extracción: por debajo del umbral
+      se deriva a revisión del analista en lugar de observar.
+
+  - id: S03
+    nombre: Tipo de trámite
+    documento: ninguno
+    entradas: [acta.categorizacion, sigb.historial_subsidios]
+    tipo: regla
+    fuente: externo
+    sistema: SIGB
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Tipo de trámite verificado en SIGB (Nueva / Renovación / Modificación)
+    campo_analista_tipo: texto
+    umbral: 3 meses desde el otorgamiento, para Modificación
+    estado: validado
+    criterio: >
+      Lo verifica el analista en SIGB. Nueva: el socio nunca tuvo subsidio previo.
+      Renovación: ya tuvo subsidio, sin importar el tiempo transcurrido.
+      Modificación: el Acta debe indicarlo expresamente y deben haber transcurrido
+      al menos 3 meses desde el otorgamiento del subsidio vigente o de la última
+      modificación.
+    observacion: >
+      El socio [N] solicita Modificación sin haber transcurrido 3 meses desde el
+      otorgamiento del subsidio vigente.
+
+  - id: S04
+    nombre: Datos del Formulario F21
+    documento: f21
+    campo: encabezado
+    entradas: [f21.encabezado]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Deben constar departamento, fecha, motivo de la declaración, nombre de la
+      cooperativa y número de socio.
+    observacion: >
+      El Formulario F21 está incompleto en sus datos de encabezado. Deben completar
+      departamento, fecha, motivo, cooperativa y número de socio.
+
+  - id: S05
+    nombre: Composición completa del núcleo familiar
+    documento: f21
+    campo: nucleo
+    entradas: [f21.nucleo, gapev.padron]
+    tipo: regla
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Integrantes registrados en el padrón social de GAPEV (es el mismo dato que pide S10)
+    campo_analista_tipo: numero
+    estado: validado
+    criterio: >
+      Si una persona está en el padrón social, tiene que estar en el F21. Deben
+      declararse todos los integrantes del hogar — adultos, menores y bebés — tengan
+      o no ingresos. Si falta alguno, se avisa al socio que debe actualizar el
+      padrón social.
+    observacion: >
+      El Formulario F21 no declara la totalidad de los integrantes registrados en el
+      padrón social. Deben incluirlos a todos o actualizar el padrón ante el MVOT.
+
+  - id: S06
+    nombre: Cada ingreso bajo la cédula de quien lo percibe
+    documento: f21
+    entradas: [f21.ingresos, f21.nucleo]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Cada ingreso se declara en renglón separado bajo la cédula del adulto que lo
+      percibe, indicando condición de actividad, categoría, concepto, frecuencia,
+      moneda e importe nominal y líquido. Los ingresos de un menor — pensión,
+      asignación — se declaran bajo el adulto responsable, nunca bajo la cédula del
+      menor.
+    observacion: >
+      Enviar nuevamente la declaración F21. Detallar cada ingreso percibido en
+      renglón diferente, bajo la cédula del adulto que lo percibe.
+
+  - id: S07
+    nombre: Rubros de egresos obligatorios
+    documento: f21
+    campo: egresos
+    entradas: [f21.egresos]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Alimentación, UTE y OSE son obligatorios. Única excepción: si OSE está
+      incluida en los gastos comunes de la cooperativa, el casillero queda vacío y
+      se marca GG.CC. UTE no admite ese tratamiento: se completa siempre.
+    observacion: >
+      El Formulario F21 no completa el rubro [X] en el cuadro de gastos mensuales,
+      que es obligatorio.
+    nota: >
+      Validado: la excepción de gastos comunes aplica sólo a OSE, no a UTE.
+
+  - id: S08
+    nombre: Los egresos no superan los ingresos nominales
+    documento: f21
+    # La entrada baja a la COLUMNA, no al campo, porque el criterio dice
+    # explícitamente «la comparación es contra nominales, no líquidos» — y hay
+    # F21 que declaran sólo el líquido. El del socio 30 de P8 es uno. A
+    # nivel de campo eso se ve como «resuelto» y el evaluador después no
+    # encuentra contra qué comparar; a nivel de columna, `cobertura-datos.py` lo
+    # marca como hueco antes de gastar un agente evaluador.
+    entradas: [f21.egresos, f21.ingresos.nominal]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      La sumatoria de Egresos Mensuales no puede superar la sumatoria de Ingresos
+      Nominales del núcleo. Pueden ser iguales o menores. La comparación es contra
+      nominales, no líquidos.
+    observacion: >
+      Enviar nuevamente la declaración F21, los Egresos no pueden superar la
+      totalidad de los ingresos nominales. Detallar cada ingreso percibido en
+      renglón diferente.
+
+  - id: S09
+    nombre: Firmas del F21
+    documento: f21
+    campo: firmas
+    entradas: [f21.firmas, gapev.titular]
+    tipo: lectura
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: ¿El socio titular que firmó el F21 coincide con el que figura en GAPEV?
+    campo_analista_tipo: valido
+    estado: validado
+    criterio: >
+      Puede estar firmado digitalmente, pero quien firma tiene que ser sí o sí el
+      socio titular. El analista verifica que el titular que firmó sea el que figura
+      en GAPEV. También firman Presidente y Secretario de la cooperativa.
+    observacion: >
+      El Formulario F21 debe estar firmado por el socio titular y por Presidente y
+      Secretario de la cooperativa.
+    nota: >
+      Corregido en validación: se acepta firma digital. Lo que se controla es la
+      identidad del titular contra GAPEV.
+
+  - id: S10
+    nombre: Coincidencia del núcleo con el padrón social
+    documento: f21
+    campo: nucleo
+    entradas: [f21.nucleo, gapev.padron, comprobante_tramite_mvot.comprobante]
+    tipo: regla
+    fuente: externo
+    sistema: GAPEV
+    aplica_a: todos
+    efecto: detiene
+    decide: regla
+    alcance: skill
+    campo_analista: ¿El padrón social de GAPEV coincide con el núcleo declarado?
+    campo_analista_tipo: valido
+    remedia_con: comprobante_tramite_mvot
+    estado: validado
+    criterio: >
+      Se cruza integrante por integrante — cantidad, nombres, cédulas y parentesco —
+      contra el padrón social del MVOT. Ante diferencia se detiene el trámite. El
+      analista manda mail al MVOT solicitando confirmación de que el socio inició el
+      trámite de actualización, y controla regularmente si se actualizó en GAPEV.
+      Con comprobante del trámite hay plazo hasta el último día hábil del mes.
+    observacion: >
+      Diferencia de padrón social, deben quitar/agregar a [Nombre] del núcleo
+      familiar, se aconseja comunicarse con el MVOT e informar que se encuentran
+      solicitando subsidio. Recuerden que los formularios F21 son declaraciones
+      juradas: en caso de FALSEDAD aplica lo dispuesto por los arts. 237 y 239 del
+      Código Penal.
+
+  - id: S11
+    nombre: No se retiran integrantes ya declarados
+    documento: f21
+    campo: nucleo
+    entradas: [f21.nucleo, historico.f21.nucleo, comprobante_tramite_mvot.comprobante]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    remedia_con: comprobante_tramite_mvot
+    estado: validado
+    criterio: >
+      Si en una entrega anterior se declaró un integrante y en el reenvío se lo
+      quita, no se acepta: el F21 es declaración jurada y antes se había declarado
+      un integrante más en la vivienda. La salida correcta es actualizar el padrón
+      social con el nuevo integrante y enviar comprobante.
+    observacion: >
+      El Formulario F21 reenviado retira a [Nombre], declarado en la presentación
+      anterior. No corresponde quitarlo: deben actualizar el padrón social ante el
+      MVOT y remitir el comprobante del trámite.
+    nota: >
+      Requiere el histórico del dato extraído, no del archivo.
+
+  - id: S12
+    nombre: El reenvío modifica únicamente lo observado
+    documento: todos
+    entradas: [documento.version_actual, historico.documento.version_previa, historico.observaciones]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Cuando se responde una observación, debe corroborarse que únicamente se haya
+      modificado aquello que fue observado. Cualquier otro cambio respecto de la
+      versión anterior se observa.
+    observacion: >
+      El documento reenviado presenta modificaciones que no corresponden a la
+      observación realizada.
+    nota: >
+      Se evalúa contra los datos extraídos guardados en la ficha, no contra el
+      archivo anterior, que puede haber sido reemplazado.
+
+  - id: S13
+    nombre: Cédulas de todos los integrantes
+    documento: cedulas
+    campo: listado
+    entradas: [cedulas.listado, f21.nucleo]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: 10 días para presentar la cédula faltante
+    estado: validado
+    criterio: >
+      Copia legible y completa, sin recortes, de las cédulas de todos los
+      integrantes del núcleo, incluidos niños y bebés. Si falta alguna, se observa y
+      el socio tiene 10 días para tramitar la cédula.
+    observacion: >
+      Falta la cédula de identidad de [Nombre], declarado como integrante del núcleo
+      familiar. Cuentan con 10 días para presentarla.
+
+  - id: S14
+    nombre: Vigencia de las cédulas
+    documento: cedulas
+    campo: listado
+    entradas: [cedulas.listado, paquete.fecha_solicitud, comprobante_agenda_cedula.agenda]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    remedia_con: comprobante_agenda_cedula
+    umbral: vigente a la fecha de la solicitud
+    estado: validado
+    criterio: >
+      La cédula debe estar vigente a la fecha de la solicitud. Vencida, debe
+      adjuntarse la nueva o el comprobante de fecha y hora reservada para renovarla.
+    observacion: >
+      La cédula de [Nombre] se encuentra vencida. Deben adjuntar la nueva o el
+      comprobante de la fecha y hora reservada para su renovación.
+
+  - id: S15
+    nombre: Caras de la cédula según tipo
+    documento: cedulas
+    campo: listado
+    entradas: [cedulas.listado]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Las cédulas nuevas llevan chip SIEMPRE: si una cédula vigente no lo tiene, se
+      observa. Única excepción: quien tramitó la cédula siendo menor de edad puede
+      no tenerlo, y en ese caso aparece la figura de un ñandú debajo de la foto. Ese
+      es el marcador que hay que buscar antes de observar. El chip aparece al
+      reverso. Cédula con chip: alcanza el anverso. Cédula sin chip: se exigen
+      anverso y reverso para ver la fecha de vencimiento. La foto debe tener calidad
+      suficiente para distinguirlo; si no se distingue, se observa.
+    observacion: >
+      La cédula de [Nombre] no presenta chip y no se visualiza el ñandú que habilita
+      la excepción para quienes la tramitaron siendo menores. Deben remitir la
+      cédula vigente, o el reverso que permita verificarlo.
+    nota: >
+      Corregido con analista (30/11) sobre la salida de P1: las cédulas
+      nuevas siempre tienen chip. La excepción del ñandú no figuraba en el
+      relevamiento.
+
+  - id: S16
+    nombre: Respaldo de BPS para todos los mayores de 18
+    documento: bps
+    campo: documentos
+    entradas: [bps.documentos, f21.nucleo, paquete.fecha_solicitud]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: edad tomada a la fecha de la solicitud
+    estado: validado
+    criterio: >
+      Debe presentarse respaldo de BPS para todos los integrantes mayores de 18
+      años. La edad se toma a la fecha de la solicitud.
+    observacion: >
+      Solicitamos negativo de BPS para las personas mayores de 18 años (ej. C.I.
+      _______).
+
+  - id: S17
+    nombre: Historia Laboral Nominada completa
+    documento: bps_hln
+    campo: emision
+    entradas: [bps_hln.emision, paquete.fecha_solicitud]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: el último año contado desde la fecha de solicitud
+    estado: validado
+    criterio: >
+      Se revisa ÚNICAMENTE el último año contado desde la fecha de solicitud: no
+      hace falta analizar el historial entero. Debe llegar con todas sus hojas
+      numeradas, incluida la hoja de resumen final, y permitir verificar fecha de
+      alta, fecha de egreso si la hay, código de vínculo funcional y montos de
+      aportes mensuales del período. Excepción: en historias laborales de
+      trabajadores rurales los aportes no figuran mes a mes, y se acepta un faltante
+      de los últimos dos meses.
+    observacion: >
+      La Historia Laboral presentada está incompleta. Deben enviarla con todas sus
+      hojas hasta el mes anterior a la solicitud, incluida la hoja de resumen.
+    nota: >
+      Corregido con analista (30/11): el período de revisión es el último año desde
+      la fecha de solicitud, no el historial completo. La excepción rural pasó de
+      nota a criterio: en nota una skill no la leía.
+
+  - id: S18
+    nombre: Negativo de Actividad vigente y sin leyenda
+    documento: bps_negativo
+    campo: negativo
+    entradas: [bps_negativo.negativo, paquete.fecha_solicitud, bps_hln.aportes, recibos.meses, f21.ingresos]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: mes de emisión igual al mes de la solicitud
+    estado: validado
+    criterio: >
+      El Negativo debe coincidir en mes con la fecha de la solicitud, y debe
+      declarar que al día de su emisión no existen registros de actividad laboral en
+      desarrollo ni haberes generados en el mes anterior. Si trae la leyenda de que
+      no cumple los requisitos, no sirve.
+    observacion: >
+      El Negativo de BPS de [Nombre] registra actividad reciente o no corresponde al
+      mes de la solicitud. Deben presentar la Historia Laboral completa, los recibos
+      correspondientes y actualizar el Formulario F21.
+
+  - id: S19
+    nombre: Consulta de Actividad cuando corresponde
+    documento: bps_consulta_actividad
+    campo: consulta
+    entradas: [bps_consulta.consulta, bps_hln.vinculos, f21.ingresos]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Se exige Consulta de Actividad por Persona para jubilados, aportantes a otras
+      cajas, pensionistas y vínculos sin fecha de egreso. Si la Consulta presentada
+      no trae fecha de egreso, se observa: hay que pedir documentación que confirme
+      que la persona ya no trabaja en esa empresa. Lo mismo si figura egreso en la
+      HLN y la persona no está activa en otro empleo: ahí se solicita el Negativo de
+      Actividad.
+    observacion: >
+      La Consulta de Actividad de [Nombre] no registra fecha de egreso de [empresa].
+      Deben presentar documentación que acredite que ya no trabaja allí, o la
+      Consulta actualizada con la fecha de egreso.
+    nota: >
+      Corregido con analista (30/11): antes quedaba a criterio del analista. Ahora
+      la falta de fecha de egreso en la Consulta genera observación.
+
+  - id: S20
+    nombre: Actividades de BPS no declaradas en el F21
+    documento: bps_hln
+    campo: aportes
+    entradas: [bps_hln.aportes, f21.ingresos, recibos.meses]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: último año desde la solicitud para la HLN; 3 o 6 meses para los recibos
+    estado: validado
+    criterio: >
+      En la HLN se revisa el último año desde la fecha de solicitud: en ese período
+      no puede haber actividad registrada sin declarar en el F21. El cruce de
+      importes contra los recibos se hace sobre los 3 o 6 meses que los recibos
+      cubren, y ahí se calcula el promedio de ingresos.
+    observacion: >
+      La Historia Laboral de [Nombre] registra actividad no declarada en el
+      Formulario F21. Deben actualizar la declaración y presentar los recibos
+      correspondientes.
+
+  - id: S21
+    nombre: Importes de la HLN contra los recibos
+    documento: bps_hln
+    campo: aportes
+    entradas: [bps_hln.aportes, recibos.nominal, recibos.actividad]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: analista
+    alcance: skill
+    umbral: diferencia orientativa de hasta $150
+    estado: validado
+    criterio: >
+      Los importes de la HLN deben ser iguales o inferiores al nominal del recibo.
+      Si el de la HLN es superior, falta documentación y se solicita el recibo del
+      mes o el complemento. Diferencias chicas, del orden de $150, quedan a criterio
+      del analista. La actividad se valida por número de RUC, no por el nombre del
+      recibo.
+    observacion: >
+      El importe registrado en la Historia Laboral de [Nombre] correspondiente a
+      [mes] supera el nominal del recibo presentado. Deben enviar el recibo
+      complementario de ese mes.
+
+  - id: S22
+    nombre: Certificado de Contador exigible por situación en BPS
+    documento: bps_hln
+    campo: situacion
+    entradas: [bps_hln.situacion, certificado_contador.certificado]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Si en la HLN figura socio cooperativista, socio colaborador o empresa abierta,
+      se exige Certificado de Contador Público con timbre profesional, aunque no
+      registre actividad ni aportes en el período.
+    observacion: >
+      La Historia Laboral de [Nombre] registra empresa abierta o calidad de socio.
+      Debe presentar Certificado de Contador Público con timbre profesional.
+
+  - id: S23
+    nombre: Cantidad y consecutividad de los recibos
+    documento: recibos
+    entradas: [recibos.meses, recibos.actividad]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: 3 recibos consecutivos; 6 si el ingreso es variable, contados desde la fecha de solicitud
+    estado: validado
+    criterio: >
+      Mensuales fijos, jubilados y pensionistas: últimos 3 recibos consecutivos de
+      meses completos. Ingreso variable, jornaleros o zafrales: últimos 6.
+      Determinar si el ingreso es variable puede requerir criterio del analista; la
+      ausencia de los recibos del período, no: eso se observa. Cobro quincenal con
+      liquidación acumulada: se cargan ambos recibos y se computa el total de la
+      segunda. Seguro por Desempleo: Liquidación Presuntiva de BPS, que NO sustituye
+      a los recibos del período: igual deben presentarse los comprobantes de
+      ingresos de los meses que cubre el estudio. Enfermedad, maternidad o
+      asignación familiar: últimos 3 recibos; si se presenta recibo de BPS por
+      subsidio de enfermedad, hay que corroborar a qué mes corresponde y adicionarlo
+      al recibo de ese mes.
+    observacion: >
+      Faltan los comprobantes de ingresos de [meses]. Deben presentar los últimos
+      [3/6] recibos de meses completos trabajados, contados desde la fecha de la
+      solicitud. La Liquidación Presuntiva no reemplaza a los recibos del período.
+    nota: >
+      Corregido con analista (30/11) sobre el socio 43 de P1: había
+      presentado sólo la Liquidación Presuntiva y faltaban los recibos. El
+      criterio anterior no lo detectaba. En ese caso corresponden 6 recibos, no 3:
+      está en seguro de desempleo y es jornalero, así que su ingreso es variable
+      por partida doble.
+
+  - id: S24
+    nombre: Validez del comprobante de ingreso
+    documento: recibos
+    campo: comprobante
+    entradas: [recibos.comprobante]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      No se aceptan tickets de Abitab ni Redpagos, ni capturas de transferencias
+      bancarias. El recibo debe discriminar sueldo básico, partidas habituales
+      (tickets de alimentación, viáticos, horas extras, servicio 222) y descuentos
+      legales (BPS, FONASA o Sanidad Militar/Policial, IRPF/IASS, FRL). Excepción:
+      los recibos de la industria de la construcción no traen descuento de BPS. Su
+      ausencia no invalida el comprobante.
+    observacion: >
+      El comprobante presentado para [Nombre] no es un recibo de sueldo válido. No
+      se aceptan tickets de Abitab o Redpagos ni capturas de transferencias.
+
+  - id: S25
+    nombre: Meses no computables en los recibos
+    documento: recibos
+    campo: conceptos
+    entradas: [recibos.conceptos, bps_hln.aportes]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      No se computan aguinaldo ni salario vacacional, y los recibos con licencia no
+      se toman para el cálculo: si uno de los 3 recibos tiene licencia, se pide un
+      cuarto recibo. Si la actividad comenzó a mitad de mes, ese recibo no se
+      promedia; si es el único, se solicita carta de RRHH o contrato con el sueldo a
+      percibir.
+    observacion: >
+      Uno de los recibos presentados corresponde a un mes con licencia o aguinaldo,
+      que no se computa. Deben presentar un recibo adicional de mes completo
+      trabajado.
+
+  - id: S26
+    nombre: Certificado de Contador Público
+    documento: certificado_contador
+    campo: certificado
+    entradas: [certificado_contador.certificado, bps_hln.situacion, f21.ingresos]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Aplica a titulares de empresas unipersonales, sociedades, socios colaboradores
+      o cooperativistas (código 4 de BPS), tengan o no actividad. Debe estar
+      expedido por Contador Público — no se acepta Escribano — con timbre
+      profesional que se vea en la imagen, mencionar el número de afiliado CJPPU, y
+      certificar al menos los ingresos del último trimestre o declarar expresamente
+      que no percibe ingresos ni dividendos. Excepción: si aún no se cumplieron tres
+      meses desde que obtuvo ese ingreso, se acepta el período que haya.
+    observacion: >
+      El Certificado de Contador presentado no cumple los requisitos. Debe contar
+      con timbre profesional visible, mencionar el número de afiliado CJPPU y
+      certificar los ingresos del último trimestre.
+
+  - id: S27
+    nombre: Declaración Jurada de Ingresos Informales
+    documento: declaracion_informales
+    campo: ingreso_declarado
+    # `declarante` estaba fuera y el criterio se apoya en él: la firma es de
+    # quien percibe y tiene que registrar su parentesco con el titular. Lo
+    # marcó el evaluador, que tuvo que mapearlo igual para que su hallazgo
+    # —una DJ sin firmar— tuviera una ruta que lo sostuviera.
+    # SALVEDAD, y queda escrita a propósito: `declaracion_pension_alimenticia`
+    # se agregó acá por decisión del equipo, NO porque una analista haya
+    # validado que este criterio aplica a una cuota alimentaria. Se sabe que no
+    # encaja limpio: el criterio exige un Negativo de BPS del que percibe, y
+    # quien cobra alimentos puede estar activa en otro empleo —un evaluador ya
+    # lo marcó como criterio ambiguo para ese caso y derivó el control—. Si al
+    # validarlo resulta que necesita su propio control, esta entrada se saca.
+    entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_pension_alimenticia.ingreso_declarado, declaracion_pension_alimenticia.declarante, f21.ingresos, f21.nucleo, bps_negativo.negativo]
+    tipo: lectura
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      Formulario oficial de la ANV sin modificaciones, incluido el texto legal del
+      Art. 239 del Código Penal. La firma es de quien percibe el ingreso únicamente,
+      y debe registrar su relación de parentesco con el socio titular. El monto y
+      concepto deben coincidir con el F21, quien percibe debe integrar el núcleo, y
+      el Negativo de BPS debe confirmar ausencia de actividad formal por ese
+      concepto.
+    observacion: >
+      Se declaran ingresos informales en el Formulario F21 sin adjuntar la
+      declaración jurada firmada por quien percibe el ingreso, con su relación de
+      parentesco con el socio titular.
+
+  - id: S28
+    nombre: Últimos 3 recibos de servicios
+    documento: servicios
+    campo: facturas
+    entradas: [servicios.facturas, f21.egresos]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    umbral: 3 recibos consecutivos de UTE y OSE; telefonía no obligatoria
+    estado: validado
+    criterio: >
+      Últimos 3 recibos consecutivos de UTE y OSE. ANTEL y telefonía móvil no son
+      obligatorios. Debe ser la factura, no el detalle de consumo, y los montos
+      deben ser coherentes con los egresos del F21.
+    observacion: >
+      Faltan los recibos de [servicio] de los últimos 3 meses.
+
+  - id: S29
+    nombre: Titularidad de los servicios
+    documento: servicios
+    campo: titularidad
+    entradas: [servicios.titularidad, f21.nucleo]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    estado: validado
+    criterio: >
+      El titular de la factura debe integrar el núcleo familiar. Si está a nombre de
+      un tercero, se observa y el socio debe enviar comprobante del cambio de
+      titularidad, o un comprobante de que el titular no vive en esa vivienda:
+      contrato de otro servicio a su nombre (UTE, OSE) o contrato de arrendamiento.
+      En recibos de OSE o ANTEL descargados de la web no figura el titular.
+    observacion: >
+      El servicio de [servicio] figura a nombre de una persona que no integra el
+      núcleo familiar. Deben gestionar el cambio de titularidad o acreditar que
+      dicha persona reside en otro domicilio.
+
+  - id: S30
+    nombre: Control de morosidad
+    documento: ninguno
+    entradas: [sigb.posicion_garantia]
+    tipo: regla
+    fuente: externo
+    sistema: SIGB
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    campo_analista: Cuotas vencidas impagas consecutivas (SIGB 7.26) y si mantiene convenio de pago vigente
+    campo_analista_tipo: texto
+    umbral: hasta 3 cuotas vencidas impagas consecutivas
+    estado: validado
+    criterio: >
+      El analista consulta SIGB mediante la función 7.26 (Posición por Garantía). Se
+      toleran hasta 3 cuotas impagas consecutivas, o que aún se visualice el
+      beneficio de buen pagador. Si registra más de 3 consecutivas se observa, salvo
+      que mantenga convenio de pago vigente.
+    observacion: >
+      El socio [N] registra más de 3 cuotas vencidas impagas consecutivas. Debe
+      regularizar su situación antes de poder otorgarse el subsidio.

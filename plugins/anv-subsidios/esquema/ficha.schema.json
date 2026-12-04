@@ -1,0 +1,816 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anv.gub.uy/subsidios/ficha.schema.json",
+  "title": "Ficha de trámite de subsidio",
+  "description": "Memoria del trámite. Debe bastar por sí sola para revalidar un reenvío sin abrir los documentos originales.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tipo",
+    "identificacion",
+    "estado",
+    "documentos",
+    "controles"
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "dato": {
+      "description": "Todo valor extraído de un documento. La confianza y el origen son obligatorios.",
+      "type": "object",
+      "required": [
+        "valor",
+        "confianza",
+        "origen"
+      ],
+      "properties": {
+        "valor": {},
+        "confianza": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "0 muy baja, 1 muy confiable. Siempre 1 cuando origen no es 'extraido'."
+        },
+        "origen": {
+          "enum": [
+            "extraido",
+            "analista",
+            "externo"
+          ],
+          "description": "extraido = lo leyó el modelo; analista = lo corrigió o cargó la analista; externo = dato de GAPEV o SIGB."
+        },
+        "motivo_baja": {
+          "type": "string",
+          "description": "Obligatorio cuando confianza < 0.85. Sin esto la analista no sabe qué verificar."
+        },
+        "corroborado": {
+          "type": "string",
+          "description": "Con qué se verificó la lectura, cuando el documento es manuscrito y la confianza quedó en 0,85 o más. Lo que vale es una comprobación independiente de quien leyó: la suma que el propio formulario declara, un segundo documento que dice lo mismo, o una fuente estructurada. Sin corroboración, un manuscrito no sostiene confianza alta: se baja del umbral y el control deriva a la analista."
+        },
+        "nota": {
+          "type": "string",
+          "description": "Una salvedad sobre este dato que no es ni baja confianza ni corroboración de un manuscrito. Libre y sin condición: existe porque las otras dos tienen una. Medido: tres extractores de una misma corrida tuvieron que meter «la fecha de solicitud es supuesta» dentro del `hallazgo` de S02, que es prosa y ningún evaluador determinista puede leer. Casos típicos: el dato es sensible a algo que todavía no está confirmado, el documento lo declara de una forma que no entra en la columna, o hay una lectura alternativa que se descartó y conviene dejar dicha."
+        },
+        "evidencia": {
+          "$ref": "#/$defs/evidencia"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origen": {
+                "const": "extraido"
+              }
+            }
+          },
+          "then": {
+            "if": {
+              "properties": {
+                "confianza": {
+                  "exclusiveMaximum": 0.85
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "motivo_baja"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origen": {
+                "enum": [
+                  "analista",
+                  "externo"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "confianza": {
+                "const": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "evidencia": {
+      "type": "object",
+      "description": "Procedencia best-effort: el archivo puede haber sido borrado o reemplazado. La fuente de verdad es el valor, no la cita.",
+      "properties": {
+        "archivo": {
+          "type": "string"
+        },
+        "pagina": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "archivo": {
+      "type": "object",
+      "required": [
+        "ruta"
+      ],
+      "properties": {
+        "ruta": {
+          "type": "string"
+        },
+        "paginas": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "naturaleza": {
+          "enum": [
+            "digital",
+            "escaneado",
+            "manuscrito"
+          ],
+          "description": "La escribe el clasificador. Rutea el modelo y fija la confianza base."
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32,64}$",
+          "description": "Hash del contenido del archivo. Permite detectar un reenvío idéntico sin volver a leer el documento. En P14 un archivo del reenvío era byte a byte uno de la ronda 1, renombrado."
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "required": [
+        "v",
+        "recibido",
+        "datos"
+      ],
+      "properties": {
+        "v": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recibido": {
+          "type": "string",
+          "format": "date"
+        },
+        "archivos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/archivo"
+          }
+        },
+        "datos": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/dato"
+          }
+        },
+        "observado": {
+          "type": "boolean"
+        },
+        "compara_con": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Versión contra la que se hizo el diff. Ausente en v1."
+        },
+        "responde_a": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Controles cuya observación este reenvío dice responder. Sólo puede contener controles que tengan observacion.enviada: un control en pendiente_dato o revision_humana nunca se comunicó a la cooperativa."
+        },
+        "cambios": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cambio"
+          }
+        },
+        "aporta_a": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[CS][0-9]{2}$"
+          },
+          "description": "Controles sobre los que el documento aporta evidencia sin que se le hubiera pedido: estaban en pendiente_dato o revision_humana, estados que no generan texto. Distinto de responde_a, y distinto de un cambio no solicitado: no dispara S12/C21."
+        }
+      }
+    },
+    "cambio": {
+      "type": "object",
+      "required": [
+        "campo",
+        "era_lo_observado"
+      ],
+      "properties": {
+        "campo": {
+          "type": "string"
+        },
+        "antes": {},
+        "ahora": {},
+        "detalle": {
+          "type": "string"
+        },
+        "era_lo_observado": {
+          "type": "boolean",
+          "description": "false dispara S12 (socio) o C21 (cooperativa): el reenvío modificó algo que no se había observado. Sólo es válido cuando el control tenía observacion.enviada; si el documento llega sobre un pendiente que nunca se comunicó, va en aporta_a."
+        },
+        "control": {
+          "type": "string",
+          "pattern": "^[CS][0-9]{2}$"
+        }
+      }
+    },
+    "documento": {
+      "type": "object",
+      "required": [
+        "estado",
+        "versiones"
+      ],
+      "properties": {
+        "estado": {
+          "enum": [
+            "cumple",
+            "observado",
+            "falta",
+            "revision_humana"
+          ]
+        },
+        "version_actual": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "versiones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/version"
+          }
+        },
+        "controles": {
+          "type": "object",
+          "description": "Resultado de los controles transversales (documento: todos en el catálogo) evaluados PARA ESTE documento. Cada documento debe cumplir pertenencia, legibilidad y 'el reenvío modifica sólo lo observado'. La entrada global en `controles` es el resumen: el peor de todos.",
+          "propertyNames": {
+            "pattern": "^[CS][0-9]{2}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/control"
+          }
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "required": [
+        "estado"
+      ],
+      "properties": {
+        "estado": {
+          "enum": [
+            "cumple",
+            "observado",
+            "revision_humana",
+            "pendiente_dato",
+            "no_aplica",
+            "no_exigible"
+          ],
+          "description": "revision_humana = no concluye, por confianza baja o porque decide=analista. no_aplica = el aplica_a del catálogo excluye a este paquete. no_exigible = aplica, pero este socio no tiene que presentarlo (no hay HLN porque nadie registra actividad; no hay versión previa en la ronda 1)."
+        },
+        "efecto": {
+          "enum": [
+            "observa",
+            "detiene",
+            "rechaza"
+          ]
+        },
+        "decide": {
+          "enum": [
+            "regla",
+            "analista"
+          ]
+        },
+        "confianza": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "La peor de las confianzas de sus entradas."
+        },
+        "evaluado_en": {
+          "type": "object",
+          "properties": {
+            "documento": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "entradas_resueltas": {
+          "type": "object",
+          "description": "Entrada del catálogo -> ruta concreta dentro de esta ficha. Permite explicar el resultado y derivar qué re-ejecutar.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "hallazgo": {
+          "type": "string",
+          "description": "Qué encontró, en una frase, para la analista."
+        },
+        "derivada": {
+          "type": "boolean",
+          "description": "true cuando el control pasó de cumple a observado por un documento nuevo, sin que su propio documento cambiara."
+        },
+        "observacion": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "texto": {
+              "type": "string"
+            },
+            "enviada": {
+              "type": "string",
+              "format": "date"
+            },
+            "vence": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        },
+        "decision_analista": {
+          "type": "object",
+          "description": "Aceptó, editó o descartó lo propuesto. Es la medición de si el agente acierta.",
+          "required": [
+            "accion"
+          ],
+          "properties": {
+            "accion": {
+              "enum": [
+                "aceptada",
+                "editada",
+                "descartada"
+              ],
+              "description": "aceptada = se envía tal cual; editada = se envía con el texto corregido; descartada = NO se envía, el control queda registrado pero la observación no sale. Se puede volver atrás: quitar la decisión deja la observación pendiente."
+            },
+            "texto_final": {
+              "type": "string"
+            },
+            "por": {
+              "type": "string"
+            },
+            "fecha": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "veredicto_analista": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Veredicto de la analista sobre un control que la regla no pudo resolver y que no tiene `campo_analista` del cual colgar. Es el equivalente de `campos_analista.<id>.conforme` para los controles que se resuelven mirando el propio documento. Distinto de `decision_analista`, que registra qué hizo con el texto propuesto.",
+          "required": [
+            "conforme"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "conforme": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "true = miró y el criterio se satisface, el control pasa a `cumple`; false = no se satisface, pasa a `observado` con el texto del catálogo como punto de partida; null = volvió atrás."
+            },
+            "motivo": {
+              "type": "string",
+              "description": "Qué vio. Se incorpora al hallazgo del control."
+            },
+            "estado_previo": {
+              "type": "string",
+              "description": "Estado del control antes del veredicto, para deshacer."
+            },
+            "hallazgo_previo": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Hallazgo original, para restaurarlo al deshacer."
+            },
+            "por": {
+              "type": "string"
+            },
+            "fecha": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "campo_analista": {
+      "type": "object",
+      "required": [
+        "etiqueta",
+        "cargado"
+      ],
+      "properties": {
+        "etiqueta": {
+          "type": "string",
+          "description": "Tomada del catálogo. El visor arma el campo con esto."
+        },
+        "sistema": {
+          "enum": [
+            "GAPEV",
+            "SIGB",
+            "MVOT",
+            "otro"
+          ]
+        },
+        "valor": {},
+        "cargado": {
+          "type": "boolean"
+        },
+        "por": {
+          "type": "string"
+        },
+        "fecha": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "conforme": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Veredicto del analista sobre el dato que verificó. true = lo que encontró en el sistema satisface el criterio; false = no lo satisface y el control pasa a `observado` con su texto; null = todavía no se pronunció. Cargar el valor sin pronunciarse deja el control en `revision_humana`."
+        },
+        "comentario": {
+          "type": "string",
+          "description": "Lo que el analista vio en el sistema, en sus palabras. Se adjunta al hallazgo."
+        }
+      },
+      "description": "Dato que el analista trae de GAPEV o SIGB. Lleva el valor y su veredicto: si marca que no cumple, el control observa."
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "tipo": {
+      "enum": [
+        "cooperativa",
+        "socio"
+      ]
+    },
+    "generado": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actualizado": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "identificacion": {
+      "type": "object",
+      "required": [
+        "cooperativa",
+        "fecha_solicitud",
+        "mes_carga"
+      ],
+      "properties": {
+        "cooperativa": {
+          "type": "string"
+        },
+        "departamento": {
+          "type": "string"
+        },
+        "regimen": {
+          "enum": [
+            "usuarios",
+            "propietarios"
+          ]
+        },
+        "mes_carga": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "socio": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "vivienda": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "primera_vez": {
+          "type": "boolean"
+        },
+        "fecha_solicitud": {
+          "type": "string",
+          "format": "date",
+          "description": "Fecha en que la cooperativa envia la solicitud. Es la referencia de TODOS los controles de vigencia (C06, S14, S16, S17, S18). Dato del paquete: no se deriva de los documentos."
+        },
+        "socios_con_documentacion": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Los socios que efectivamente mandaron recaudos. No lo carga nadie: lo deriva fusionar-extraido.py del inventario de carpetas. Entrada de C15."
+        }
+      }
+    },
+    "estado": {
+      "type": "object",
+      "required": [
+        "resultado",
+        "ronda"
+      ],
+      "properties": {
+        "resultado": {
+          "enum": [
+            "en_analisis",
+            "ok",
+            "observado",
+            "detenido",
+            "anulado"
+          ]
+        },
+        "ronda": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "observaciones_abiertas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revision_humana": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "campos_sin_cargar": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confianza_minima": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "La peor confianza entre los datos de la version_actual de cada documento. No considera versiones anteriores."
+        },
+        "campos_bajo_umbral": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Campos con confianza < 0,85 en la version_actual de cada documento."
+        },
+        "vence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "4 días hábiles antes del vencimiento de la cuota."
+        }
+      }
+    },
+    "documentos": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/documento"
+      }
+    },
+    "controles": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[CS][0-9]{2}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/control"
+      }
+    },
+    "campos_analista": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[CS][0-9]{2}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/campo_analista"
+      }
+    },
+    "derivados": {
+      "type": "object",
+      "description": "Calculado a partir de varias versiones de documentos. Regenerable: nunca es fuente de verdad.",
+      "properties": {
+        "regenerable": {
+          "const": true
+        },
+        "generado_de": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ingresos": {
+          "type": "array",
+          "description": "Insumo del futuro calculador. Se extrae igual porque S20 y S21 lo necesitan.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ci": {
+                "type": "string"
+              },
+              "actividad": {
+                "type": "string"
+              },
+              "ruc": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "concepto": {
+                "type": "string"
+              },
+              "confianza": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "meses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mes": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}$"
+                    },
+                    "nominal": {
+                      "type": "number"
+                    },
+                    "descuentos": {
+                      "type": "object",
+                      "description": "Sólo descuentos legales, en negativo.",
+                      "properties": {
+                        "jubilatorios": {
+                          "type": "number",
+                          "maximum": 0
+                        },
+                        "irpf": {
+                          "type": "number",
+                          "maximum": 0
+                        },
+                        "salud": {
+                          "type": "number",
+                          "maximum": 0
+                        },
+                        "frl": {
+                          "type": "number",
+                          "maximum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "bitacora": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fecha",
+          "evento"
+        ],
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evento": {
+            "enum": [
+              "analisis_inicial",
+              "revalidacion",
+              "observacion_enviada",
+              "dato_cargado",
+              "correccion_analista",
+              "anulado",
+              "cerrado"
+            ]
+          },
+          "controles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "por": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "archivos_sin_ubicar": {
+      "type": "array",
+      "description": "Control S01: archivos cuyo dueño la clasificación NO pudo determinar, y que quedan a decisión del analista. Un archivo que sí se pudo ubicar no va acá: se carga directamente en la ficha que corresponde.",
+      "items": {
+        "type": "object",
+        "required": [
+          "ruta",
+          "socio_detectado"
+        ],
+        "properties": {
+          "ruta": {
+            "type": "string"
+          },
+          "socio_detectado": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confianza": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "control": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "observaciones_libres": {
+      "type": "array",
+      "description": "Observaciones que escribe el analista y que ningún control produjo. Cubren lo que la lógica no previó. Viajan con la ficha y se copian al Gestor junto con las demás.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "texto",
+          "creada"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^L[0-9]{2}$",
+            "description": "L01, L02… para distinguirlas de los controles."
+          },
+          "texto": {
+            "type": "string"
+          },
+          "documento": {
+            "type": "string",
+            "description": "Documento al que se refiere, si aplica. Vacío = del trámite."
+          },
+          "efecto": {
+            "enum": [
+              "observa",
+              "detiene"
+            ],
+            "default": "observa"
+          },
+          "creada": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "por": {
+            "type": "string"
+          },
+          "enviada": {
+            "type": "string",
+            "format": "date"
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Por qué ningún control la cubría. Insumo para ampliar el catálogo."
+          }
+        }
+      }
+    }
+  }
+}

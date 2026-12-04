@@ -1,0 +1,13 @@
+{
+  "name": "anv",
+  "owner": {
+    "name": "ANV — Agencia Nacional de Vivienda"
+  },
+  "description": "Herramientas de Claude Code para los analistas de la ANV. Hoy: análisis documental de los recaudos de cooperativas y socios para el subsidio a la cuota.",
+  "plugins": [
+    {
+      "name": "anv-subsidios",
+      "source": "./plugins/anv-subsidios"
+    }
+  ]
+}

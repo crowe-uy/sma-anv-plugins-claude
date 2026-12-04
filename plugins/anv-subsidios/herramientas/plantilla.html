@@ -1,0 +1,3484 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Embebido: sin esto Chrome pide /favicon.ico, el servidor contesta 404 y
+     queda un error en la consola de cada analista que abra DevTools. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231C5D78'/%3E%3Cpath d='M4 8.6l2.6 2.6L12 5.8' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Ficha de Subsidio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&family=Spectral:wght@400;600&display=swap">
+<style>
+:root{
+  --paper:#F6F7F9; --surface:#FFFFFF; --sunk:#EFF2F5;
+  --ink:#141D26; --ink-2:#44525F; --dim:#6E7D8B;
+  --rule:#DCE2E8; --rule-s:#EDF0F3;
+  --accent:#1C5D78; --accent-s:#E8F0F4;
+  --ok:#1C6B4B; --ok-s:#E6F1EB;
+  --warn:#8A5B00; --warn-s:#F7EFDF;
+  --stop:#9E4A1C; --stop-s:#F8EDE5;
+  --crit:#8C2020; --crit-s:#F8E9E9;
+  --sombra:0 8px 24px rgba(20,29,38,.14),0 2px 6px rgba(20,29,38,.07);
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --paper:#11171D; --surface:#171F27; --sunk:#1D262F;
+  --ink:#E7EDF2; --ink-2:#B3C0CC; --dim:#8495A3;
+  --rule:#2A353F; --rule-s:#202A33;
+  --accent:#6FB3CE; --accent-s:#1A2A33;
+  --ok:#6DBE98; --ok-s:#162720;
+  --warn:#D9AE63; --warn-s:#2A2317;
+  --stop:#DE9068; --stop-s:#2C201A;
+  --crit:#E08585; --crit-s:#2C1B1B;
+  --sombra:0 8px 24px rgba(0,0,0,.4),0 2px 6px rgba(0,0,0,.25);
+}}
+:root[data-theme="dark"]{
+  --paper:#11171D; --surface:#171F27; --sunk:#1D262F;
+  --ink:#E7EDF2; --ink-2:#B3C0CC; --dim:#8495A3;
+  --rule:#2A353F; --rule-s:#202A33;
+  --accent:#6FB3CE; --accent-s:#1A2A33;
+  --ok:#6DBE98; --ok-s:#162720;
+  --warn:#D9AE63; --warn-s:#2A2317;
+  --stop:#DE9068; --stop-s:#2C201A;
+  --crit:#E08585; --crit-s:#2C1B1B;
+  --sombra:0 8px 24px rgba(0,0,0,.4),0 2px 6px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:Spectral,Georgia,serif;font-size:15px;line-height:1.6}
+.ui{font-family:Archivo,system-ui,sans-serif}
+h1,h2,h3,h4,h5{font-family:Archivo,system-ui,sans-serif;margin:0;text-wrap:balance}
+button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------------- marco ---------------- */
+/* `minmax(0,1fr)` y no `1fr`: un item de grilla tiene `min-width:auto`, o sea
+   que su ancho minimo es el de su contenido. Con una tabla ancha adentro, la
+   pista crecia mas que el viewport y la pagina entera scrolleaba a lo ancho.
+   Asi la pista se encoge y el scroll queda dentro de `.tabla-wrap`. */
+.app{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--surface);border-right:1px solid var(--rule);padding:22px 0 40px;
+  position:sticky;top:0;height:100vh;overflow-y:auto}
+.rail-h{padding:0 20px 15px;border-bottom:1px solid var(--rule);margin-bottom:12px}
+.rail-h .eyebrow{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:5px}
+.rail-h h1{font-size:16px;font-weight:700;line-height:1.25}
+.rail-h p{margin:5px 0 0;font-size:12.5px;color:var(--dim)}
+.navgrp{padding:0 12px;margin-bottom:4px}
+.navgrp h2{font-size:9.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dim);padding:10px 8px 6px}
+.nav{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;
+  border-radius:6px;background:transparent;color:var(--ink-2);font-size:13.5px;text-align:left}
+.nav:hover{background:var(--sunk)}
+.nav[aria-current="true"]{background:var(--accent);color:#fff}
+.nav[aria-current="true"] .punto{box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.nav .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav .n{font-size:11px;opacity:.75;font-variant-numeric:tabular-nums}
+/* Los contadores por unidad. Mismos colores que el indice de la unidad
+   abierta (`.idx .marca`): el rail no introduce una paleta propia. */
+.nav .ns{display:flex;gap:4px;flex:none}
+.nav .marca{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:3px}
+.nav[aria-current="true"] .marca{background:rgba(255,255,255,.22);color:#fff}
+.punto{width:8px;height:8px;border-radius:50%;flex:none}
+.p-ok{background:var(--ok)} .p-observado{background:var(--warn)}
+.p-detenido{background:var(--stop)} .p-anulado{background:var(--crit)}
+.p-en_analisis{background:var(--dim)}
+
+.idx{margin:2px 0 10px;padding-left:10px;border-left:1px solid var(--rule)}
+.idx a{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:5px;
+  color:var(--ink-2);font-size:12.5px;text-decoration:none;font-family:Archivo,sans-serif}
+.idx a:hover{background:var(--sunk);color:var(--accent)}
+.idx a .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idx .marca{font-size:10px;font-variant-numeric:tabular-nums;padding:1px 6px;
+  border-radius:9px;font-weight:600}
+.m-obs{background:var(--warn-s);color:var(--warn)}
+.m-rev{background:var(--stop-s);color:var(--stop)}
+.m-pend{background:var(--accent-s);color:var(--accent)}
+.m-ok{background:var(--ok-s);color:var(--ok)}
+.sec-res{display:flex;gap:5px;flex-wrap:wrap}
+.sec-res .marca{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.04em;padding:2px 8px;border-radius:9px}
+.sec-h .m-ok{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.04em;padding:2px 8px;border-radius:9px}
+.idx .sep{margin-top:6px;padding-top:6px;border-top:1px solid var(--rule)}
+.idx .sep-abajo{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
+
+/* Sin tope de ancho: la columna ocupa la celda entera de la grilla. El tope de
+   1010px dejaba una franja vacia a la derecha en cualquier monitor ancho, y lo
+   que ganaba no era legibilidad —cada bloque de texto ya tiene su propio tope
+   en `ch`: 62 el subtitulo, 74 el hallazgo, 80 las notas y el criterio, 84 los
+   cruces— sino que las 13 tablas de un paquete tuvieran que scrollear a lo
+   ancho dentro de su `.tabla-wrap`. Es lo que `@media print` ya hacia. */
+.main{padding:30px 34px 90px;min-width:0}
+
+/* ---------------- cabezal ---------------- */
+.head{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;
+  justify-content:space-between;padding-bottom:18px;border-bottom:2px solid var(--ink)}
+.head h2{font-size:24px;font-weight:700;letter-spacing:-.015em}
+.head .sub{margin:6px 0 0;color:var(--dim);font-size:13.5px;max-width:62ch}
+.head dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:14px 0 0;font-size:13.5px}
+.head dt{font-family:Archivo,sans-serif;font-size:10px;font-weight:600;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--dim);padding-top:3px}
+.head dd{margin:0;color:var(--ink-2)}
+.pill{display:inline-flex;align-items:center;padding:6px 13px;border-radius:999px;
+  font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.pill-ok{background:var(--ok-s);color:var(--ok)}
+.pill-observado{background:var(--warn-s);color:var(--warn)}
+.pill-detenido{background:var(--stop-s);color:var(--stop)}
+.pill-anulado{background:var(--crit-s);color:var(--crit)}
+.pill-en_analisis{background:var(--rule-s);color:var(--dim)}
+
+.kpis{display:flex;flex-wrap:wrap;margin:20px 0 0;border:1px solid var(--rule);
+  border-radius:7px;overflow:hidden;background:var(--surface)}
+.kpi{flex:1 1 148px;padding:13px 16px;border-right:1px solid var(--rule)}
+.kpi:last-child{border-right:0}
+.kpi b{display:block;font-family:Archivo,sans-serif;font-size:21px;font-weight:700;
+  line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);
+  font-family:Archivo,sans-serif}
+.kpi.alerta b{color:var(--stop)}
+
+/* ---------------- secciones ----------------
+   Cada documento es un panel cerrado: cabecera propia, borde, y aire
+   suficiente para que no se confunda con el siguiente. */
+.sec{margin-top:34px;scroll-margin-top:16px;
+  border:1px solid var(--rule);border-radius:10px;
+  background:var(--paper);padding:0 18px 18px}
+.sec-h{display:flex;flex-direction:column;gap:9px;
+  margin:0 -18px 18px;padding:13px 18px;
+  background:var(--sunk);border-bottom:1px solid var(--rule);
+  border-radius:9px 9px 0 0}
+.sec-h-top{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.sec-h-ctrl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sec-h h3{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--ink);
+  text-transform:none}
+.sec-h .hint{font-size:12.5px;color:var(--dim);font-family:Archivo,sans-serif;
+  letter-spacing:0;text-transform:none;font-weight:400;margin-left:auto;text-align:right}
+/* Las dos colas de trabajo: una línea por ítem, sin repetir el hallazgo. */
+.mirar-l{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;
+  padding:7px 0;border-top:1px solid var(--rule-s);font-size:13px}
+.mirar-l:first-of-type{border-top:0;padding-top:0}
+.mirar-l .lbl{flex:1 1 50%;min-width:0;color:var(--ink-2)}
+.mirar-l .enl,.mirar-l .salto{flex:none;font-size:12px;margin-top:0}
+.mirar-d{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);flex:none}
+
+/* Las observaciones son la salida, no un documento: se distinguen. */
+#observaciones{margin-top:46px;border-color:var(--accent);background:var(--accent-s)}
+#observaciones .sec-h{background:var(--accent);border-bottom-color:var(--accent)}
+#observaciones .sec-h h3,#observaciones .sec-h .hint{color:#fff}
+#observaciones .sec-h .hint{opacity:.85}
+#observaciones .btn{background:var(--surface);border-color:var(--surface)}
+.vacio{padding:16px;background:var(--surface);border:1px dashed var(--rule);
+  border-radius:6px;color:var(--dim);font-size:13.5px}
+
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:7px;
+  padding:16px 18px;margin-bottom:10px}
+.card.sev-detiene{border-left:3px solid var(--stop)}
+.card.sev-revision{border-left:3px solid var(--warn)}
+.card-h{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.cid{font-family:'IBM Plex Mono',monospace;font-size:12.5px;font-weight:600;color:var(--accent)}
+.card-h h4{font-size:15px;font-weight:600;flex:1;min-width:150px}
+.hall{margin:9px 0 0;font-size:14.5px;color:var(--ink-2);max-width:74ch}
+/* Recorte por CSS y no por JS: el texto completo SIGUE en el DOM —asi el
+   chequeo 1 de `nada-invisible.js` sigue significando algo— y al imprimir
+   se despliega. Cortarlo con `slice` lo perdia en el papel, que es donde la
+   analista no tiene tooltip al que ir. */
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden}
+.clamp.abierto{display:block;-webkit-line-clamp:none;overflow:visible}
+.hall.clamp{-webkit-line-clamp:3}
+.hall-mini .clamp{flex:1 1 60%;min-width:0}
+.mas{margin:5px 0 0;font-family:Archivo,sans-serif;font-size:11.5px;
+  color:var(--accent);background:none;border:0;padding:0;text-decoration:underline}
+
+.tag{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;letter-spacing:.07em;
+  text-transform:uppercase;padding:3px 8px;border-radius:3px;white-space:nowrap}
+.t-cumple{background:var(--ok-s);color:var(--ok)}
+.t-observado{background:var(--warn-s);color:var(--warn)}
+.t-revision_humana{background:var(--stop-s);color:var(--stop)}
+.t-sin_evaluar{background:var(--stop-s);color:var(--stop)}
+.p-sin_evaluar{background:var(--stop)}
+.vr-regla{border-left:3px solid var(--stop)}
+.vr-regla.compacta{margin:.35rem 0 .6rem 1.1rem;padding:.5rem .7rem}
+.vr-regla .campo{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.45rem}
+.veredicto-nota{width:100%;margin-top:.4rem;padding:.35rem .5rem;
+  border:1px solid var(--bd);border-radius:4px;background:var(--bg);color:inherit;font:inherit}
+.t-pendiente_dato{background:var(--accent-s);color:var(--accent)}
+.t-no_aplica,.t-no_exigible{background:var(--rule-s);color:var(--dim)}
+.t-sis{background:var(--accent-s);color:var(--accent)}
+.t-juicio{background:var(--warn-s);color:var(--warn)}
+.t-der{background:var(--stop-s);color:var(--stop)}
+
+/* ---------------- campo de documento ---------------- */
+.campo-card{padding:15px 18px}
+.campo-card h4{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);flex:0 0 auto}
+
+.conf{margin-left:auto;width:116px;flex:none;cursor:help}
+.conf-bar{height:4px;border-radius:2px;background:var(--rule);overflow:hidden;margin-bottom:3px}
+.conf-bar i{display:block;height:100%;border-radius:2px}
+.conf-n{display:flex;justify-content:space-between;gap:6px;
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--dim)}
+.c-alta i{background:var(--ok)} .c-media i{background:var(--warn)}
+.c-baja i{background:var(--stop)} .c-analista i{background:var(--accent)}
+
+.lins{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:7px 20px}
+.lin{display:grid;grid-template-columns:minmax(88px,38%) 1fr;gap:10px;align-items:center}
+.lin label{font-family:Archivo,sans-serif;font-size:11.5px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis}
+.lin input{width:100%;padding:5px 9px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+  color:var(--ink);background:var(--sunk);border:1px solid transparent;border-radius:4px}
+.lin input:hover{border-color:var(--rule)}
+.lin input:focus{background:var(--surface);border-color:var(--accent)}
+
+.tabla-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:6px}
+.tabla{border-collapse:collapse;width:100%;font-size:12.5px}
+.tabla th{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--dim);text-align:left;padding:8px 11px;
+  background:var(--sunk);border-bottom:1px solid var(--rule);white-space:nowrap}
+.tabla td{padding:3px 7px;border-bottom:1px solid var(--rule-s);vertical-align:middle}
+.tabla tr:last-child td{border-bottom:0}
+.tabla input{width:100%;min-width:88px;padding:5px 8px;font-family:'IBM Plex Mono',monospace;
+  font-size:12.5px;color:var(--ink);background:transparent;border:1px solid transparent;
+  border-radius:4px}
+.tabla input:hover{background:var(--sunk);border-color:var(--rule)}
+.tabla input:focus{background:var(--surface);border-color:var(--accent)}
+
+.tabla td.num,.tabla th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tabla td.num input{text-align:right}
+.tabla tr.sep-grupo td{border-top:1px solid var(--rule);
+  background:var(--sunk);font-family:Archivo,sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:.06em;color:var(--ink-2);padding:7px 11px}
+
+.tick{font-size:14px;font-weight:700;line-height:1}
+.tick-si{color:var(--ok)} .tick-no{color:var(--crit)}
+.tickbtn{background:none;border:1px solid transparent;border-radius:4px;padding:3px 8px;line-height:1}
+.tickbtn:hover{border-color:var(--rule);background:var(--sunk)}
+
+.campo-val{margin:0;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-2)}
+.sub{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule-s)}
+.sub-h{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);margin-bottom:7px}
+.campo-nota{margin:9px 0 0;font-size:12.5px;color:var(--dim);line-height:1.55;max-width:80ch}
+/* La contracara positiva de `.motivo`: por qué una lectura manuscrita
+   sostiene 0,90 y no 0,60. Era lo único que no se dibujaba de los tres
+   campos del dato, y es justo el que le ahorra abrir el escaneo. */
+.campo-corr{margin:7px 0 0;font-size:12px;color:var(--ok);line-height:1.5;max-width:80ch}
+.campo-corr>span:first-child,.campo-salv>span:first-child{display:block;font-family:Archivo,sans-serif;
+  font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);margin-bottom:3px}
+.campo-salv{margin:7px 0 0;font-size:12px;color:var(--ink-2);line-height:1.5;max-width:80ch}
+/* El criterio, impreso. `@media print` esconde `.pop`, asi que lo que vive
+   solo en un tooltip no existe en papel — y en los controles que decide la
+   analista el criterio es justo lo que necesita para decidir. */
+.criterio{margin:11px 0 0;padding:9px 12px;background:var(--sunk);border-radius:5px;
+  font-size:12.5px;line-height:1.55;color:var(--ink-2);max-width:80ch}
+.criterio p{margin:0}
+.criterio .rot{display:block;font-family:Archivo,sans-serif;font-size:9.5px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
+.criterio-u{margin-top:7px}
+.card-h .salto{margin-top:0;font-size:12px}
+.campo-nota span{display:block;font-family:Archivo,sans-serif;font-size:9.5px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
+.motivo{margin:9px 0 0;font-size:12.5px;color:var(--stop);max-width:80ch}
+
+.campo-pie{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;
+  padding-top:10px;border-top:1px solid var(--rule-s)}
+.btn{font-size:12px;font-weight:500;padding:6px 11px;border:1px solid var(--rule);
+  border-radius:5px;background:var(--surface);color:var(--ink-2)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-g[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn-r[aria-pressed="true"]{background:var(--dim);border-color:var(--dim);color:#fff}
+.campo-pie .btn{font-size:11.5px;padding:4px 10px}
+.verificado{font-size:11px;color:var(--ok);font-weight:600;font-family:Archivo,sans-serif}
+.pag{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim)}
+.btn-mini{font-size:11px;padding:3px 9px}
+.nc-fecha{font-family:Archivo,sans-serif;font-size:10.5px;color:var(--dim)}
+
+.cambio{margin:11px 0 0;padding:9px 12px;background:var(--sunk);border-radius:5px;
+  font-size:12.5px;color:var(--ink-2);max-width:80ch}
+.cambio span{display:block;font-family:Archivo,sans-serif;font-size:9.5px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
+
+.estado-doc{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:12px;
+  padding:11px 14px;background:var(--surface);border:1px solid var(--rule);border-radius:6px}
+.subsana{margin:18px 0 0;padding:14px 16px 4px;background:var(--surface);
+  border:1px solid var(--accent);border-radius:8px}
+.subsana-h{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:10px}
+.subsana-h h4{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--accent);
+  text-transform:uppercase}
+.subsana .sec-h-ctrl{margin-bottom:12px}
+.subsana .card{background:var(--paper)}
+.vers{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.ver-tab{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:6px;
+  border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);font-size:12.5px}
+.ver-tab:hover{border-color:var(--accent);color:var(--accent)}
+.ver-tab b{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.ver-tab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.ver-vig{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:1px 6px;border-radius:8px;background:var(--ok-s);color:var(--ok)}
+.ver-tab[aria-pressed="true"] .ver-vig{background:rgba(255,255,255,.22);color:#fff}
+.ver-aviso{margin:0 0 12px;padding:9px 13px;background:var(--warn-s);color:var(--warn);
+  border-radius:5px;font-size:12.5px;font-family:Archivo,sans-serif}
+.cambios{margin:0 0 14px;padding:12px 15px;background:var(--surface);
+  border:1px solid var(--rule);border-radius:7px}
+.cambios-alerta{border-color:var(--stop);background:var(--stop-s)}
+.cambios-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.cambios-h span.ui{font-size:9.5px;font-weight:700;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--dim)}
+.cambios-alerta .cambios-h span.ui{color:var(--stop)}
+.cambios-l{margin:0 0 6px;font-size:12.5px;color:var(--ink-2);font-family:Archivo,sans-serif}
+.cambios-i{margin:4px 0 0;font-size:13px;color:var(--ink-2);line-height:1.5}
+.cambios-i b{font-family:Archivo,sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:.05em;text-transform:uppercase;color:var(--dim);margin-right:8px}
+.ci-alerta{color:var(--stop)}
+.ci-alerta b{color:var(--stop)}
+.ci-det{display:block;font-size:12px;color:var(--dim);margin-top:2px;
+  font-family:'IBM Plex Mono',monospace}
+.ci-alerta .ci-det{color:var(--stop);opacity:.85}
+.estado-doc-txt{flex-basis:100%;margin:2px 0 0;font-size:12px;line-height:1.5;
+  color:var(--ink)}
+.estado-doc>span.ui:first-child{font-size:9.5px;font-weight:700;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--dim);margin-right:4px}
+
+/* ---------------- archivos y enlaces ---------------- */
+.archivos{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px;align-items:center}
+.archivos a{font-size:11.5px;padding:5px 10px}
+.archivos a,.archivos span{font-family:'IBM Plex Mono',monospace;font-size:11px;
+  padding:3px 8px;border-radius:4px;background:var(--sunk);color:var(--accent);
+  text-decoration:none;border:1px solid transparent}
+.archivos a:hover{border-color:var(--accent)}
+.archivos span{color:var(--dim)}
+.archivos .nat{background:transparent;padding-left:0}
+/* `overflow-wrap:anywhere` y no `break-word`: los dos cortan la palabra, pero
+   solo `anywhere` reduce el ancho MINIMO del elemento, que es lo que hace
+   falta para que no estire a su contenedor. Los nombres de archivo del
+   corpus llegan a 70 caracteres sin un espacio —los guiones bajos no son
+   oportunidad de corte— y en un telefono empujaban la pagina 116px. */
+.enl{overflow-wrap:anywhere;
+  color:var(--accent);text-decoration:none;border-bottom:1px solid transparent;
+  font-family:'IBM Plex Mono',monospace;font-size:11px}
+.enl:hover{border-bottom-color:var(--accent)}
+.enl::before{content:"↗";margin-right:4px;opacity:.65;font-size:10px}
+
+/* ---------------- observaciones ---------------- */
+.obs{margin-top:12px;padding:12px 14px;background:var(--sunk);border-radius:6px}
+.obs-sep{margin:22px 0 10px;padding-top:12px;border-top:1px solid var(--rule)}
+.obs-sep span{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+.obs-env{opacity:.72}
+.obs-env:hover{opacity:1}
+.obs-l{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  font-family:Archivo,sans-serif;font-size:9.5px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+.obs textarea{width:100%;min-height:72px;padding:9px 11px;font-family:Spectral,serif;
+  font-size:13.5px;line-height:1.55;color:var(--ink);background:var(--surface);
+  border:1px solid var(--rule);border-radius:5px;resize:vertical}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.nota-pie{font-size:11.5px;color:var(--dim);font-family:Archivo,sans-serif}
+.salto{display:inline-block;margin-top:11px;font-family:Archivo,sans-serif;font-size:12.5px;
+  color:var(--accent);text-decoration:none;border-bottom:1px solid transparent}
+.salto:hover{border-bottom-color:var(--accent)}
+.destacado{outline:2px solid var(--accent);outline-offset:3px}
+.campo{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.campo label{font-size:14px;color:var(--ink-2);flex:1 1 220px}
+.campo input{padding:7px 10px;font-family:Archivo,sans-serif;font-size:13.5px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--rule);border-radius:5px;min-width:190px}
+
+/* ---------------- grupos de documentos ----------------
+   Documentos que se leen juntos: un panel contenedor con la vista cruzada
+   arriba y, adentro, el panel de cada documento. */
+.grupo{margin-top:34px;scroll-margin-top:16px;border:1px solid var(--accent);
+  border-radius:10px;background:var(--paper);padding:0 16px 16px}
+.grupo>.sec-h{background:var(--accent-s);border-bottom-color:var(--accent);
+  margin:0 -16px 16px;padding:13px 16px}
+.grupo>.sec-h h3{color:var(--accent)}
+.grupo .sec{margin-top:16px;background:var(--surface)}
+.grupo .sec:first-of-type{margin-top:0}
+.grupo-nota{margin:0 0 14px;font-size:13px;color:var(--dim);max-width:82ch}
+.grupo-docs{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.grupo-docs a{font-family:Archivo,sans-serif;font-size:11px;padding:3px 9px;
+  border-radius:9px;background:var(--surface);color:var(--accent);text-decoration:none;
+  border:1px solid var(--rule)}
+.grupo-docs a:hover{border-color:var(--accent)}
+
+/* ---------------- vista cruzada ---------------- */
+.cruce{background:var(--surface);border:1px solid var(--rule);border-radius:7px;
+  padding:15px 17px;margin-bottom:16px}
+.cruce-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:5px}
+.cruce-h h4{font-size:13px;font-weight:700;letter-spacing:.05em;color:var(--ink)}
+.cruce-l{margin:0 0 11px;font-size:12.5px;color:var(--dim);max-width:84ch}
+.cruce .tabla td.dif-alta{color:var(--stop);font-weight:600}
+.cruce .tabla td.dif-ok{color:var(--dim)}
+.cruce .tabla tr.falta td{background:var(--stop-s)}
+.cruce-pie{margin:10px 0 0;font-size:12px;color:var(--dim);max-width:84ch}
+.cruce-pie b{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-right:7px}
+.persona{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  margin:16px 0 7px;padding-top:12px;border-top:1px solid var(--rule-s)}
+.persona:first-of-type{margin-top:4px;padding-top:0;border-top:0}
+.persona h5{font-size:13.5px;font-weight:700;color:var(--ink)}
+.persona .ci{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--dim)}
+.persona .rol{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+.decl{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 9px;font-size:12.5px;
+  color:var(--ink-2);font-family:Archivo,sans-serif}
+.decl i{font-style:normal;color:var(--dim)}
+.decl b{font-variant-numeric:tabular-nums;font-weight:600}
+
+/* ---------------- hallazgo junto al dato ---------------- */
+.hall-mini{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;
+  margin:10px 0 0;padding:8px 11px;background:var(--sunk);border-radius:5px;
+  font-size:13px;color:var(--ink-2);max-width:84ch}
+.hall-mini .cid{flex:none}
+.hall-mini.alerta{background:var(--warn-s);color:var(--warn)}
+.hall-mini.alerta .cid{color:var(--warn)}
+.hall-mini .salto{margin-top:0;font-size:12px}
+
+/* ---------------- veredicto del analista ---------------- */
+.veredicto{margin-top:11px;padding-top:10px;border-top:1px solid var(--rule)}
+.veredicto .obs-l{margin-bottom:6px}
+.vd-acts{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:7px}
+.vd-si[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.vd-no[aria-pressed="true"]{background:var(--stop);border-color:var(--stop);color:#fff}
+.vd-nota{font-size:12px;color:var(--dim);font-family:Archivo,sans-serif;max-width:68ch}
+.obs textarea.chico{min-height:48px;font-size:13px}
+
+/* ---------------- observaciones libres y descartadas ---------------- */
+.t-libre{background:var(--accent-s);color:var(--accent)}
+.obs-desc{opacity:.6}
+.obs-desc:hover{opacity:1}
+.obs-desc .obs textarea{color:var(--dim);text-decoration:line-through}
+.libre-campos{display:flex;gap:9px 16px;flex-wrap:wrap;align-items:center;margin-top:9px}
+.libre-campos label{font-family:Archivo,sans-serif;font-size:11px;color:var(--dim);
+  display:flex;align-items:center;gap:7px}
+.libre-campos select,.libre-campos input{padding:5px 8px;font-family:Archivo,sans-serif;
+  font-size:12.5px;color:var(--ink);background:var(--surface);
+  border:1px solid var(--rule);border-radius:4px}
+.libre-motivo{margin-top:9px}
+.libre-motivo .obs-l{margin-bottom:5px}
+.aviso-copia{font-size:11.5px;color:var(--stop);font-family:Archivo,sans-serif}
+
+/* ---------------- popover de ayuda ---------------- */
+.pop{position:absolute;z-index:60;width:350px;max-width:calc(100vw - 24px);
+  padding:14px 16px;background:var(--surface);border:1px solid var(--rule);
+  border-radius:8px;box-shadow:var(--sombra);pointer-events:none}
+.pop h5{font-size:13px;font-weight:700;margin:0 0 7px;color:var(--ink)}
+.pop p{margin:0;font-size:13px;line-height:1.55;color:var(--ink-2)}
+.pop .fila{margin-top:9px;padding-top:8px;border-top:1px solid var(--rule-s);font-size:12.5px}
+.pop .fila span{display:block;font-family:Archivo,sans-serif;font-size:9.5px;font-weight:700;
+  letter-spacing:.11em;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
+.con-ayuda{cursor:help}
+
+.inertes{margin:30px 0 0;padding-top:16px;border-top:1px solid var(--rule);
+  font-size:13px;color:var(--dim);max-width:80ch}
+.inertes span{display:block;font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
+  letter-spacing:.11em;text-transform:uppercase;margin-bottom:5px}
+.sec-alerta{border-color:var(--stop)}
+.sec-alerta .sec-h{background:var(--stop-s);border-bottom-color:var(--stop)}
+.sec-alerta .sec-h h3{color:var(--stop)}
+.aviso{margin:0 0 20px;padding:11px 15px;background:var(--warn-s);color:var(--warn);
+  border-radius:6px;font-size:13px;font-family:Archivo,sans-serif}
+
+.barra{position:sticky;bottom:0;margin:30px -34px -90px;padding:13px 34px;
+  background:var(--surface);border-top:1px solid var(--rule);display:flex;gap:12px;
+  align-items:center;flex-wrap:wrap}
+.sin-disco{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--stop);
+  background:var(--stop-s);font-size:12.5px;line-height:1.5}
+.barra .estado{font-family:Archivo,sans-serif;font-size:12.5px;color:var(--dim);margin-left:auto}
+.btn-p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:8px 16px}
+.btn-p:hover{opacity:.9;color:#fff}
+
+/* El exito era mudo. Guardar bien dejaba la pantalla igual que no haber
+   editado nunca —la barra pasa a «Sin cambios»— mientras el fracaso grita
+   con `.sin-disco`. Esto equilibra las dos mitades. */
+.toast{position:fixed;right:18px;bottom:76px;z-index:80;
+  max-width:min(380px,calc(100vw - 36px));padding:11px 15px;border-radius:7px;
+  font-family:Archivo,sans-serif;font-size:13px;line-height:1.45;
+  background:var(--ok-s);color:var(--ok);border:1px solid currentColor;
+  box-shadow:var(--sombra);animation:aparece .18s ease-out}
+.toast.t-aviso{background:var(--warn-s);color:var(--warn)}
+.toast.yendose{opacity:0;transition:opacity .45s ease-in}
+@keyframes aparece{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+@media (max-width:880px){
+  .app{grid-template-columns:1fr}
+  /* El chip con el nombre completo del control no cabe en una linea: era el
+     unico desborde que quedaba a 390px, 25px de scroll horizontal en toda la
+     pagina. Arriba del quiebre hay lugar y el `nowrap` se queda. */
+  .tag{white-space:normal}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
+  .main{padding:22px 18px 80px}
+  .barra{margin:24px -18px -80px;padding:12px 18px}
+  .lin{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{.rail,.barra,.pop,.toast,.mas{display:none}.main{max-width:none}
+  .card{break-inside:avoid}
+  /* En papel no hay hover ni clic: todo lo recortado se despliega. */
+  .clamp{display:block;-webkit-line-clamp:none;overflow:visible}}
+</style>
+
+<div class="app">
+  <nav class="rail" id="rail"></nav>
+  <main class="main" id="main"></main>
+</div>
+
+<script id="datos" type="application/json">/*__DATOS__*/</script>
+<script>
+(function(){
+  var D = JSON.parse(document.getElementById('datos').textContent);
+  var CAT = D.catalogo, LBL = D.docLabel, ORD = D.docOrder, PADRE = D.docPadre || {};
+  var DOCS = D.documentos || {};          /* documentos.yml: forma y tipo de cada campo */
+  var GRUPOS = D.grupos || [];            /* documentos que se leen juntos */
+  var fichas = D.fichas, actual = 0;
+  /* Un handle de guardado y un "tiene cambios" POR FICHA. Antes eran uno solo
+     para todo el paquete: guardar al socio 51 después del 43 escribía la ficha
+     del 51 sobre el archivo del 43, y guardar una limpiaba la marca de todas. */
+  var handle = {}, sucios = {};
+  var verVer = {};   /* documento -> versión que se está mirando */
+
+  var ESTADO = {en_analisis:'En análisis', ok:'Sin observaciones', observado:'Observado',
+                detenido:'Detenido', anulado:'Anulado'};
+  var CTRL = {cumple:'Cumple', observado:'Observado', revision_humana:'Revisar',
+    sin_evaluar:'Sin evaluar',
+              pendiente_dato:'Falta dato', no_aplica:'No aplica', no_exigible:'No exigible'};
+  var EFECTO = {detiene:'Detiene el análisis de los socios',
+                rechaza:'No se gestiona la solicitud',
+                observa:'Se observa y pueden corregir'};
+
+  function el(t,c,x){ var e=document.createElement(t); if(c)e.className=c;
+    if(x!=null)e.textContent=x; return e; }
+  function nom(f){ return f.tipo==='cooperativa' ? 'Cooperativa'
+    : 'Socio '+(f.identificacion.socio!=null?f.identificacion.socio:'—'); }
+  function nomDoc(doc){ return (DOCS[doc]&&DOCS[doc].nombre)||LBL[doc]||doc; }
+
+  /* ---------- vocabulario: catálogo primero, inferencia después ----------
+     Las fichas tienen deriva entre paquetes: el mismo campo llega con otro
+     nombre o con otras columnas. documentos.yml dice cuál es el vocabulario
+     correcto; cuando el campo no está declarado se sigue infiriendo la forma
+     del valor, que es lo que el visor hacía antes.
+
+     Hay dos mapas y no uno porque las dos cosas que hacen falta son distintas.
+     RENOMBRES: el mismo campo con otro nombre. Vale para titular y tipar.
+     BUSQUEDA:  dónde buscar un campo del catálogo en una ficha vieja. Más
+                laxo: alcanza con que el dato esté ahí adentro. */
+  var RENOMBRES = {
+    f21:      {ingresos_declarados:'ingresos', ingreso:'ingresos',
+               nucleo_familiar:'nucleo', gastos:'egresos'},
+    recibos:  {detalle:'nominal', importes:'nominal',
+               tipo_actividad:'actividad', tipo_comprobante:'comprobante'},
+    bps_consulta_actividad: {consulta_actividad:'consulta'},
+    servicios:{recibos:'facturas', titular:'titularidad', titulares:'titularidad'},
+    cuadro_division: {archivo:'formato'}
+  };
+  var BUSQUEDA = {
+    bps_hln:  {hln:'emision', historia:'emision'},
+    servicios:{ute:'facturas', ose:'facturas'},
+    cuadro_division: {cuota_total:'encabezado', porcentajes:'unidades',
+                      cuota_resultante:'unidades'},
+    cert_notarial_autoridades: {representacion:'persona_juridica'}
+  };
+  function alias(mapa, doc, clave){ return (mapa[doc]||{})[clave]; }
+
+  /* Definición catalogada del campo, o null si no está declarado. `presentes`
+     son las claves que trajo esta versión: si el campo catalogado YA viene con
+     su nombre bueno, el renombre no se aplica — serían dos campos distintos
+     peleando por la misma etiqueta. */
+  function campoCat(doc, clave, presentes){
+    var d=DOCS[doc]; if(!d||!d.campos) return null;
+    if(d.campos[clave]) return d.campos[clave];
+    var a=alias(RENOMBRES, doc, clave);
+    if(a && d.campos[a] && !(presentes && presentes.indexOf(a)>=0)) return d.campos[a];
+    return null;
+  }
+  /* Tipo catalogado de una columna dentro de un campo tabular o de pares. */
+  function tipoCol(doc, clave, col){
+    var c=campoCat(doc,clave);
+    return (c && c.columnas && c.columnas[col]) || null;
+  }
+  /* Orden de columnas: primero las del catálogo que estén presentes, después
+     las que la ficha trajo de más. Así la tabla se lee igual en todo paquete. */
+  function ordenarCols(doc, clave, cols){
+    var c=campoCat(doc,clave);
+    if(!c||!c.columnas) return cols;
+    var ord=Object.keys(c.columnas), out=[];
+    ord.forEach(function(k){ if(cols.indexOf(k)>=0) out.push(k); });
+    cols.forEach(function(k){ if(out.indexOf(k)<0) out.push(k); });
+    return out;
+  }
+
+  /* ---------- formato ---------- */
+  var RE_ISO=/^\d{4}-\d{2}-\d{2}$/;
+  var RE_MES=/^\d{4}-\d{2}$/;
+  function fmtFecha(v){
+    if(typeof v!=='string'||!RE_ISO.test(v)) return null;
+    var p=v.split('-'); return p[2]+'/'+p[1]+'/'+p[0];
+  }
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','set','oct','nov','dic'];
+  function fmtMes(v){
+    if(typeof v!=='string'||!RE_MES.test(v)) return null;
+    var p=v.split('-'); return MESES[Number(p[1])-1]+' '+p[0];
+  }
+  function fmtPlata(n){
+    if(n==null||n===''||isNaN(n)) return null;
+    return Number(n).toLocaleString('es-UY',{minimumFractionDigits:0,
+      maximumFractionDigits:Math.abs(n%1)>0.004?2:0});
+  }
+  function esNumerico(tipo){ return tipo==='moneda'||tipo==='numero'; }
+  function aISO(v){
+    var m=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if(!m) return v;
+    return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+  }
+  function tick(v){
+    var e=el('span','tick '+(v?'tick-si':'tick-no'), v?'✓':'✕');
+    e.setAttribute('role','img'); e.setAttribute('aria-label', v?'sí':'no');
+    return e;
+  }
+
+  function esTextoLargo(k,v){
+    return typeof v==='string' && (v.length>90 || k==='texto' || k==='nota' || k==='observaciones');
+  }
+  function hoy(){ return new Date().toISOString().slice(0,10); }
+
+  /* ---------- popover ---------- */
+  var _pop=null, _t=null;
+  function popEl(){
+    if(!_pop){ _pop=el('div','pop'); _pop.hidden=true; _pop.setAttribute('role','tooltip');
+               document.body.appendChild(_pop); }
+    return _pop;
+  }
+  function conAyuda(nodo, titulo, cuerpo, filas){
+    nodo.classList.add('con-ayuda');
+    if(nodo.tagName!=='BUTTON' && nodo.tagName!=='A') nodo.tabIndex=0;
+    function mostrar(){
+      clearTimeout(_t);
+      var p=popEl(); p.textContent='';
+      p.appendChild(el('h5',null,titulo));
+      if(cuerpo) p.appendChild(el('p',null,cuerpo));
+      (filas||[]).forEach(function(x){
+        if(!x[1]) return;
+        var r=el('p','fila');
+        r.appendChild(el('span','ui',x[0]));
+        r.appendChild(document.createTextNode(x[1]));
+        p.appendChild(r);
+      });
+      p.hidden=false;
+      var r=nodo.getBoundingClientRect();
+      var left=Math.max(12, Math.min(r.left+window.scrollX, window.innerWidth-366));
+      var top=r.bottom+window.scrollY+9;
+      if(r.bottom+p.offsetHeight+20>window.innerHeight && r.top>p.offsetHeight+20)
+        top=r.top+window.scrollY-p.offsetHeight-9;
+      p.style.left=left+'px'; p.style.top=top+'px';
+    }
+    nodo.addEventListener('mouseenter',mostrar);
+    nodo.addEventListener('focus',mostrar);
+    nodo.addEventListener('mouseleave',function(){ _t=setTimeout(function(){ if(_pop)_pop.hidden=true; },120); });
+    nodo.addEventListener('blur',function(){ if(_pop)_pop.hidden=true; });
+  }
+
+  function chipControl(f, id, conNombre, ctrl){
+    var c=ctrl||f.controles[id], cat=CAT[id]||{};
+    var t=el('span','tag t-'+c.estado,
+      id+' · '+(conNombre ? (cat.nombre||id) : (CTRL[c.estado]||c.estado)));
+    conAyuda(t, cat.nombre||id, cat.ayuda||cat.criterio||'', [
+      ['Umbral', cat.umbral],
+      ['Resultado', CTRL[c.estado]||c.estado],
+      ['Qué se encontró', c.hallazgo],
+      ['Efecto', EFECTO[c.efecto]],
+      ['Decide', (c.decide||cat.decide)==='analista'
+        ? 'El criterio admite juicio: la herramienta propone, no concluye' : null]
+    ]);
+    return t;
+  }
+
+  /* ---------- confiabilidad ---------- */
+  function claseConf(d){
+    if(d.origen && d.origen!=='extraido') return 'c-analista';
+    var c=d.confianza==null?1:d.confianza;
+    return c>=0.85?'c-alta':(c>=0.60?'c-media':'c-baja');
+  }
+  function bajoUmbral(d){
+    return d.origen==='extraido' && d.confianza!=null && d.confianza<0.85;
+  }
+  function barraConf(d){
+    var w=el('div','conf '+claseConf(d));
+    var bar=el('div','conf-bar'), fill=el('i');
+    fill.style.width=Math.round((d.confianza==null?1:d.confianza)*100)+'%';
+    bar.appendChild(fill); w.appendChild(bar);
+    var n=el('div','conf-n');
+    n.appendChild(el('span',null,(d.confianza==null?1:d.confianza).toFixed(2)));
+    n.appendChild(el('span',null, d.origen==='extraido'?'leído':
+      (d.origen==='analista'?'analista':'sistema')));
+    w.appendChild(n);
+    conAyuda(w,'Confiabilidad de la lectura',
+      d.origen==='extraido'
+        ? 'Qué tan seguro quedó el dato al leerlo del documento. Por debajo de 0,85 se marca para revisar; por debajo de 0,60 el control no concluye y pasa al analista.'
+        : 'Valor verificado o cargado por el analista. No se vuelve a pisar en rondas posteriores.',
+      [['Motivo', d.motivo_baja]]);
+    return w;
+  }
+
+  /* ---------- enlaces ---------- */
+  function enlaceArchivo(ruta, texto, clase){
+    var t=texto||ruta;
+    if(D.anonimizado||!ruta) return el('span', clase||'', t);
+    var a=el('a', clase||'enl', t);
+    a.href=ruta.split('/').map(encodeURIComponent).join('/');
+    a.target='_blank'; a.rel='noopener'; a.title='Abrir '+ruta;
+    return a;
+  }
+  function listaArchivos(archivos){
+    var w=el('div','archivos');
+    (archivos||[]).forEach(function(a){
+      w.appendChild(enlaceArchivo(a.ruta, a.ruta.split('/').pop() +
+        (a.paginas&&a.paginas.length>1 ? (' · '+a.paginas.length+' pág.') : '')));
+      if(a.naturaleza) w.appendChild(el('span','nat', a.naturaleza));
+    });
+    return w;
+  }
+
+  /* ---------- edición de valores ----------
+     `tipo` es el que declara documentos.yml para esa columna. Cuando no hay
+     catálogo se infiere del valor, como antes. */
+  function editable(cont, obj, k, onCambio, tipo){
+    var val=obj[k];
+    if(typeof val==='boolean' || (tipo==='booleano' && val!=null)){
+      var b=el('button','tickbtn'); b.appendChild(tick(!!val));
+      b.title = val?'Marcar como no':'Marcar como sí';
+      b.onclick=function(){ obj[k]=!obj[k]; onCambio(); };
+      cont.appendChild(b); return;
+    }
+    var esFecha = tipo==='fecha' || !!fmtFecha(val);
+    var iso = esFecha ? fmtFecha(val) : null;
+    var inp=el('input'); inp.type='text';
+    inp.value=(val==null||val==='')?'':(iso||String(val));
+    inp.setAttribute('aria-label', k.replace(/_/g,' '));
+    inp.onchange=function(){
+      var nv=inp.value;
+      if(esFecha) nv=aISO(nv);
+      else if((typeof val==='number'||esNumerico(tipo)) && nv!=='' && !isNaN(nv))
+        nv=Number(nv);
+      if(nv===val) return;
+      obj[k]=nv; onCambio();
+    };
+    cont.appendChild(inp);
+  }
+
+  function gridObjeto(obj, onCambio, doc, clave){
+    var g=el('div','lins'), extra=el('div');
+    ordenarCols(doc, clave, Object.keys(obj)).forEach(function(k){
+      var v=obj[k], tipo=tipoCol(doc,clave,k);
+      if(esTextoLargo(k,v)){
+        var n=el('p','campo-nota');
+        n.appendChild(el('span','ui',k.replace(/_/g,' ')));
+        n.appendChild(document.createTextNode(v));
+        extra.appendChild(n); return;
+      }
+      /* Un valor anidado no entra en un par etiqueta/valor: se muestra según
+         su forma, debajo. Sin esto salía "[object Object]". */
+      if(Array.isArray(v) && v.length && typeof v[0]==='object' && v[0]!==null){
+        extra.appendChild(subBloque(k, tablaObjetos(v,onCambio,doc,clave))); return;
+      }
+      if(v && typeof v==='object' && !Array.isArray(v)){
+        extra.appendChild(subBloque(k, gridObjeto(v,onCambio,doc,clave))); return;
+      }
+      if(Array.isArray(v)){
+        var row2=el('div','lin');
+        row2.appendChild(el('label',null,k.replace(/_/g,' ')));
+        row2.appendChild(el('span','campo-val', v.length?v.join(' · '):'(vacío)'));
+        g.appendChild(row2); return;
+      }
+      var row=el('div','lin');
+      row.appendChild(el('label',null,k.replace(/_/g,' ')));
+      editable(row,obj,k,onCambio,tipo);
+      g.appendChild(row);
+    });
+    var w=el('div');
+    if(g.childNodes.length) w.appendChild(g);
+    if(extra.childNodes.length) w.appendChild(extra);
+    return w;
+  }
+
+  function subBloque(titulo, contenido){
+    var w=el('div','sub');
+    w.appendChild(el('div','sub-h ui', titulo.replace(/_/g,' ')));
+    w.appendChild(contenido);
+    return w;
+  }
+
+  function tablaObjetos(arr, onCambio, doc, clave){
+    var cols=[];
+    arr.forEach(function(o){ Object.keys(o||{}).forEach(function(k){
+      if(cols.indexOf(k)<0 && !esTextoLargo(k,(o||{})[k])) cols.push(k); }); });
+    cols=ordenarCols(doc, clave, cols);
+    var wrap=el('div','tabla-wrap'), t=el('table','tabla');
+    var thead=el('thead'), tr=el('tr');
+    cols.forEach(function(c){
+      var th=el('th',null,c.replace(/_/g,' '));
+      if(esNumerico(tipoCol(doc,clave,c))) th.className='num';
+      tr.appendChild(th);
+    });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb=el('tbody');
+    arr.forEach(function(o){
+      var r=el('tr');
+      cols.forEach(function(c){
+        var tipo=tipoCol(doc,clave,c);
+        var td=el('td', esNumerico(tipo)?'num':null), v=o[c];
+        if(Array.isArray(v) && v.length && typeof v[0]==='object')
+          td.appendChild(el('span','campo-val', v.length+(v.length===1?' entrada':' entradas')));
+        else if(v && typeof v==='object' && !Array.isArray(v))
+          td.appendChild(el('span','campo-val', Object.keys(v).map(function(kk){
+            var x=v[kk];
+            return kk.replace(/_/g,' ')+': '+
+              (typeof x==='boolean'?(x?'sí':'no'):(fmtFecha(x)||String(x))); }).join(' · ')));
+        else if(Array.isArray(v))
+          td.appendChild(el('span','campo-val', v.join(' · ')));
+        else editable(td,o,c,onCambio,tipo);
+        r.appendChild(td);
+      });
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); wrap.appendChild(t);
+    return wrap;
+  }
+
+  function valorDe(d, onCambio, doc, clave){
+    var v=d.valor;
+    if(Array.isArray(v)){
+      if(!v.length) return el('p','campo-nota','(vacío)');
+      if(typeof v[0]==='object'&&v[0]!==null) return tablaObjetos(v,onCambio,doc,clave);
+      return el('p','campo-val', v.join(' · '));
+    }
+    if(typeof v==='object'&&v!==null) return gridObjeto(v,onCambio,doc,clave);
+    var w=el('div','lins'), row=el('div','lin');
+    row.appendChild(el('label',null,'valor'));
+    editable(row,d,'valor',onCambio,campoCat(doc,clave)?'texto':null);
+    w.appendChild(row); return w;
+  }
+
+  function valorCampo(campo){
+    var v=campo.valor;
+    if(v==null||v==='') return '(sin valor)';
+    if(typeof v==='boolean') return v?'válido':'no válido';
+    if(typeof v==='object')
+      return Object.keys(v).map(function(k){
+        var x=v[k];
+        return k.replace(/_/g,' ')+': '+(typeof x==='boolean'?(x?'sí':'no'):(fmtFecha(x)||x));
+      }).join('  ·  ');
+    return fmtFecha(v)||String(v);
+  }
+
+  /* ---------- dato que trae el analista ----------
+     Dos cosas distintas: QUÉ valor encontró en GAPEV o SIGB, y SI ese valor
+     cumple el criterio. Cargar el valor sin pronunciarse deja el control en
+     revisión; decir que no cumple lo pasa a observado con el texto del
+     catálogo. Antes sólo existía lo primero y el control quedaba trabado. */
+  function textoCatalogo(id){ return (CAT[id]||{}).observacion||''; }
+
+  /* Aplica el veredicto al control. Centraliza la máquina de estados para que
+     cargar, corregir y deshacer no la repitan cada uno a su manera. */
+  function aplicarVeredicto(f, id, campo){
+    var c=f.controles[id]; if(!c) return;
+    if(campo.estado_previo==null) campo.estado_previo=c.estado;
+    if(!campo.cargado){
+      c.estado = campo.estado_previo || 'pendiente_dato';
+      /* Una observación que nunca se envió y que nació de este veredicto se
+         retira; una ya enviada no se borra sola. */
+      if(c.estado!=='observado' && c.observacion && !c.observacion.enviada)
+        c.observacion=null;
+      return;
+    }
+    var det=campo.etiqueta+' → '+valorCampo(campo)+
+      (campo.comentario?('. '+campo.comentario):'');
+    if(campo.conforme===false){
+      c.estado='observado';
+      c.hallazgo='Verificado en '+(campo.sistema||'el sistema')+': '+det;
+      var txt=(c.observacion&&c.observacion.texto)||textoCatalogo(id)||
+        ('No se verifica el criterio de '+((CAT[id]||{}).nombre||id)+'.');
+      c.observacion=c.observacion||{};
+      c.observacion.texto=txt;
+    } else if(campo.conforme===true){
+      c.estado='cumple';
+      c.hallazgo='Verificado en '+(campo.sistema||'el sistema')+': '+det;
+      if(c.observacion && !c.observacion.enviada) c.observacion=null;
+    } else {
+      /* Cargó el dato pero no se pronunció: queda a revisión. */
+      if(c.estado==='pendiente_dato'||c.estado==='cumple'||c.estado==='observado')
+        c.estado='revision_humana';
+      c.hallazgo='Dato cargado por el analista: '+det+' Falta decir si cumple.';
+      if(c.observacion && !c.observacion.enviada) c.observacion=null;
+    }
+  }
+
+  /* ---------- veredicto sobre un control que la regla no resolvió ---------- */
+  /* Un control en revisión humana sin `campo_analista` no tenía cómo llegar a
+     observado: el flujo de "verifiqué y no cumple" colgaba del campo del
+     sistema externo. Esto es su equivalente para los controles que se
+     resuelven mirando el propio documento. */
+  function puedeVeredicto(f, id, c){
+    if(!c) return false;
+    /* Sólo sobre el control DE LA FICHA. `bloqueControl` también dibuja los
+       controles por documento —`documentos.<tipo>.controles`— y para ésos la
+       barra era un botón muerto: `aplicarVeredictoControl` busca en
+       `f.controles[id]`, no lo encuentra y vuelve sin hacer nada. La analista
+       apretaba «No cumple — observar» y la pantalla no cambiaba. Encontrado en
+       el cabezal de P11, cuyo F20 trae un S02 que la ficha no tiene en la
+       raíz. Y arreglar sólo la escritura no alcanzaría: ni el contador ni
+       «Observaciones para copiar» los verían, porque los dos recorren
+       `f.controles`. */
+    if((f.controles||{})[id]!==c) return false;
+    if(c.veredicto_analista) return true;   /* ya decidido: hay que poder deshacer */
+    if(c.estado!=='revision_humana'&&c.estado!=='sin_evaluar') return false;
+    return !campoDe(f,id);                  /* con campo del sistema, manda el otro flujo */
+  }
+
+  function aplicarVeredictoControl(f, id, conforme, motivo){
+    var c=f.controles[id]; if(!c) return;
+    var v=c.veredicto_analista;
+    if(conforme===null){                    /* deshacer */
+      if(!v) return;
+      c.estado = v.estado_previo || 'revision_humana';
+      if(v.hallazgo_previo!=null) c.hallazgo=v.hallazgo_previo; else delete c.hallazgo;
+      if(c.observacion && !c.observacion.enviada) c.observacion=null;
+      delete c.veredicto_analista;
+      return;
+    }
+    if(!v) v=c.veredicto_analista={estado_previo:c.estado,
+                                   hallazgo_previo:(c.hallazgo==null?null:c.hallazgo)};
+    v.conforme=conforme;
+    if(motivo) v.motivo=motivo; else delete v.motivo;
+    v.fecha=new Date().toISOString();
+    /* El hallazgo se reconstruye siempre desde el original, para que cambiar de
+       opinión no vaya apilando frases. */
+    var base=v.hallazgo_previo ? v.hallazgo_previo+' ' : '';
+    var dicho=v.motivo ? (' '+v.motivo) : '';
+    if(conforme===false){
+      c.estado='observado';
+      c.hallazgo=base+'La analista verificó y el criterio no se cumple.'+dicho;
+      var txt=(c.observacion&&c.observacion.texto) || textoCatalogo(id) ||
+        ('No se verifica el criterio de '+((CAT[id]||{}).nombre||id)+'.');
+      c.observacion=c.observacion||{};
+      c.observacion.texto=txt;
+    }else{
+      c.estado='cumple';
+      c.hallazgo=base+'La analista verificó y el criterio se cumple.'+dicho;
+      if(c.observacion && !c.observacion.enviada) c.observacion=null;
+    }
+  }
+
+  function barraVeredicto(f, id, c, compacta){
+    var v=c.veredicto_analista;
+    var w=el('div','obs vr-regla'+(compacta?' compacta':''));
+    var enc=el('div','obs-l ui');
+    enc.appendChild(el('span',null, v ? 'Verificado por la analista'
+      : 'La regla no concluye — decidís vos'));
+    w.appendChild(enc);
+
+    if(v){
+      w.appendChild(el('p','hall', v.conforme===false
+        ? 'Marcado como NO cumple: el control pasó a observado y su texto está abajo, en «Observaciones para copiar».'
+        : 'Marcado como cumple.'));
+      var d=el('button','btn','Deshacer');
+      d.onclick=function(){ aplicarVeredictoControl(f,id,null); marcar(); pintar(); };
+      w.appendChild(d);
+      return w;
+    }
+
+    var nota=el('input'); nota.type='text'; nota.className='veredicto-nota';
+    nota.placeholder='Qué viste (opcional, se suma al hallazgo)';
+    w.appendChild(nota);
+
+    var g=el('div','campo');
+    [['Cumple',true,'btn-g'],['No cumple — observar',false,'btn-r']].forEach(function(x){
+      var b=el('button','btn '+x[2], x[0]);
+      b.onclick=function(){
+        aplicarVeredictoControl(f,id,x[1], nota.value.trim());
+        marcar(); pintar();
+      };
+      g.appendChild(b);
+    });
+    w.appendChild(g);
+    return w;
+  }
+
+  function bloqueCampo(f, id, campo){
+    var cat=CAT[id]||{};
+    var tipo=campo.tipo||cat.campo_tipo||'texto';
+    var w=el('div','obs');
+    var enc=el('div','obs-l ui');
+    enc.appendChild(el('span',null, (campo.cargado?'Dato verificado en ':'Dato a verificar en ')+
+      (campo.sistema||'otro sistema')));
+    w.appendChild(enc);
+
+    var g=el('div','campo');
+    var lab=el('label',null,campo.etiqueta||cat.campo_analista||id);
+    if(cat.ayuda||cat.criterio)
+      conAyuda(lab, cat.nombre||id, cat.ayuda||cat.criterio, [['Umbral',cat.umbral]]);
+    g.appendChild(lab);
+
+    function guardar(valor){
+      campo.valor=valor; campo.cargado=true; campo.fecha=new Date().toISOString();
+      aplicarVeredicto(f,id,campo);
+      marcar(); pintar();
+    }
+    if(tipo==='valido'){
+      [['Coincide',true,'btn-g'],['No coincide',false,'btn-r']].forEach(function(x){
+        var b=el('button','btn '+x[2], x[0]);
+        b.setAttribute('aria-pressed', campo.cargado&&campo.valor===x[1]?'true':'false');
+        b.onclick=function(){
+          /* Para un campo de sí/no el valor ES el veredicto: no tiene sentido
+             pedirlo dos veces. */
+          campo.conforme=x[1]; guardar(x[1]);
+        };
+        g.appendChild(b);
+      });
+    } else {
+      var inp=el('input');
+      inp.type = tipo==='fecha'?'date':(tipo==='numero'?'number':'text');
+      if(tipo==='numero') inp.step='any';
+      inp.setAttribute('aria-label', campo.etiqueta||id);
+      if(campo.valor!=null&&campo.valor!=='') inp.value=String(campo.valor);
+      if(tipo!=='fecha') inp.placeholder='Valor verificado…';
+      g.appendChild(inp);
+      if(tipo==='fecha'){
+        /* Elegir una fecha en el selector ya es un acto explícito, y `change`
+           dispara recién con la fecha completa: un botón de confirmar al lado
+           es un paso de más. Si se cargó mal, «Corregir el dato» lo revierte. */
+        inp.onchange=function(){ if(inp.value!=='') guardar(inp.value); };
+      }else{
+        /* En texto y número sí hace falta confirmar: se puede estar a mitad
+           de tipear. */
+        var gb=el('button','btn btn-mini', campo.cargado?'Actualizar':'Guardar el dato');
+        gb.onclick=function(){
+          if(inp.value==='') return;
+          guardar(tipo==='numero'?Number(inp.value):inp.value);
+        };
+        inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); gb.onclick(); } };
+        g.appendChild(gb);
+      }
+    }
+    w.appendChild(g);
+
+    if(campo.cargado) w.appendChild(bloqueVeredicto(f,id,campo,tipo));
+    return w;
+  }
+
+  /* El veredicto: lo que el analista vio decide si el control observa. */
+  function bloqueVeredicto(f, id, campo, tipo){
+    var w=el('div','veredicto');
+    var acts=el('div','vd-acts');
+    if(tipo!=='valido'){
+      acts.appendChild(el('span','vd-nota','¿El dato cumple el criterio?'));
+      [['Cumple',true,'vd-si'],['No cumple',false,'vd-no']].forEach(function(x){
+        var b=el('button','btn '+x[2], x[0]);
+        b.setAttribute('aria-pressed', campo.conforme===x[1]?'true':'false');
+        b.onclick=function(){
+          /* Volver a apretar el veredicto vigente lo quita: el control vuelve
+             a revisión en lugar de quedar fijado por un click de más. */
+          campo.conforme = (campo.conforme===x[1]) ? null : x[1];
+          aplicarVeredicto(f,id,campo); marcar(); pintar();
+        };
+        acts.appendChild(b);
+      });
+    }
+    var corr=el('button','btn btn-mini','Corregir el dato');
+    corr.title='Volver a cargarlo. El control vuelve al estado que tenía.';
+    corr.onclick=function(){
+      campo.cargado=false; campo.conforme=null;
+      aplicarVeredicto(f,id,campo); marcar(); pintar();
+    };
+    acts.appendChild(corr);
+    if(campo.fecha){
+      var fe=new Date(campo.fecha);
+      if(!isNaN(fe)) acts.appendChild(el('span','nc-fecha',
+        'cargado '+fe.toLocaleDateString('es-UY',{day:'2-digit',month:'2-digit',year:'numeric'})));
+    }
+    w.appendChild(acts);
+
+    var cm=el('div','libre-motivo');
+    cm.appendChild(el('div','obs-l ui','Qué viste en el sistema'));
+    var ta=el('textarea','chico');
+    ta.value=campo.comentario||'';
+    ta.placeholder='Opcional. Se adjunta al hallazgo del control.';
+    ta.setAttribute('aria-label','Comentario sobre el dato '+id);
+    ta.onchange=function(){
+      campo.comentario=ta.value;
+      /* Repinta al salir del campo: el comentario se adjunta al hallazgo y el
+         hallazgo se muestra arriba, junto al dato. */
+      aplicarVeredicto(f,id,campo); marcar(); pintar();
+    };
+    cm.appendChild(ta);
+    w.appendChild(cm);
+
+    if(campo.conforme===false)
+      w.appendChild(el('p','vd-nota','El control quedó observado. El texto está abajo, '+
+        'en «Observaciones para copiar».'));
+    return w;
+  }
+
+  /* Un control con campo_analista en el catálogo siempre tiene que poder
+     cargarse, aunque la ficha no traiga todavía la entrada en campos_analista. */
+  /* ¿Este control está esperando que la analista escriba un valor de otro
+     sistema? Es la pregunta que decide en qué sección se dibuja, y se contesta
+     en un solo lugar para que la sección y el filtro no se puedan desalinear. */
+  function esperaValor(f, id){
+    var campo=campoDe(f,id);
+    return !!campo && !campo.cargado;
+  }
+
+  function campoDe(f, id){
+    var c=f.controles&&f.controles[id]; if(!c) return null;
+    f.campos_analista=f.campos_analista||{};
+    var campo=f.campos_analista[id];
+    if(campo) return campo;
+    var cat=CAT[id]||{};
+    if(!cat.campo_analista) return null;
+    if(['pendiente_dato','revision_humana'].indexOf(c.estado)<0) return null;
+    campo={etiqueta:cat.campo_analista, sistema:cat.sistema||'otro',
+           valor:null, cargado:false};
+    f.campos_analista[id]=campo;
+    return campo;
+  }
+
+  /* ---------- bloque de un campo del documento ---------- */
+  /* Guarda cómo venía el dato antes de que el analista lo tocara. */
+  function recordar(d){
+    if(d._orig) return;
+    var copia;
+    try{ copia = d.valor===undefined ? null : JSON.parse(JSON.stringify(d.valor)); }
+    catch(e){ copia = d.valor; }
+    d._orig={valor:copia, confianza:d.confianza,
+             origen:d.origen, motivo_baja:d.motivo_baja};
+  }
+  function deshacer(d){
+    if(!d._orig) return;
+    d.valor=d._orig.valor; d.confianza=d._orig.confianza; d.origen=d._orig.origen;
+    if(d._orig.motivo_baja) d.motivo_baja=d._orig.motivo_baja; else delete d.motivo_baja;
+    delete d._orig;
+  }
+
+  function bloqueDato(f, doc, ver, clave, d, ctrlIds){
+    var archivosVer=((ver&&ver.archivos)||[]).map(function(a){ return a.ruta; });
+    var card=el('div','card campo-card');
+    if(bajoUmbral(d)) card.className+=' sev-revision';
+
+    var presentes=(ver&&ver.datos)?Object.keys(ver.datos):null;
+    var def=campoCat(doc, clave, presentes);
+    var h=el('div','card-h');
+    var tit=el('h4',null, def ? def.etiqueta : clave.replace(/_/g,' '));
+    if(def) tit.title=clave;   /* el nombre crudo, para el que lo busca */
+    h.appendChild(tit);
+    /* El veredicto del control cuelga del campo que juzga. */
+    (ctrlIds||[]).forEach(function(id){
+      var c=f.controles[id], cat=CAT[id]||{};
+      h.appendChild(chipControl(f,id,false));
+      if(c.efecto==='detiene') h.appendChild(el('span','tag t-revision_humana','Detiene'));
+      if((c.decide||cat.decide)==='analista')
+        h.appendChild(el('span','tag t-juicio','Criterio del analista'));
+    });
+    h.appendChild(barraConf(d));
+    card.appendChild(h);
+
+    card.appendChild(valorDe(d, function(){
+      recordar(d);
+      d.origen='analista'; d.confianza=1; delete d.motivo_baja; marcar(); pintar();
+    }, doc, clave));
+    if(d.motivo_baja) card.appendChild(el('p','motivo', d.motivo_baja));
+    /* `nota` y `corroborado` estaban en la ficha y no se dibujaban en ninguna
+       parte: 61 y 36 campos en un paquete de cuatro unidades. Peor que un
+       olvido — el protocolo le pide al agente que las salvedades vayan a `nota`
+       en vez de al hallazgo, así que escribir ahí era hacerlas desaparecer.
+       Van cortas y con su rótulo; el texto completo, en el tooltip de la barra. */
+    /* Van recortadas por CSS, no cortadas con `slice`: en P11 son 40
+       notas y 2.228 palabras —más que todos los hallazgos juntos— y al
+       imprimir, donde no hay tooltip, el texto entero tiene que estar. */
+    if(d.corroborado){
+      var cb=el('p','campo-corr');
+      cb.appendChild(el('span',null,'Corroborado'));
+      cb.appendChild(el('span','clamp', d.corroborado));
+      conAyuda(cb,'Con qué se verificó esta lectura', d.corroborado, []);
+      card.appendChild(cb);
+    }
+    if(d.nota){
+      var nt=el('p','campo-salv');
+      nt.appendChild(el('span',null,'Salvedad'));
+      nt.appendChild(el('span','clamp', d.nota));
+      conAyuda(nt,'Salvedad sobre este dato', d.nota, []);
+      card.appendChild(nt);
+    }
+
+    /* El hallazgo vive acá, pegado al dato que lo produjo: es lo que la
+       analista necesita para entender qué pasó. El texto que se le manda a la
+       cooperativa vive una sola vez, en «Observaciones para copiar». */
+    (ctrlIds||[]).forEach(function(id){
+      var c=f.controles[id];
+      /* Un control ya resuelto por veredicto sigue mostrándose: si no, el
+         botón de deshacer desaparece junto con la decisión. */
+      if(c.estado!=='observado'&&c.estado!=='revision_humana'&&c.estado!=='sin_evaluar'&&!c.veredicto_analista) return;
+      card.appendChild(lineaHallazgo(f,id,c));
+      if(puedeVeredicto(f,id,c)) card.appendChild(barraVeredicto(f,id,c,true));
+    });
+
+    var pie=el('div','campo-pie');
+    if(d.evidencia&&d.evidencia.archivo){
+      /* El enlace al documento ya está arriba de la sección: acá alcanza con
+         decir en qué página está el dato. Sólo se enlaza si el archivo no es
+         uno de los de esta versión. */
+      if(archivosVer.indexOf(d.evidencia.archivo)>=0){
+        if(d.evidencia.pagina) pie.appendChild(el('span','pag','pág. '+d.evidencia.pagina));
+      } else {
+        pie.appendChild(enlaceArchivo(d.evidencia.archivo,
+          d.evidencia.archivo.split('/').pop()+
+          (d.evidencia.pagina?(' · p.'+d.evidencia.pagina):''),'enl'));
+      }
+    }
+    if(d.origen==='extraido'){
+      var b=el('button','btn','Marcar como verificado');
+      b.onclick=function(){ recordar(d); d.origen='analista'; d.confianza=1;
+        delete d.motivo_baja; marcar(); pintar(); };
+      pie.appendChild(b);
+    } else {
+      pie.appendChild(el('span','verificado','Verificado por el analista'));
+      if(d._orig){
+        var u=el('button','btn btn-mini','Deshacer');
+        u.title='Volver al valor que se leyó del documento';
+        u.onclick=function(){ deshacer(d); marcar(); pintar(); };
+        pie.appendChild(u);
+      }
+    }
+    card.appendChild(pie);
+
+    /* Dato externo que necesita un control de este campo. */
+    (ctrlIds||[]).forEach(function(id){
+      var campo=(f.campos_analista||{})[id] || campoDe(f,id);
+      if(campo) card.appendChild(bloqueCampo(f,id,campo));
+    });
+
+    return card;
+  }
+
+  /* Una línea: qué encontró el control, y el salto al texto para copiar. */
+  function lineaHallazgo(f, id, c){
+    var cat=CAT[id]||{};
+    var p=el('p','hall-mini'+(c.estado==='observado'?' alerta':''));
+    var cid=el('span','cid', id);
+    conAyuda(cid, cat.nombre||id, cat.ayuda||cat.criterio||'',
+      [['Umbral',cat.umbral],['Efecto',EFECTO[c.efecto]]]);
+    p.appendChild(cid);
+    p.appendChild(el('span','clamp',
+      c.hallazgo || (cat.nombre||id)+': '+(CTRL[c.estado]||c.estado)));
+    if(decisionVisible(c)) p.appendChild(saltoAObservacion(id));
+    return p;
+  }
+  function saltoAObservacion(id){ return saltoAlTexto(id,'copiar ↓'); }
+  function saltoAlTexto(id, texto){
+    var a=el('a','salto', texto); a.href='#obs-'+id;
+    a.title='Ir al texto que se le manda a la cooperativa';
+    a.onclick=function(e){ e.preventDefault(); destacar('obs-'+id); };
+    return a;
+  }
+  /* A qué sección lleva una observación. Un control transversal no tiene
+     documento propio: se mira el documento sobre el que se evaluó. Un
+     documento subordinado tiene su ancla dentro del que vino a subsanar. */
+  function anclaObs(c, cat, id){
+    /* Mientras espera el valor, el control vive en «Para cargar» y no en la
+       sección de su documento. */
+    if(id && esperaValor(fichas[actual], id) && document.getElementById('cargar'))
+      return 'cargar';
+    var doc=cat.documento;
+    if(!doc || doc==='todos' || doc==='ninguno')
+      doc=(c.evaluado_en&&c.evaluado_en.documento)||null;
+    return anclaDocVisible(doc);
+  }
+  /* El ancla de un documento, o la del que vino a subsanar si el hijo no tiene
+     sección propia. Se consulta el DOM, así que sólo sirve DESPUÉS de pintar:
+     para eso los enlaces lo llaman en el `onclick` y no al construirse. */
+  function anclaDocVisible(doc){
+    if(!doc) return null;
+    var a=anclaDoc(doc);
+    if(document.getElementById(a)) return a;
+    if(PADRE[doc] && document.getElementById(anclaDoc(PADRE[doc])))
+      return anclaDoc(PADRE[doc]);
+    return null;
+  }
+  /* «Ver el dato», que se dibuja antes de que exista la sección a la que lleva.
+     Desde que las observaciones se pintan PRIMERO, `anclaObs` corría con el
+     `#main` recién vaciado, devolvía null y el enlace no se dibujaba en ninguna
+     tarjeta del paquete. Ahora el ancla se busca al apretar. */
+  function saltoAlDato(c, cat, texto, id){
+    var a=el('a','salto', texto||'ver el dato ↑');
+    a.href='#';
+    a.title='Ir al documento donde se detectó';
+    a.onclick=function(e){
+      e.preventDefault();
+      var x=anclaObs(c,cat,id);
+      if(x) destacar(x);
+    };
+    return a;
+  }
+  function tieneDondeIr(c, cat, id){
+    if(id && esperaValor(fichas[actual], id)) return true;
+    var doc=cat.documento;
+    if(!doc || doc==='todos' || doc==='ninguno')
+      doc=(c.evaluado_en&&c.evaluado_en.documento)||null;
+    return !!doc;
+  }
+  function destacar(ancla){
+    var t=document.getElementById(ancla); if(!t) return;
+    t.scrollIntoView({behavior:'smooth',block:'center'});
+    t.classList.add('destacado');
+    setTimeout(function(){ t.classList.remove('destacado'); },1600);
+  }
+
+  /* ---------- tarjeta de control sin campo del cual colgar ---------- */
+  /* ¿Es el control que juzga qué cambió entre versiones? */
+  function esControlDePertenencia(id){
+    return ((CAT[id]||{}).entradas||[]).some(function(e){
+      return String(e)==='archivo.socio_detectado'; });
+  }
+  function esControlDeVersion(id){
+    return ((CAT[id]||{}).entradas||[]).some(function(e){
+      return String(e).indexOf('historico.documento') === 0; });
+  }
+
+  function bloqueControl(f, id, c, ver){
+    var cat=CAT[id]||{};
+    var card=el('div','card');
+    if(c.efecto==='detiene'&&c.estado==='observado') card.className+=' sev-detiene';
+    else if(c.estado==='revision_humana') card.className+=' sev-revision';
+
+    /* ¿Lo decide la analista? Entonces el criterio no puede vivir sólo en un
+       tooltip: va impreso en la tarjeta, y se saca del popover para no decirlo
+       dos veces. Medido en P11: +176 palabras en el socio 5, +317 en el
+       65, y nada en el cabezal, que no tiene ninguno en revisión. */
+    var juzgaElAnalista = c.estado==='revision_humana' || c.estado==='sin_evaluar'
+                       || (c.decide||cat.decide)==='analista';
+
+    var h=el('div','card-h');
+    h.appendChild(el('span','cid', id));
+    var tit=el('h4',null, cat.nombre||id);
+    var cuerpoAyuda = juzgaElAnalista ? (cat.ayuda||'') : (cat.ayuda||cat.criterio||'');
+    var filasAyuda = juzgaElAnalista
+      ? [['Qué se encontró',c.hallazgo], ['Efecto',EFECTO[c.efecto]]]
+      : [['Umbral',cat.umbral], ['Qué se encontró',c.hallazgo], ['Efecto',EFECTO[c.efecto]]];
+    if(cuerpoAyuda || filasAyuda.some(function(x){ return x[1]; }))
+      conAyuda(tit, cat.nombre||id, cuerpoAyuda, filasAyuda);
+    h.appendChild(tit);
+    h.appendChild(el('span','tag t-'+c.estado, CTRL[c.estado]||c.estado));
+    if(c.efecto==='detiene') h.appendChild(el('span','tag t-revision_humana','Detiene'));
+    if((c.decide||cat.decide)==='analista') h.appendChild(el('span','tag t-juicio','Criterio del analista'));
+    if(c.derivada) h.appendChild(el('span','tag t-der','Derivada del reenvío'));
+    if(cat.fuente==='externo'&&cat.sistema) h.appendChild(el('span','tag t-sis', cat.sistema));
+    /* La acción, ANTES de la razón. Este enlace estaba al final de la tarjeta,
+       debajo de un hallazgo que en P11 llega a 108 palabras: lo primero
+       que hay que hacer quedaba sepultado bajo la explicación de por qué. */
+    if(decisionVisible(c)) h.appendChild(saltoAlTexto(id,'Ver el texto para copiar ↓'));
+    card.appendChild(h);
+
+    if(c.hallazgo){
+      /* Recortado a tres líneas, con el texto entero en el DOM. La marca sale
+         por largo del texto y no por `scrollHeight`: en jsdom todas las alturas
+         valen 0 y saldría siempre, o nunca. */
+      var largo=c.hallazgo.length>200;
+      var hp=el('p','hall'+(largo?' clamp':''), c.hallazgo);
+      card.appendChild(hp);
+      if(largo){
+        var mas=el('button','mas','ver todo');
+        mas.onclick=function(){
+          var ab=hp.classList.contains('abierto');
+          if(ab) hp.classList.remove('abierto'); else hp.classList.add('abierto');
+          mas.textContent = ab ? 'ver todo' : 'ver menos';
+        };
+        card.appendChild(mas);
+      }
+    }
+
+    if(juzgaElAnalista && (cat.criterio||cat.umbral)){
+      var cr=el('div','criterio');
+      cr.appendChild(el('span','rot','Criterio'));
+      if(cat.criterio) cr.appendChild(el('p',null,cat.criterio));
+      if(cat.umbral){
+        var um=el('p','criterio-u');
+        um.appendChild(el('span','rot','Umbral'));
+        um.appendChild(document.createTextNode(cat.umbral));
+        cr.appendChild(um);
+      }
+      card.appendChild(cr);
+    }
+
+    /* El detalle de qué cambió sólo tiene sentido acá, en el control que lo
+       juzga: repetirlo arriba y en cada campo era la misma cosa tres veces. */
+    if(ver && esControlDeVersion(id)) card.appendChild(detalleCambios(ver));
+
+    /* Archivos que la clasificación no pudo ubicar: se deciden acá, dentro del
+       control que los detecta. */
+    if(esControlDePertenencia(id)) (f.archivos_sin_ubicar||[]).forEach(function(a){
+      var l=el('p','cambios-i ci-alerta');
+      l.appendChild(enlaceArchivo(a.ruta, a.ruta.split('/').pop(), 'enl'));
+      l.appendChild(document.createTextNode('  no se pudo determinar a qué socio corresponde'+
+        (a.confianza!=null?(' (confianza '+a.confianza.toFixed(2)+')'):'')));
+      if(a.nota) l.appendChild(el('span','ci-det', a.nota));
+      card.appendChild(l);
+    });
+
+    var campo=(f.campos_analista||{})[id] || campoDe(f,id);
+    if(campo) card.appendChild(bloqueCampo(f,id,campo));
+
+    if(puedeVeredicto(f,id,c)) card.appendChild(barraVeredicto(f,id,c,false));
+
+    return card;
+  }
+
+  /* ---------- agrupación por documento ---------- */
+  function vigente(doc){
+    if(!doc.versiones||!doc.versiones.length) return null;
+    for(var i=0;i<doc.versiones.length;i++)
+      if(doc.versiones[i].v===doc.version_actual) return doc.versiones[i];
+    return doc.versiones[doc.versiones.length-1];
+  }
+  /* La versión que el analista está mirando. Por defecto, la vigente. */
+  function versionVista(doc, dd){
+    var n=verVer[actual+'|'+doc];
+    if(n!=null) for(var i=0;i<dd.versiones.length;i++)
+      if(dd.versiones[i].v===n) return dd.versiones[i];
+    return vigente(dd);
+  }
+  function esVigente(dd, v){ return !v || v.v===dd.version_actual; }
+
+  function cadaDato(f, fn){
+    Object.keys(f.documentos||{}).forEach(function(t){
+      var v=vigente(f.documentos[t]); if(!v||!v.datos) return;
+      Object.keys(v.datos).forEach(function(k){ fn(t,v,k,v.datos[k]); });
+    });
+  }
+  function anclaDoc(doc){ return 'doc-'+doc.replace(/[^a-z0-9_]/gi,''); }
+
+  /* El estado del propio documento y sus controles de pertenencia y
+     legibilidad (S01/S02), que escribe el extractor porque es el unico que
+     tiene la pagina abierta.
+
+     Esto estaba en la ficha y NO se dibujaba. En P4 el hallazgo mas
+     grave del paquete —una marca agregada al F20 un dia despues de firmado, y
+     cuatro nombres tapados en la planilla— vivia entero aca: `documentos.f20.
+     estado` en `revision_humana` y el detalle en su S02. El resumen de
+     controles decia «2 observado» y ninguno era ese. La analista abria el
+     visor y no lo veia. */
+  function estadoDelDocumento(dd){
+    if(!dd) return null;
+    var ctrls = dd.controles || {};
+    var ids = Object.keys(ctrls).filter(function(k){
+      var e = (ctrls[k]||{}).estado;
+      return e && e!=='cumple' && e!=='no_aplica' && e!=='no_exigible';
+    });
+    /* Sólo si hay un control CON contenido. El `estado` suelto del documento es
+       un resumen —la generación anterior dejaba `controles: {}` y sólo ese
+       campo— y los controles de raíz ya explican por qué: un chip sin texto
+       serían 157 marcas mudas en el corpus. */
+    if(!ids.length) return null;
+
+    var caja = el('div','estado-doc');
+    caja.appendChild(el('span','ui','el documento'));
+    if(dd.estado && dd.estado!=='cumple'){
+      var cls = dd.estado==='observado' ? 'm-obs' : 'm-rev';
+      caja.appendChild(el('span','marca '+cls, CTRL[dd.estado]||dd.estado));
+    }
+    ids.sort().forEach(function(id){
+      var c = ctrls[id]||{};
+      var cls = c.estado==='observado' ? 'm-obs'
+              : c.estado==='pendiente_dato' ? 'm-pend' : 'm-rev';
+      var t = el('span','tag t-'+c.estado, id+' · '+(CTRL[c.estado]||c.estado));
+      caja.appendChild(t);
+      var txt = (c.observacion&&c.observacion.texto) || c.hallazgo;
+      if(txt) caja.appendChild(el('p','estado-doc-txt', txt));
+    });
+    return caja;
+  }
+
+  function gruposDocumento(f){
+    var porDoc={};
+    Object.keys(f.controles||{}).forEach(function(id){
+      /* Los que esperan un valor del analista están en «Para cargar»: acá se
+         saltean para no quedar dibujados dos veces. Vuelven solos cuando el
+         dato se carga. */
+      if(esperaValor(f,id)) return;
+      var doc=(CAT[id]||{}).documento||'ninguno';
+      /* `todos` NO se descarta. Los transversales de raíz —S01 pertenencia, S02
+         legibilidad, S12 y C21 de reenvío— agregan el veredicto de todos los
+         documentos, y descartarlos acá los dejaba fuera de toda sección: nunca
+         llegaban a `bloqueControl` y no había otro camino que los dibujara.
+         Un `revision_humana` de 111 palabras quedaba invisible, y encima
+         enmascarado, porque la tarjeta del S02 POR DOCUMENTO tiene el mismo id
+         y otro texto: la analista leía un S02 y creía haberlo visto.
+         Su `orden` en el diccionario es 0, así que la sección va arriba, que es
+         donde corresponde a un resumen; y si los tres cumplen, la lógica de
+         `inerte` la pliega sola. */
+      (porDoc[doc]=porDoc[doc]||[]).push(id);
+    });
+    Object.keys(f.documentos||{}).forEach(function(t){ porDoc[t]=porDoc[t]||[]; });
+    return Object.keys(porDoc).filter(function(doc){
+      return !PADRE[doc];
+    }).sort(function(a,b){
+      var A=ORD.indexOf(a), B=ORD.indexOf(b);
+      return (A<0?99:A)-(B<0?99:B);
+    }).map(function(doc){
+      var ids=porDoc[doc].sort(), n={obs:0,rev:0,pend:0,bajo:0};
+      ids.forEach(function(id){
+        var e=f.controles[id].estado;
+        if(e==='observado') n.obs++;
+        else if(e==='revision_humana') n.rev++;
+        else if(e==='pendiente_dato') n.pend++;
+      });
+      var dd=(f.documentos||{})[doc], v=dd?versionVista(doc,dd):null;
+      if(v&&v.datos) Object.keys(v.datos).forEach(function(k){
+        if(bajoUmbral(v.datos[k])) n.bajo++; });
+      Object.keys((dd&&dd.controles)||{}).forEach(function(id){
+        var e=dd.controles[id].estado;
+        if(e==='observado') n.obs++; else if(e==='revision_humana') n.rev++;
+      });
+      /* Documento que no llegó y cuyos controles no aplican: no ocupa sección. */
+      var inerte = !dd && ids.length>0 && ids.every(function(id){
+        var e=f.controles[id].estado; return e==='no_aplica'||e==='no_exigible'; });
+      return {doc:doc, ids:ids, doc_obj:dd, ver:v, n:n, inerte:inerte};
+    });
+  }
+
+  /* Arma el grupo de un documento subordinado (el que subsana a otro). */
+  function grupoHijo(f, doc){
+    var ids=Object.keys(f.controles||{}).filter(function(id){
+      return (CAT[id]||{}).documento===doc && !esperaValor(f,id); }).sort();
+    var dd=(f.documentos||{})[doc];
+    if(!dd && !ids.length) return null;
+    var v=dd?vigente(dd):null, n={obs:0,rev:0,pend:0,bajo:0};
+    ids.forEach(function(id){
+      var e=f.controles[id].estado;
+      if(e==='observado') n.obs++; else if(e==='revision_humana') n.rev++;
+      else if(e==='pendiente_dato') n.pend++;
+    });
+    if(v&&v.datos) Object.keys(v.datos).forEach(function(k){
+      if(bajoUmbral(v.datos[k])) n.bajo++; });
+    return {doc:doc, ids:ids, doc_obj:dd, ver:v, n:n};
+  }
+
+  /* ---------- grupos de documentos ----------
+     Un grupo arma un solo panel con su vista cruzada y, adentro, los paneles
+     de los documentos que lo componen. Los documentos que no están en ningún
+     grupo siguen igual que siempre. */
+  function grupoDe(doc){
+    for(var i=0;i<GRUPOS.length;i++)
+      if(GRUPOS[i].documentos.indexOf(doc)>=0) return GRUPOS[i];
+    return null;
+  }
+  function anclaGrupo(id){ return 'grupo-'+id.replace(/[^a-z0-9_]/gi,''); }
+
+  /* Reparte los grupos de documento en bloques: cada bloque es un grupo con
+     sus miembros presentes, o un documento suelto. Respeta el orden del
+     catálogo. */
+  function bloquesDe(f, grupos){
+    var out=[], vistos={};
+    grupos.forEach(function(g){
+      var G=grupoDe(g.doc);
+      if(!G || G.nivel!==f.tipo){ out.push({tipo:'doc', g:g}); return; }
+      if(vistos[G.id]){
+        out.filter(function(b){ return b.tipo==='grupo'&&b.G.id===G.id; })[0]
+           .miembros.push(g);
+        return;
+      }
+      vistos[G.id]=true;
+      out.push({tipo:'grupo', G:G, miembros:[g]});
+    });
+    return out;
+  }
+
+  function seccionGrupo(f, b){
+    var w=el('div','grupo'); w.id=anclaGrupo(b.G.id);
+    var h=el('div','sec-h');
+    var top=el('div','sec-h-top');
+    top.appendChild(el('h3','ui', b.G.nombre));
+    var n={obs:0,rev:0,pend:0,bajo:0};
+    b.miembros.forEach(function(g){
+      n.obs+=g.n.obs; n.rev+=g.n.rev; n.pend+=g.n.pend; n.bajo+=g.n.bajo; });
+    var res=el('span','sec-res');
+    if(n.obs) res.appendChild(el('span','marca m-obs', n.obs+' obs'));
+    if(n.rev+n.bajo) res.appendChild(el('span','marca m-rev', (n.rev+n.bajo)+' revisar'));
+    if(n.pend) res.appendChild(el('span','marca m-pend', n.pend+(n.pend===1?' dato':' datos')));
+    if(!res.childNodes.length) res.appendChild(el('span','marca m-ok','sin pendientes'));
+    top.appendChild(res);
+    var links=el('span','grupo-docs');
+    b.miembros.forEach(function(g){
+      var a=el('a',null, nomDoc(g.doc)); a.href='#'+anclaDoc(g.doc);
+      a.onclick=function(e){ e.preventDefault(); destacar(anclaDoc(g.doc)); };
+      links.appendChild(a);
+    });
+    top.appendChild(links);
+    h.appendChild(top);
+    w.appendChild(h);
+
+    if(b.G.porque) w.appendChild(el('p','grupo-nota', b.G.porque));
+    var vista=VISTAS[b.G.vista];
+    if(vista){
+      try{ w.appendChild(vista(f)); }
+      catch(e){ w.appendChild(el('p','motivo',
+        'No se pudo armar la vista cruzada con estos datos: '+e.message)); }
+    }
+    b.miembros.forEach(function(g){ w.appendChild(seccionDocumento(f,g)); });
+    return w;
+  }
+
+  /* Los hijos de este documento que la ficha DE VERDAD trae.
+
+     Antes alcanzaba con que un control del catálogo nombrara al hijo, y eso
+     inventaba un bloque entero para un documento que no había llegado: en un
+     paquete de ronda 1 se dibujaban 584 palabras rotuladas «Presentado para
+     subsanar» con C22–C25 adentro, cada uno diciendo «la ficha no registra
+     ningún documento», y el contador anunciaba 4 de 5 tareas que no existían.
+     Los controles de un hijo ausente se listan ahora en `hijosAusentes`. */
+  function hijosDe(f, doc){
+    return Object.keys(PADRE).filter(function(h){
+      return PADRE[h]===doc && (f.documentos||{})[h];
+    });
+  }
+
+  /* Los hijos que NO llegaron pero tienen controles: una línea, no un bloque. */
+  function hijosAusentes(f, doc){
+    return Object.keys(PADRE).filter(function(h){
+      return PADRE[h]===doc && !(f.documentos||{})[h] &&
+        Object.keys(f.controles||{}).some(function(id){
+          return (CAT[id]||{}).documento===h; });
+    }).map(function(h){
+      return {doc:h, ids:Object.keys(f.controles||{}).filter(function(id){
+        return (CAT[id]||{}).documento===h; }).sort()};
+    });
+  }
+
+  /* Reparte los controles entre los campos del documento. Un control que juzga
+     exactamente un campo cuelga de ese campo; el que abarca varios queda como
+     estado del documento. Se deriva de `entradas` del catálogo. */
+  function mapeoCampos(f, g){
+    var claves=(g.ver&&g.ver.datos)?Object.keys(g.ver.datos):[];
+    var porCampo={}, nivelDoc=[];
+    g.ids.forEach(function(id){
+      var ent=(CAT[id]||{}).entradas||[], match=[];
+      ent.forEach(function(e){
+        var ult=String(e).split('.').pop();
+        if(claves.indexOf(ult)>=0 && match.indexOf(ult)<0) match.push(ult);
+      });
+      if(match.length===1) (porCampo[match[0]]=porCampo[match[0]]||[]).push(id);
+      else nivelDoc.push(id);
+    });
+    return {porCampo:porCampo, nivelDoc:nivelDoc, claves:claves};
+  }
+
+  function seccionDocumento(f, g){
+    var s=el('div','sec'); s.id=anclaDoc(g.doc);
+    /* Una sección que DETIENE el trámite tenía exactamente el mismo aspecto que
+       una limpia: el CSS de `.sec-alerta` existía desde el principio y nada la
+       emitía. Es el mismo criterio que `bloqueControl` usa para `sev-detiene`. */
+    if(g.ids.some(function(id){
+      var c=f.controles[id];
+      return c && c.efecto==='detiene' && c.estado==='observado'; })) s.className+=' sec-alerta';
+    var h=el('div','sec-h');
+    var top=el('div','sec-h-top');
+    h.appendChild(top);
+    top.appendChild(el("h3","ui", nomDoc(g.doc)));
+    var pend=g.n.obs+g.n.rev+g.n.pend+g.n.bajo;
+    /* Los S01/S02 del documento pesan igual que un control de raiz para decidir
+       si la seccion tiene pendientes: si no, el encabezado dice «sin pendientes»
+       sobre un documento que el extractor mando a revisar. */
+    var ctrlDoc=(g.doc_obj&&g.doc_obj.controles)||{};
+    var pendDoc=Object.keys(ctrlDoc).some(function(k){
+      var e=(ctrlDoc[k]||{}).estado;
+      return e==='observado'||e==='revision_humana'||e==='pendiente_dato';
+    });
+    if(pendDoc && !pend){
+      top.appendChild(el('span','marca m-rev','el documento, a revisar'));
+    }
+    if(pend){
+      var res=el('span','sec-res');
+      if(g.n.obs) res.appendChild(el('span','marca m-obs', g.n.obs+' obs'));
+      if(g.n.rev+g.n.bajo) res.appendChild(el('span','marca m-rev', (g.n.rev+g.n.bajo)+' revisar'));
+      if(g.n.pend) res.appendChild(el('span','marca m-pend', g.n.pend+(g.n.pend===1?' dato':' datos')));
+      top.appendChild(res);
+    } else if(g.doc_obj && !pendDoc){
+      top.appendChild(el('span','marca m-ok','sin pendientes'));
+    }
+    if(g.doc_obj){
+      var vs=(g.doc_obj.versiones||[]).length;
+      var txt='v'+((g.ver&&g.ver.v)||g.doc_obj.version_actual||1)+
+        (g.ver&&g.ver.recibido?(' · recibido '+(fmtFecha(g.ver.recibido)||g.ver.recibido)):'');
+      if(vs>1) txt+=' · '+vs+' versiones presentadas';
+      top.appendChild(el('span','hint',txt));
+    } else if(g.doc==='ninguno'){
+      top.appendChild(el('span','hint','Sin documento: el dato lo trae el analista de otro sistema.'));
+    } else {
+      /* Un documento cuyos controles se resuelven todos contra otro sistema no
+         es algo que la cooperativa envíe: se verifica, no se recibe. */
+      var sis=g.ids.map(function(id){ return (CAT[id]||{}).sistema; })
+                   .filter(function(x,i,a){ return x && a.indexOf(x)===i; });
+      var todosExt=g.ids.length && g.ids.every(function(id){
+        return (CAT[id]||{}).fuente==='externo'; });
+      top.appendChild(el('span','hint', todosExt
+        ? ('Se verifica en '+sis.join(' y ')+'; no es un documento que envíe la cooperativa.')
+        : 'No se recibió.'));
+    }
+    s.appendChild(h);
+
+    var dd=g.doc_obj;
+    var ed=estadoDelDocumento(dd);
+    if(ed) s.appendChild(ed);
+    if(dd&&(dd.versiones||[]).length>1){
+      var tabs=el('div','vers');
+      dd.versiones.slice().sort(function(a,b){return a.v-b.v;}).forEach(function(v){
+        var act=g.ver&&v.v===g.ver.v;
+        var b=el('button','ver-tab'+(act?' ver-act':''));
+        b.setAttribute('aria-pressed', act?'true':'false');
+        b.appendChild(el('b',null,'v'+v.v));
+        b.appendChild(el('span',null, fmtFecha(v.recibido)||v.recibido));
+        if(v.v===dd.version_actual) b.appendChild(el('span','ver-vig','vigente'));
+        b.onclick=function(){ verVer[actual+'|'+g.doc]=v.v; pintar();
+          var t=document.getElementById(anclaDoc(g.doc));
+          if(t) t.scrollIntoView({block:'start'}); };
+        tabs.appendChild(b);
+      });
+      s.appendChild(tabs);
+      if(!esVigente(dd,g.ver))
+        s.appendChild(el('p','ver-aviso','Estás viendo una versión anterior. '+
+          'Los controles de arriba se evaluaron sobre la v'+dd.version_actual+', que es la vigente.'));
+    }
+    if(g.ver&&g.ver.archivos&&g.ver.archivos.length) s.appendChild(listaArchivos(g.ver.archivos));
+    if(g.ver&&g.ver.nota) s.appendChild(el('p','campo-nota', g.ver.nota));
+    /* Qué cambió esta versión: va con el control de versiones, no escondido
+       dentro de un control que a veces no se pinta. */
+    if(dd&&(dd.versiones||[]).length>1&&g.ver&&(g.ver.compara_con||(g.ver.cambios||[]).length))
+      s.appendChild(detalleCambios(g.ver));
+
+    var m=mapeoCampos(f,g);
+    /* Los controles que miran el documento entero —incluidos los transversales
+       que cada documento debe cumplir— viven en el encabezado, no en una banda
+       aparte. Los que no cumplen se abren abajo para ver por qué. */
+    var tr=(g.doc_obj&&g.doc_obj.controles)||{};
+    var trIds=Object.keys(tr).sort();
+    if(m.nivelDoc.length || trIds.length){
+      var fila=el('div','sec-h-ctrl');
+      m.nivelDoc.forEach(function(id){ fila.appendChild(chipControl(f,id,true)); });
+      trIds.forEach(function(id){ fila.appendChild(chipControl(f,id,true,tr[id])); });
+      h.appendChild(fila);
+    }
+    /* Sin campos extraídos, más abajo se rendean TODOS los controles: no hay
+       que abrirlos acá también. `pendiente_dato` también se abre: si no, un
+       control que espera un dato de GAPEV o SIGB no tenía dónde cargarlo y
+       quedaba trabado para siempre (le pasaba a C11). */
+    if(m.claves.length){
+      m.nivelDoc.forEach(function(id){
+        var c=f.controles[id];
+        if(c.estado==='observado'||c.estado==='revision_humana'||
+           c.estado==='pendiente_dato')
+          s.appendChild(bloqueControl(f,id,c,g.ver));
+      });
+    }
+    trIds.forEach(function(id){
+      var c=tr[id];
+      if(c.estado==='observado'||c.estado==='revision_humana')
+        s.appendChild(bloqueControl(f,id,c,g.ver));
+    });
+    m.claves.forEach(function(k){
+      s.appendChild(bloqueDato(f,g.doc,g.ver,k,g.ver.datos[k],m.porCampo[k]));
+    });
+    if(!m.claves.length){
+      g.ids.forEach(function(id){ s.appendChild(bloqueControl(f,id,f.controles[id])); });
+    }
+
+    /* Documento que vino a subsanar la observación de éste: va adentro, no
+       como sección aparte. */
+    hijosDe(f,g.doc).forEach(function(h){
+      var gh=grupoHijo(f,h);
+      if(gh) s.appendChild(bloqueSubsana(f,gh));
+    });
+
+    return s;
+  }
+
+  function bloqueSubsana(f, g){
+    /* Ancla propia: un control de este documento tiene que poder enlazarse acá
+       aunque el documento no tenga sección de primer nivel. */
+    var w=el('div','subsana'); w.id=anclaDoc(g.doc);
+    var h=el('div','subsana-h');
+    /* El rótulo era incondicional y mentía cuando el documento no estaba. */
+    h.appendChild(el("h4","ui", (g.doc_obj ? "Presentado para subsanar: "
+                                           : "No se recibió: ")+nomDoc(g.doc)));
+    if(g.ver&&g.ver.recibido)
+      h.appendChild(el('span','nota-pie','recibido '+(fmtFecha(g.ver.recibido)||g.ver.recibido)));
+    var m=mapeoCampos(f,g);
+    var tr=(g.doc_obj&&g.doc_obj.controles)||{}, trIds=Object.keys(tr).sort();
+    var fila=el('div','sec-h-ctrl');
+    m.nivelDoc.forEach(function(id){ fila.appendChild(chipControl(f,id,true)); });
+    trIds.forEach(function(id){ fila.appendChild(chipControl(f,id,true,tr[id])); });
+    w.appendChild(h);
+    if(fila.childNodes.length) w.appendChild(fila);
+    if(g.ver&&g.ver.archivos&&g.ver.archivos.length) w.appendChild(listaArchivos(g.ver.archivos));
+    m.claves.forEach(function(k){
+      w.appendChild(bloqueDato(f,g.doc,g.ver,k,g.ver.datos[k],m.porCampo[k]));
+    });
+    /* Sin datos, el primer bucle ya pinta TODOS los controles; el segundo
+       volvía a pintar los que están observados o en revisión, y cuatro
+       controles terminaban con dos tarjetas cada uno. `seccionDocumento` tiene
+       la misma guarda. */
+    if(!m.claves.length){
+      g.ids.forEach(function(id){ w.appendChild(bloqueControl(f,id,f.controles[id])); });
+    }else{
+      m.nivelDoc.concat(trIds).forEach(function(id){
+        var c=tr[id]||f.controles[id];
+        if(c.estado==='observado'||c.estado==='revision_humana')
+          w.appendChild(bloqueControl(f,id,c,g.ver));
+      });
+    }
+    return w;
+  }
+
+  /* Qué cambió esta versión respecto de la anterior. Sin esto hay que comparar
+     a ojo alternando pestañas. Un cambio que nadie pidió se marca: es lo que
+     dispara S12 y C21. */
+  function detalleCambios(v){
+    var cs=v.cambios||[];
+    var sinPedir=cs.filter(function(c){ return c.era_lo_observado===false; });
+    var w=el('div','cambios'+(sinPedir.length?' cambios-alerta':''));
+    var h=el('div','cambios-h');
+    h.appendChild(el('span','ui', v.compara_con
+      ? ('Qué cambió respecto de la v'+v.compara_con)
+      : 'Qué cambió'));
+    if(!v.compara_con && v.v===1)
+      h.appendChild(el('span','nota-pie','es la primera versión presentada'));
+    else if(!cs.length) h.appendChild(el('span','nota-pie','sin diferencias registradas'));
+    else if(sinPedir.length) h.appendChild(el('span','marca m-obs',
+      sinPedir.length+(sinPedir.length===1?' cambio no pedido':' cambios no pedidos')));
+    w.appendChild(h);
+    if((v.responde_a||[]).length)
+      w.appendChild(el('p','cambios-l','Responde a: '+v.responde_a.join(', ')));
+    if((v.aporta_a||[]).length)
+      w.appendChild(el('p','cambios-l','Aporta sobre: '+v.aporta_a.join(', ')));
+    cs.forEach(function(c){
+      var l=el('p','cambios-i'+(c.era_lo_observado===false?' ci-alerta':''));
+      l.appendChild(el('b',null, String(c.campo||'').replace(/_/g,' ')));
+      var hay = c.antes!=null && c.antes!=='—' && c.ahora!=null && c.ahora!=='—';
+      if(hay) l.appendChild(document.createTextNode('  '+c.antes+' → '+c.ahora));
+      else if(!c.detalle) l.appendChild(document.createTextNode('  cambió'));
+      if(c.detalle) l.appendChild(el('span','ci-det', c.detalle));
+      w.appendChild(l);
+    });
+    return w;
+  }
+
+  /* ================= vistas cruzadas =================
+     Documentos que se analizan juntos. La deriva de vocabulario entre paquetes
+     es real: el mismo dato llega como `hln.meses_ultimo_anio[].nominal`, como
+     `aportes[].montos_periodo[].monto` o como `vinculos[].empresas[].meses[].imp_mens`.
+     Por eso no se leen rutas fijas: se recorre el documento buscando filas que
+     tengan un mes y un importe, y se arrastra la cédula y la empresa que estén
+     en el objeto que las contiene. Cuando el campo SÍ está declarado en
+     documentos.yml se usan su etiqueta y sus tipos. */
+
+  var CLAVES_MES   = ['mes','periodo_mes','mes_cargo'];
+  var CLAVES_IMP   = ['nominal','monto','imponible','imp_mens','importe',
+                      'monto_imponible','imponible_mensual','total'];
+  var CLAVES_LIQ   = ['liquido','liquido_a_cobrar','neto'];
+  var CLAVES_CI    = ['ci','cedula','documento_ci'];
+  var CLAVES_EMPRE = ['empresa','empleador','denominacion','razon_social',
+                      'organismo','contribuyente','actividad'];
+
+  function primera(o, claves){
+    for(var i=0;i<claves.length;i++)
+      if(o && o[claves[i]]!=null && o[claves[i]]!=='') return o[claves[i]];
+    return null;
+  }
+  function esMes(v){ return typeof v==='string' && RE_MES.test(v); }
+  function numero(v){
+    if(typeof v==='number') return v;
+    if(typeof v==='string'){
+      var n=Number(v.replace(/\./g,'').replace(',','.'));
+      if(!isNaN(n) && /\d/.test(v)) return n;
+    }
+    return null;
+  }
+
+  /* Recorre cualquier estructura y devuelve las filas {ci, mes, importe,
+     liquido, empresa, concepto} que encuentre, heredando ci y empresa del
+     objeto que las contiene. */
+  function filasPorMes(valor, heredado, out){
+    out=out||[]; heredado=heredado||{};
+    function visitar(o, ctx){
+      if(o==null) return;
+      if(Array.isArray(o)){ o.forEach(function(x){ visitar(x, ctx); }); return; }
+      if(typeof o!=='object') return;
+      var c={ci:ctx.ci, empresa:ctx.empresa, concepto:ctx.concepto};
+      var ci=primera(o, CLAVES_CI); if(ci && typeof ci==='string') c.ci=ci;
+      var em=primera(o, CLAVES_EMPRE); if(em && typeof em==='string') c.empresa=em;
+      if(typeof o.concepto==='string') c.concepto=o.concepto;
+      var mes=primera(o, CLAVES_MES);
+      if(esMes(mes)){
+        var imp=numero(primera(o, CLAVES_IMP));
+        var liq=numero(primera(o, CLAVES_LIQ));
+        if(imp!=null || liq!=null)
+          out.push({ci:c.ci, mes:mes, importe:imp, liquido:liq,
+                    empresa:c.empresa, concepto:c.concepto});
+      }
+      Object.keys(o).forEach(function(k){
+        var v=o[k];
+        if(v && typeof v==='object') visitar(v, c);
+      });
+    }
+    visitar(valor, heredado);
+    return out;
+  }
+
+  /* Datos vigentes de un documento, con la clave resuelta por alias. */
+  function datosDe(f, doc){
+    var dd=(f.documentos||{})[doc]; if(!dd) return null;
+    var v=vigente(dd); return (v&&v.datos)||null;
+  }
+  function campoDoc(f, doc, clave){
+    var dts=datosDe(f,doc); if(!dts) return null;
+    if(dts[clave]) return dts[clave];
+    /* Al revés: la ficha trajo otro nombre para el campo catalogado. */
+    var k=Object.keys(dts).filter(function(x){
+      return alias(RENOMBRES,doc,x)===clave || alias(BUSQUEDA,doc,x)===clave; })[0];
+    return k?dts[k]:null;
+  }
+  function todasLasFilas(f, doc){
+    var dts=datosDe(f,doc); if(!dts) return [];
+    var out=[];
+    Object.keys(dts).forEach(function(k){ filasPorMes(dts[k].valor, {}, out); });
+    return out;
+  }
+
+  /* El núcleo, para poner nombre a cada cédula. */
+  function nucleoDe(f){
+    var d=campoDoc(f,'f21','nucleo');
+    return (d && Array.isArray(d.valor)) ? d.valor : [];
+  }
+  function nombreDe(f, ci){
+    var n=nucleoDe(f).filter(function(x){ return x && x.ci===ci; })[0];
+    return n ? (n.nombre||ci) : null;
+  }
+  function parentescoDe(f, ci){
+    var n=nucleoDe(f).filter(function(x){ return x && x.ci===ci; })[0];
+    return n ? (n.parentesco||'') : '';
+  }
+  /* Cuando el documento no identifica a la persona —pasa: la HLN de un socio
+     solo no repite la cédula— se atribuye al único adulto del núcleo. */
+  function ciPorDefecto(f){
+    var ad=nucleoDe(f).filter(function(x){ return x && !x.menor && x.ci; });
+    return ad.length===1 ? ad[0].ci : null;
+  }
+
+  function ingresosF21(f){
+    var d=campoDoc(f,'f21','ingresos');
+    return (d && Array.isArray(d.valor)) ? d.valor : [];
+  }
+
+  /* --- la tabla por persona y por mes: F21 / HLN / recibo --- */
+  function vistaIngresos(f){
+    var w=el('div','cruce');
+    var h=el('div','cruce-h');
+    h.appendChild(el('h4','ui','Lo declarado, lo registrado y lo probado'));
+    ['S20','S21','S23','S08'].forEach(function(id){
+      if(f.controles&&f.controles[id]) h.appendChild(chipControl(f,id,false));
+    });
+    w.appendChild(h);
+    w.appendChild(el('p','cruce-l',
+      'Lo que el F21 declara, lo que BPS registra en la Historia Laboral y lo que '+
+      'el recibo prueba, mes a mes y por persona. La diferencia es HLN menos recibo: '+
+      'si la HLN es mayor falta documentación (S21).'));
+
+    var defecto=ciPorDefecto(f);
+    var hln=todasLasFilas(f,'bps_hln'), rec=todasLasFilas(f,'recibos');
+    hln.concat(rec).forEach(function(r){ if(!r.ci) r.ci=defecto; });
+
+    /* Toda persona con algo que mostrar: declarada en el F21, registrada en la
+       HLN o con recibo presentado. */
+    var cis=[];
+    function sumar(ci){ if(ci && cis.indexOf(ci)<0) cis.push(ci); }
+    ingresosF21(f).forEach(function(x){ sumar(x&&x.ci); });
+    hln.forEach(function(r){ sumar(r.ci); });
+    rec.forEach(function(r){ sumar(r.ci); });
+    nucleoDe(f).forEach(function(x){ sumar(x&&x.ci); });
+
+    if(!cis.length){
+      w.appendChild(el('p','campo-nota',
+        'Todavía no hay ingresos declarados ni comprobantes cargados.'));
+      return w;
+    }
+
+    var sinUbicar = (hln.concat(rec)).some(function(r){ return !r.ci; });
+    cis.forEach(function(ci){
+      w.appendChild(bloquePersona(f, ci, hln, rec));
+    });
+    if(sinUbicar)
+      w.appendChild(bloquePersona(f, null, hln, rec));
+
+    var notas=[];
+    if(!(f.documentos||{}).bps_hln)
+      notas.push('No se presentó Historia Laboral: la columna de BPS queda vacía.');
+    else if(!hln.length)
+      notas.push('La Historia Laboral está presentada pero todavía no tiene aportes extraídos.');
+    if(!(f.documentos||{}).recibos) notas.push('No se presentaron recibos.');
+    notas.push('El F21 declara cada ingreso en renglón separado y bajo la cédula de '+
+      'quien lo percibe; los de un menor van bajo el adulto responsable (S06). '+
+      'Por eso el promedio del mes y el renglón del F21 no siempre se comparan uno a uno.');
+    if(notas.length){
+      var p=el('p','cruce-pie');
+      p.appendChild(el('b',null,'Nota'));
+      p.appendChild(document.createTextNode(notas.join(' ')));
+      w.appendChild(p);
+    }
+    return w;
+  }
+
+  function bloquePersona(f, ci, hln, rec){
+    var w=el('div');
+    var enc=el('div','persona');
+    enc.appendChild(el('h5',null, (ci&&nombreDe(f,ci)) || (ci?('Cédula '+ci):'Sin identificar')));
+    if(ci) enc.appendChild(el('span','ci', ci));
+    var par=ci?parentescoDe(f,ci):'';
+    if(par) enc.appendChild(el('span','rol', par));
+    if(!ci) enc.appendChild(el('span','rol','la fuente no dice de quién es'));
+    w.appendChild(enc);
+
+    /* Lo que el F21 declara para esta persona: es un importe mensual, no una
+       serie, así que va arriba y no dentro de la tabla de meses. */
+    var decl=ingresosF21(f).filter(function(x){ return x && (x.ci||null)===ci; });
+    if(decl.length){
+      decl.forEach(function(x){
+        var l=el('p','decl');
+        /* `categoria` y `tipo_ocupacion` son DOS casilleros del formulario y
+           pueden decir cosas distintas —«Servicios caninos» y «Educación y
+           paseos caninos»—, así que se muestran los dos. Antes acá había un
+           `||` entre ellos, que era una defensa contra tres nombres posibles
+           para lo mismo; ahora escondería la mitad del dato. */
+        [['declara', x.concepto || x.condicion_actividad || '—'],
+         ['condición', x.condicion_actividad],
+         ['categoría', x.categoria || x.categoria_ocupacion],
+         ['ocupación', x.tipo_ocupacion],
+         ['frecuencia', x.frecuencia],
+         ['nota', x.nota]].forEach(function(p){
+          if(!p[1]) return;
+          l.appendChild(el('i',null,p[0]+' '));
+          l.appendChild(el('span',null,String(p[1])+'  '));
+        });
+        if(x.nominal!=null){
+          l.appendChild(el('i',null,'nominal '));
+          l.appendChild(el('b',null,'$ '+(fmtPlata(x.nominal)||x.nominal)+'  '));
+        }
+        if(x.liquido!=null){
+          l.appendChild(el('i',null,'líquido '));
+          l.appendChild(el('b',null,'$ '+(fmtPlata(x.liquido)||x.liquido)));
+        }
+        w.appendChild(l);
+      });
+    } else if(ci){
+      w.appendChild(el('p','decl', 'El F21 no le declara ingresos.'));
+    }
+
+    var mh=hln.filter(function(r){ return (r.ci||null)===ci; });
+    var mr=rec.filter(function(r){ return (r.ci||null)===ci; });
+    if(!mh.length && !mr.length){
+      if(ci) w.appendChild(el('p','campo-nota','Sin Historia Laboral ni recibos para esta persona.'));
+      return w;
+    }
+
+    var meses=[];
+    mh.concat(mr).forEach(function(r){ if(meses.indexOf(r.mes)<0) meses.push(r.mes); });
+    meses.sort();
+
+    /* La HLN se revisa por el último año (S17); los recibos cubren 3 o 6 meses
+       (S23). Marcar como «falta el recibo» los doce meses de la HLN sería ruido:
+       sólo se marca dentro de la ventana que los comprobantes cubren. */
+    var mesesR=mr.map(function(r){ return r.mes; }).sort();
+    var desdeR=mesesR[0], hastaR=mesesR[mesesR.length-1];
+
+    var wrap=el('div','tabla-wrap'), t=el('table','tabla');
+    var thead=el('thead'), tr=el('tr');
+    ['Mes','Historia Laboral','Empresa (BPS)','Comprobante','De qué es','Diferencia']
+      .forEach(function(c,i){
+        var th=el('th',null,c);
+        if(i===1||i===3||i===5) th.className='num';
+        tr.appendChild(th);
+      });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb=el('tbody'), sumR=0, nR=0;
+
+    function detalle(filas){
+      return filas.map(function(x){
+        var q=[x.empresa, x.concepto].filter(Boolean).join(' — ');
+        var v=x.importe!=null?x.importe:x.liquido;
+        return (q||'importe')+': $ '+(fmtPlata(v)||v);
+      }).join('\n');
+    }
+
+    meses.forEach(function(m){
+      var fh=mh.filter(function(r){ return r.mes===m; });
+      var fr=mr.filter(function(r){ return r.mes===m; });
+      var vh=fh.reduce(function(a,r){ return a + (r.importe||0); },0);
+      var vr=fr.reduce(function(a,r){ return a + (r.importe!=null?r.importe:(r.liquido||0)); },0);
+      var hayH=fh.some(function(r){ return r.importe!=null; });
+      var hayR=fr.length>0;
+      /* Un mes con $0 en el comprobante no promedia: no es un mes trabajado. */
+      if(hayR && vr>0){ sumR+=vr; nR++; }
+      var enVentana = desdeR!=null && m>=desdeR && m<=hastaR;
+
+      var r=el('tr');
+      if(hayH && vh>0 && !hayR && enVentana) r.className='falta';
+      r.appendChild(el('td',null, fmtMes(m)||m));
+      var tdh=el('td','num', hayH?('$ '+fmtPlata(vh)):'—');
+      if(fh.length>1) tdh.title=detalle(fh);
+      r.appendChild(tdh);
+      r.appendChild(el('td',null, fh.map(function(x){return x.empresa;})
+        .filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(' · ')||'—'));
+      var tdr=el('td','num', hayR?('$ '+fmtPlata(vr)):'—');
+      if(fr.length>1) tdr.title=detalle(fr);
+      r.appendChild(tdr);
+      r.appendChild(el('td',null, fr.map(function(x){return x.concepto||x.empresa;})
+        .filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(' · ')||'—'));
+
+      var td=el('td','num');
+      if(hayH && hayR){
+        var dif=vh-vr;
+        /* El umbral de S21: hasta $150 queda a criterio del analista. */
+        td.className='num '+(Math.abs(dif)>150 ? 'dif-alta':'dif-ok');
+        td.textContent=(dif>0?'+':'')+fmtPlata(dif);
+        td.title = dif>150
+          ? 'La HLN registra más que el comprobante: falta el recibo del mes o el complemento (S21).'
+          : 'Dentro de los $150 que quedan a criterio del analista.';
+      } else if(hayH && vh>0 && !hayR){
+        if(enVentana){
+          td.className='num dif-alta'; td.textContent='sin recibo';
+          td.title='BPS registra actividad y no hay comprobante de ese mes (S20/S23).';
+        } else {
+          td.className='num dif-ok'; td.textContent='—';
+          td.title='Fuera del período que cubren los comprobantes presentados.';
+        }
+      } else {
+        td.className='num dif-ok'; td.textContent='—';
+      }
+      r.appendChild(td);
+      tb.appendChild(r);
+    });
+
+    /* Promedio de los meses con haberes: es lo que se compara contra el F21. */
+    if(nR){
+      var prom=Math.round(sumR/nR);
+      var pr=el('tr','sep-grupo');
+      pr.appendChild(el('td',null,'Promedio de '+nR+
+        (nR===1?' mes con haberes':' meses con haberes')));
+      pr.appendChild(el('td','num',''));
+      pr.appendChild(el('td',null,''));
+      pr.appendChild(el('td','num','$ '+fmtPlata(prom)));
+      var decl2=decl.reduce(function(a,x){ return a+(x.nominal||0); },0);
+      var cmp=el('td',null,'');
+      if(decl2){
+        var d2=prom-decl2;
+        cmp.textContent='F21 declara $ '+fmtPlata(decl2);
+        pr.appendChild(cmp);
+        /* Orientativo: el F21 declara cada ingreso en renglón separado y los
+           de un menor van bajo el adulto, así que los totales no siempre son
+           comparables uno a uno. Sólo se marca una brecha grande. */
+        var dt=el('td','num '+(Math.abs(d2)>Math.max(150, decl2*0.05)?'dif-alta':'dif-ok'),
+          (d2>0?'+':'')+fmtPlata(d2));
+        dt.title='Promedio de comprobantes contra el nominal declarado en el F21. '+
+          'Es orientativo: el F21 separa cada ingreso por renglón.';
+        pr.appendChild(dt);
+      } else {
+        pr.appendChild(cmp);
+        pr.appendChild(el('td','num',''));
+      }
+      tb.appendChild(pr);
+    }
+    t.appendChild(tb); wrap.appendChild(t);
+    w.appendChild(wrap);
+
+    if(mh.length && mr.length){
+      var mesesH=mh.map(function(r){ return r.mes; }).sort();
+      w.appendChild(el('p','cruce-pie',
+        'La Historia Laboral cubre '+(fmtMes(mesesH[0])||mesesH[0])+' a '+
+        (fmtMes(mesesH[mesesH.length-1])||mesesH[mesesH.length-1])+
+        '; los comprobantes, '+(fmtMes(desdeR)||desdeR)+' a '+(fmtMes(hastaR)||hastaR)+'.'));
+    }
+    return w;
+  }
+
+  /* --- cooperativa: los mismos socios en el Acta, el F20 y el Cuadro --- */
+  function vistaSolicitantes(f){
+    var w=el('div','cruce');
+    var h=el('div','cruce-h');
+    h.appendChild(el('h4','ui','Socios solicitantes, documento por documento'));
+    ['C15','C14','C09','C18'].forEach(function(id){
+      if(f.controles&&f.controles[id]) h.appendChild(chipControl(f,id,false));
+    });
+    w.appendChild(h);
+    w.appendChild(el('p','cruce-l',
+      'C15 exige que el Acta, el F20 y la documentación recibida listen los mismos '+
+      'socios. El Cuadro, en cambio, lleva todas las unidades, soliciten o no.'));
+
+    function filas(doc, clave){
+      var d=campoDoc(f,doc,clave);
+      return (d && Array.isArray(d.valor)) ? d.valor : [];
+    }
+    var acta=filas('acta_asamblea','socios');
+    var f20 =filas('f20','socios');
+    var cua =filas('cuadro_division','unidades');
+    var conDoc=fichas.filter(function(x){ return x.tipo==='socio'; })
+                     .map(function(x){ return x.identificacion.socio; });
+
+    var nums=[];
+    function sum(n){ if(n!=null && nums.indexOf(n)<0) nums.push(n); }
+    acta.forEach(function(x){ sum(x&&x.socio); });
+    f20.forEach(function(x){ sum(x&&x.socio); });
+    conDoc.forEach(sum);
+    nums.sort(function(a,b){ return a-b; });
+
+    if(!nums.length){
+      w.appendChild(el('p','campo-nota','Todavía no hay socios extraídos del Acta ni del F20.'));
+      return w;
+    }
+
+    var wrap=el('div','tabla-wrap'), t=el('table','tabla');
+    var thead=el('thead'), tr=el('tr');
+    ['Socio','Nombre','Acta','F20','Documentación','Cuadro','Vivienda']
+      .forEach(function(c,i){
+        var th=el('th',null,c); if(i===0||i===6) th.className='num'; tr.appendChild(th);
+      });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb=el('tbody'), discrepa=0;
+
+    nums.forEach(function(n){
+      var a=acta.filter(function(x){ return x&&x.socio===n; })[0];
+      var b=f20.filter(function(x){ return x&&x.socio===n; })[0];
+      var c=cua.filter(function(x){ return x&&x.socio===n; })[0];
+      var doc=conDoc.indexOf(n)>=0;
+      var mal = !a || !b || !doc;
+      if(mal) discrepa++;
+      var r=el('tr'); if(mal) r.className='falta';
+      r.appendChild(el('td','num', String(n)));
+      r.appendChild(el('td',null, (a&&a.nombre)||(b&&b.nombre)||'—'));
+      function celda(hay, det){
+        var td=el('td');
+        td.appendChild(tick(!!hay));
+        if(hay&&det) td.appendChild(el('span','campo-val','  '+det));
+        return td;
+      }
+      r.appendChild(celda(!!a, a&&a.acta_numero?('acta '+a.acta_numero):''));
+      r.appendChild(celda(!!b, b&&b.formulario?String(b.formulario):''));
+      r.appendChild(celda(doc, doc?'carpeta':''));
+      r.appendChild(celda(!!c, ''));
+      r.appendChild(el('td','num', c&&c.vivienda!=null?String(c.vivienda):'—'));
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); wrap.appendChild(t);
+    w.appendChild(wrap);
+
+    var p=el('p','cruce-pie');
+    p.appendChild(el('b',null,'Lectura'));
+    p.appendChild(document.createTextNode(discrepa
+      ? (discrepa+(discrepa===1?' socio no coincide':' socios no coinciden')+
+         ' entre el Acta, el F20 y la documentación recibida. El número válido es el '+
+         'que coincide entre el Acta y el F20: si la carpeta dice otro, se renombra la '+
+         'carpeta y no se observa a la cooperativa.')
+      : 'Los tres conjuntos coinciden.'));
+    w.appendChild(p);
+    if(cua.length)
+      w.appendChild(el('p','cruce-pie', 'El Cuadro lista '+cua.length+
+        ' unidades en total, soliciten o no subsidio.'));
+    return w;
+  }
+
+  /* --- socio: qué respaldo de BPS presentó cada integrante --- */
+  function vistaRespaldo(f){
+    var w=el('div','cruce');
+    var h=el('div','cruce-h');
+    h.appendChild(el('h4','ui','Respaldo de BPS por integrante'));
+    ['S16','S18','S19'].forEach(function(id){
+      if(f.controles&&f.controles[id]) h.appendChild(chipControl(f,id,false));
+    });
+    w.appendChild(h);
+    w.appendChild(el('p','cruce-l',
+      'S16 pide respaldo de BPS para todo integrante mayor de 18 a la fecha de la '+
+      'solicitud. La Historia Laboral está en el grupo de ingresos.'));
+
+    function lista(doc, clave){
+      var d=campoDoc(f,doc,clave);
+      if(!d) return [];
+      return Array.isArray(d.valor) ? d.valor : [d.valor];
+    }
+    var cuadro=lista('bps','documentos');
+    var neg=lista('bps_negativo','negativo');
+    var con=lista('bps_consulta_actividad','consulta');
+    var hlnP=lista('bps_hln','emision');
+
+    var nuc=nucleoDe(f);
+    var base = nuc.length ? nuc : cuadro;
+    if(!base.length){
+      w.appendChild(el('p','campo-nota','Todavía no hay núcleo familiar extraído.'));
+      return w;
+    }
+
+    function tiene(arr, ci){
+      return arr.some(function(x){ return x && (x.ci===ci || (!x.ci && arr.length===1)); });
+    }
+    var wrap=el('div','tabla-wrap'), t=el('table','tabla');
+    var thead=el('thead'), tr=el('tr');
+    ['Integrante','Cédula','Parentesco','Mayor de 18','Historia Laboral','Negativo','Consulta de Actividad']
+      .forEach(function(c){ tr.appendChild(el('th',null,c)); });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb=el('tbody'), faltan=0;
+
+    base.forEach(function(p){
+      if(!p) return;
+      var ci=p.ci;
+      var fila=cuadro.filter(function(x){ return x&&x.ci===ci; })[0]||{};
+      var mayor = fila.mayor_18!=null ? fila.mayor_18
+                : (fila.edad_a_la_solicitud!=null ? fila.edad_a_la_solicitud>=18
+                : (p.menor!=null ? !p.menor : null));
+      var hh = fila.hln!=null ? fila.hln : tiene(hlnP,ci);
+      var nn = fila.negativo!=null ? fila.negativo : tiene(neg,ci);
+      var cc = fila.consulta_actividad!=null ? fila.consulta_actividad : tiene(con,ci);
+      var mal = mayor===true && !hh && !nn && !cc;
+      if(mal) faltan++;
+      var r=el('tr'); if(mal) r.className='falta';
+      r.appendChild(el('td',null, p.nombre||fila.nombre||'—'));
+      r.appendChild(el('td',null, ci||'—'));
+      r.appendChild(el('td',null, p.parentesco||'—'));
+      var tm=el('td'); if(mayor==null) tm.textContent='—'; else tm.appendChild(tick(mayor));
+      if(fila.edad_a_la_solicitud!=null)
+        tm.appendChild(el('span','campo-val','  '+fila.edad_a_la_solicitud+' años'));
+      r.appendChild(tm);
+      [hh,nn,cc].forEach(function(v){
+        var td=el('td'); td.appendChild(tick(!!v)); r.appendChild(td);
+      });
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); wrap.appendChild(t);
+    w.appendChild(wrap);
+    var p=el('p','cruce-pie');
+    p.appendChild(el('b',null,'Lectura'));
+    p.appendChild(document.createTextNode(faltan
+      ? (faltan+(faltan===1?' mayor de 18 sin respaldo de BPS.':' mayores de 18 sin respaldo de BPS.'))
+      : 'Todos los mayores de 18 tienen respaldo de BPS.'));
+    w.appendChild(p);
+    return w;
+  }
+
+  var VISTAS = {ingresos:vistaIngresos, solicitantes:vistaSolicitantes,
+                respaldo:vistaRespaldo};
+
+  /* ---------- observaciones, una sola vez y al final ----------
+     Acá va ÚNICAMENTE el texto que se le manda a la cooperativa. El hallazgo
+     —qué encontró el control— quedó arriba, pegado al dato. Antes se repetían
+     los dos en la misma tarjeta diciendo lo mismo con otras palabras. */
+
+  function decisionVisible(c){ return !!(c.observacion && c.observacion.texto); }
+  function accionDe(c){ return (c.decision_analista&&c.decision_analista.accion)||''; }
+  function descartada(c){ return accionDe(c)==='descartada'; }
+  function textoFinal(c){
+    return (c.decision_analista&&c.decision_analista.texto_final) ||
+           (c.observacion&&c.observacion.texto) || '';
+  }
+
+  /* El portapapeles no está disponible en todos los contextos; abierto con
+     doble clic desde file:// a veces no existe. Sin esta caída el botón no
+     hacía absolutamente nada y no avisaba. */
+  function copiar(texto, ok, falla){
+    function viejo(){
+      try{
+        var ta=document.createElement('textarea');
+        ta.value=texto; ta.setAttribute('readonly','');
+        ta.style.position='fixed'; ta.style.top='-1000px';
+        document.body.appendChild(ta); ta.select();
+        var r=document.execCommand('copy');
+        ta.remove();
+        r?ok():falla();
+      }catch(e){ falla(); }
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      try{ navigator.clipboard.writeText(texto).then(ok, viejo); return; }
+      catch(e){ /* cae al método viejo */ }
+    }
+    viejo();
+  }
+  function botonCopiar(etiqueta, dameTexto, alCopiar){
+    var b=el('button','btn btn-mini', etiqueta);
+    b.onclick=function(){
+      var t=dameTexto();
+      if(!t){ b.textContent='Sin texto'; setTimeout(function(){b.textContent=etiqueta;},1400); return; }
+      copiar(t, function(){
+        b.textContent='Copiado';
+        if(alCopiar) alCopiar();
+        setTimeout(function(){ b.textContent=etiqueta; },1400);
+      }, function(){
+        b.textContent='No se pudo copiar';
+        b.parentNode.appendChild(el('span','aviso-copia',
+          'Seleccioná el texto y copialo a mano.'));
+        setTimeout(function(){ b.textContent=etiqueta; },2600);
+      });
+    };
+    return b;
+  }
+
+  /* Aceptar o copiar una observación la da por comunicada a la cooperativa.
+     Es lo que permite, en la ronda siguiente, distinguir un reenvío que
+     responde a un pedido de un cambio que nadie solicitó. */
+  function marcarEnviada(o){
+    if(o && !o.enviada){ o.enviada=hoy(); marcar(); return true; }
+    return false;
+  }
+
+  function bloqueObs(f, id, c){
+    var w=el('div','obs');
+    var l=el('div','obs-l ui');
+    l.appendChild(el('span',null,'Texto para la cooperativa'));
+    l.appendChild(botonCopiar('Copiar', function(){ return ta.value; }, function(){
+      marcarEnviada(c.observacion); refrescarBarra(); }));
+    w.appendChild(l);
+
+    var ta=el('textarea');
+    ta.value=textoFinal(c);
+    ta.setAttribute('aria-label','Texto de observación '+id);
+    ta.onchange=function(){
+      if(ta.value===(c.observacion.texto||'')){
+        /* Lo dejó como estaba: no es una edición. */
+        if(accionDe(c)==='editada') delete c.decision_analista;
+      } else {
+        c.decision_analista=c.decision_analista||{};
+        c.decision_analista.accion='editada';
+        c.decision_analista.texto_final=ta.value;
+        c.decision_analista.fecha=new Date().toISOString();
+      }
+      /* Sin repintar: repintar en mitad de la edición te saca del textarea y
+         te manda el scroll al principio de la página. */
+      marcar(); refrescarBarra();
+    };
+    w.appendChild(ta);
+
+    var a=el('div','acts');
+    [['aceptada','Aceptar','btn-g'],['descartada','Descartar','btn-r']]
+      .forEach(function(x){
+        var b=el('button','btn '+x[2], x[1]);
+        b.setAttribute('aria-pressed', accionDe(c)===x[0]?'true':'false');
+        b.title = x[0]==='aceptada'
+          ? 'Se envía tal cual. Volver a apretar deshace la decisión.'
+          : 'No se envía: el control queda registrado pero la observación no sale. '+
+            'Volver a apretar la reactiva.';
+        b.onclick=function(){
+          if(accionDe(c)===x[0]){ delete c.decision_analista; }   /* deshacer */
+          else {
+            c.decision_analista={accion:x[0], texto_final:ta.value,
+                                 fecha:new Date().toISOString()};
+            if(x[0]==='aceptada') marcarEnviada(c.observacion);
+          }
+          marcar(); pintar();
+        };
+        a.appendChild(b);
+      });
+    var ed=el('button','btn','Editar');
+    ed.setAttribute('aria-pressed', accionDe(c)==='editada'?'true':'false');
+    ed.title='Escribir el texto a mano. Queda registrado como editada.';
+    ed.onclick=function(){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); };
+    a.insertBefore(ed, a.childNodes[1]);
+
+    if(c.observacion.enviada)
+      a.appendChild(el('span','nota-pie','Enviada '+(fmtFecha(c.observacion.enviada)||c.observacion.enviada)));
+    if(c.observacion.vence)
+      a.appendChild(el('span','nota-pie','Vence '+(fmtFecha(c.observacion.vence)||c.observacion.vence)));
+    if(accionDe(c))
+      a.appendChild(el('span','nota-pie','Decisión: '+accionDe(c)));
+    w.appendChild(a);
+    return w;
+  }
+
+  /* ---------- observaciones libres ----------
+     Lo que ningún control previó. El motivo es el insumo para ampliar el
+     catálogo: por eso se pide siempre. */
+  function libresDe(f){ return (f.observaciones_libres=f.observaciones_libres||[]); }
+  function nuevaLibre(f){
+    var ls=libresDe(f), n=1;
+    while(ls.some(function(o){ return o.id==='L'+('0'+n).slice(-2); })) n++;
+    var o={id:'L'+('0'+n).slice(-2), texto:'', documento:'', efecto:'observa',
+           creada:new Date().toISOString(), motivo:''};
+    ls.push(o); marcar(); pintar();
+    setTimeout(function(){
+      var t=document.getElementById('obs-'+o.id);
+      if(t){ t.scrollIntoView({behavior:'smooth',block:'center'});
+             var ta=t.querySelector('textarea'); if(ta) ta.focus(); }
+    },0);
+  }
+
+  function tarjetaLibre(f, o){
+    var card=el('div','card'+(o.efecto==='detiene'?' sev-detiene':'')+
+      (o.enviada?' obs-env':''));
+    card.id='obs-'+o.id;
+    var hh=el('div','card-h');
+    hh.appendChild(el('span','cid', o.id));
+    hh.appendChild(el('h4',null,'Observación propia del analista'));
+    hh.appendChild(el('span','tag t-libre','Libre'));
+    if(o.efecto==='detiene') hh.appendChild(el('span','tag t-revision_humana','Detiene'));
+    card.appendChild(hh);
+
+    var w=el('div','obs');
+    var l=el('div','obs-l ui');
+    l.appendChild(el('span',null,'Texto para la cooperativa'));
+    l.appendChild(botonCopiar('Copiar', function(){ return ta.value.trim(); }, function(){
+      marcarEnviada(o); refrescarBarra(); }));
+    w.appendChild(l);
+    var ta=el('textarea');
+    ta.value=o.texto||'';
+    ta.placeholder='Qué hay que pedirle a la cooperativa.';
+    ta.setAttribute('aria-label','Texto de la observación libre '+o.id);
+    ta.onchange=function(){ o.texto=ta.value; marcar(); refrescarBarra(); };
+    w.appendChild(ta);
+
+    var campos=el('div','libre-campos');
+    var ld=el('label',null,'Documento ');
+    var sel=el('select');
+    sel.setAttribute('aria-label','Documento de la observación '+o.id);
+    var opts=[['','(del trámite)']].concat(Object.keys(f.documentos||{}).sort(function(a,b){
+      var A=ORD.indexOf(a), B=ORD.indexOf(b); return (A<0?99:A)-(B<0?99:B);
+    }).map(function(t){ return [t, nomDoc(t)]; }));
+    opts.forEach(function(x){
+      var op=el('option',null,x[1]); op.value=x[0];
+      if((o.documento||'')===x[0]) op.selected=true;
+      sel.appendChild(op);
+    });
+    sel.onchange=function(){ o.documento=sel.value; marcar(); refrescarBarra(); };
+    ld.appendChild(sel); campos.appendChild(ld);
+
+    var le=el('label',null,'Efecto ');
+    var se=el('select');
+    se.setAttribute('aria-label','Efecto de la observación '+o.id);
+    [['observa','Se observa y pueden corregir'],['detiene','Detiene el trámite']]
+      .forEach(function(x){
+        var op=el('option',null,x[1]); op.value=x[0];
+        if((o.efecto||'observa')===x[0]) op.selected=true;
+        se.appendChild(op);
+      });
+    se.onchange=function(){ o.efecto=se.value; marcar(); pintar(); };
+    le.appendChild(se); campos.appendChild(le);
+
+    var bor=el('button','btn btn-mini btn-r','Borrar');
+    bor.title='Quita la observación de la ficha.';
+    bor.onclick=function(){
+      var ls=libresDe(f), i=ls.indexOf(o);
+      if(i>=0) ls.splice(i,1);
+      marcar(); pintar();
+    };
+    campos.appendChild(bor);
+    if(o.enviada) campos.appendChild(el('span','nota-pie',
+      'Enviada '+(fmtFecha(o.enviada)||o.enviada)));
+    w.appendChild(campos);
+
+    var mot=el('div','libre-motivo');
+    mot.appendChild(el('div','obs-l ui','Por qué ningún control la cubría'));
+    var tm=el('textarea','chico');
+    tm.value=o.motivo||'';
+    tm.placeholder='Para ampliar el catálogo: qué regla faltaba.';
+    tm.setAttribute('aria-label','Motivo de la observación libre '+o.id);
+    tm.onchange=function(){ o.motivo=tm.value; marcar(); refrescarBarra(); };
+    mot.appendChild(tm);
+    w.appendChild(mot);
+
+    card.appendChild(w);
+    return card;
+  }
+
+  /* Todo lo copiable del socio: controles observados y observaciones libres,
+     en un solo orden. Lo descartado no entra. */
+  function paraCopiar(f){
+    var out=[];
+    Object.keys(f.controles||{}).forEach(function(id){
+      var c=f.controles[id];
+      if(decisionVisible(c)) out.push({tipo:'control', id:id, c:c,
+        efecto:c.efecto, enviada:c.observacion.enviada, desc:descartada(c)});
+    });
+    libresDe(f).forEach(function(o){
+      out.push({tipo:'libre', id:o.id, o:o, efecto:o.efecto||'observa',
+        enviada:o.enviada, desc:false});
+    });
+    return out.sort(function(a,b){
+      var A=a.efecto==='detiene'?0:1, B=b.efecto==='detiene'?0:1;
+      return A-B || a.id.localeCompare(b.id);
+    });
+  }
+
+  /* ---------- las dos colas de trabajo ---------- */
+  /* Lo que la regla NO resolvió, en una línea por ítem: los controles que no
+     concluyeron y los datos que se leyeron con poca confianza. No repite el
+     hallazgo —para eso está la tarjeta, y el tooltip del chip lo lleva—; dice
+     qué es, dónde está el papel, y lleva ahí. Medido en P11: 7 líneas en
+     el socio 65 y 4 en el 5, que antes había que ir a juntar a mano. */
+  function itemsMirar(f){
+    var items=[];
+    Object.keys(f.controles||{}).sort().forEach(function(id){
+      var c=f.controles[id];
+      if(c.estado!=='revision_humana' && c.estado!=='sin_evaluar') return;
+      /* Si lo que falta es un valor de otro sistema, está en la otra cola: no
+         se cuenta dos veces. */
+      if(esperaValor(f,id)) return;
+      items.push({tipo:'ctrl', id:id, c:c});
+    });
+    cadaDato(f, function(t,v,k,d){
+      if(bajoUmbral(d)) items.push({tipo:'dato', doc:t, ver:v, clave:k, d:d});
+    });
+    return items;
+  }
+
+  function seccionMirar(f){
+    var items=itemsMirar(f);
+    if(!items.length) return null;
+    var s=el('div','sec'); s.id='mirar';
+    var h=el('div','sec-h'), top=el('div','sec-h-top');
+    top.appendChild(el('h3','ui','Para mirar vos misma'));
+    top.appendChild(el('span','hint', items.length===1
+      ? 'Un ítem que la regla no resolvió.'
+      : items.length+' ítems que la regla no resolvió.'));
+    h.appendChild(top); s.appendChild(h);
+
+    items.forEach(function(x){
+      var l=el('p','mirar-l');
+      if(x.tipo==='ctrl'){
+        var cat=CAT[x.id]||{};
+        l.appendChild(chipControl(f, x.id, false));
+        l.appendChild(el('span','lbl', cat.nombre||x.id));
+        var doc=cat.documento;
+        if(doc && doc!=='todos' && doc!=='ninguno')
+          l.appendChild(el('span','mirar-d', nomDoc(doc)));
+        if(tieneDondeIr(x.c, cat, x.id))
+          l.appendChild(saltoAlDato(x.c, cat, 'ir ↓', x.id));
+      }else{
+        var v=x.ver, def=campoCat(x.doc, x.clave, (v&&v.datos)?Object.keys(v.datos):null);
+        l.appendChild(el('span','ui','lectura dudosa'));
+        l.appendChild(el('span','lbl',
+          (def?def.etiqueta:x.clave.replace(/_/g,' '))+' — '+nomDoc(x.doc)));
+        l.appendChild(el('span','mirar-d', (x.d.confianza==null?1:x.d.confianza).toFixed(2)));
+        if(x.d.evidencia&&x.d.evidencia.archivo)
+          l.appendChild(enlaceArchivo(x.d.evidencia.archivo,
+            x.d.evidencia.archivo.split('/').pop()+
+            (x.d.evidencia.pagina?(' · p.'+x.d.evidencia.pagina):''),'enl'));
+        var ir=el('a','salto','ir ↓'); ir.href='#';
+        ir.onclick=function(e){ e.preventDefault();
+          var a=anclaDocVisible(x.doc); if(a) destacar(a); };
+        l.appendChild(ir);
+      }
+      s.appendChild(l);
+    });
+    return s;
+  }
+
+  /* Los controles que no se resuelven mirando un papel sino cargando un dato de
+     otro sistema. Estaban repartidos por la sección del documento que les toca
+     en el diccionario, y la analista —que tiene GAPEV y SIGB abiertos en otra
+     ventana— los iba a buscar de a uno: 3 en el cabezal de P11 y 4 por
+     socio. Viven todos acá, cargados y sin cargar, porque lo que los junta no
+     es el documento: es de dónde sale el dato. */
+  /* El criterio NO es `fuente: externo`. Eso marca 13 controles y la mayoría
+     son mixtos: C10 se resuelve leyendo el Acta y pidiéndole a GAPEV un número,
+     C18 y C19 leyendo el Cuadro, S05 leyendo el F21. Sacarlos de la sección de
+     su documento es lo contrario de lo que la analista necesita.
+     Acá entran los que están esperando que ella escriba el valor: los que
+     tienen `campo_analista` sin cargar. Es el mismo criterio que
+     `estado-paquete.py` usa para su lista «a cargar en GAPEV/SIGB», y coincide
+     con el contador del rail. En P11 son 4 en el cabezal y 4 por socio.
+     Cuando carga el dato, el control vuelve a la sección de su documento, que
+     es donde el resultado quiere estar: esto es una cola de trabajo, no un
+     archivador. */
+  function idsParaCargar(f){
+    return Object.keys(f.controles||{}).filter(function(id){
+      var campo=campoDe(f,id);
+      return campo && !campo.cargado;
+    }).sort();
+  }
+
+  function seccionCargar(f){
+    var ids=idsParaCargar(f);
+    if(!ids.length) return null;
+    var s=el('div','sec'); s.id='cargar';
+    var h=el('div','sec-h'), top=el('div','sec-h-top');
+    var sis=[];
+    ids.forEach(function(id){
+      var x=(campoDe(f,id)||{}).sistema;
+      if(x && x!=='otro' && sis.indexOf(x)<0) sis.push(x);
+    });
+    top.appendChild(el('h3','ui', sis.length
+      ? ('Para cargar de '+sis.sort().join(' y '))
+      : 'Para cargar de otro sistema'));
+    top.appendChild(el('span','marca m-pend', String(ids.length)));
+    top.appendChild(el('span','hint',
+      'Lo único que falta es el valor: no está en ningún documento del paquete.'));
+    h.appendChild(top); s.appendChild(h);
+    ids.forEach(function(id){ s.appendChild(bloqueControl(f,id,f.controles[id])); });
+    return s;
+  }
+
+  function seccionObservaciones(f){
+    var s=el('div','sec'); s.id='observaciones';
+    var todos=paraCopiar(f);
+    var desc=todos.filter(function(x){ return x.desc; });
+    var vivos=todos.filter(function(x){ return !x.desc; });
+    var pend=vivos.filter(function(x){ return !x.enviada; });
+    var env=vivos.filter(function(x){ return x.enviada; });
+
+    var h=el('div','sec-h');
+    var top=el('div','sec-h-top');
+    top.appendChild(el('h3','ui','Observaciones para copiar'));
+    top.appendChild(el('span','hint', pend.length
+      ? 'Revisar, editar si hace falta y pegar en el Gestor. Aceptar o copiar la marca como enviada.'
+      : (env.length ? 'Todas enviadas.' : 'No hay observaciones para enviar.')));
+    h.appendChild(top);
+
+    var acc=el('div','sec-h-ctrl');
+    acc.style.marginLeft='auto';
+    if(pend.length){
+      acc.appendChild(botonCopiar(pend.length===1
+        ? 'Copiar la pendiente' : ('Copiar las '+pend.length+' pendientes'), function(){
+        return pend.map(function(x){
+          return '• '+(x.tipo==='control'?textoFinal(x.c):(x.o.texto||''));
+        }).filter(function(t){ return t.length>2; }).join('\n\n');
+      }, function(){
+        pend.forEach(function(x){
+          marcarEnviada(x.tipo==='control'?x.c.observacion:x.o); });
+        pintar();
+      }));
+    }
+    var nue=el('button','btn','+ Observación propia');
+    nue.title='Para lo que ningún control previó.';
+    nue.onclick=function(){ nuevaLibre(f); };
+    acc.appendChild(nue);
+    h.appendChild(acc);
+    s.appendChild(h);
+
+    if(!todos.length){
+      s.appendChild(el('div','vacio',
+        'Sin observaciones. Si hay algo que ningún control detectó, agregá una propia.'));
+      return s;
+    }
+
+    function pintarUna(x){
+      if(x.tipo==='libre'){ s.appendChild(tarjetaLibre(f,x.o)); return; }
+      var c=x.c, id=x.id, cat=CAT[id]||{};
+      var card=el('div','card'+(c.efecto==='detiene'?' sev-detiene':'')+
+        (x.enviada?' obs-env':'')+(x.desc?' obs-desc':''));
+      card.id='obs-'+id;
+      var hh=el('div','card-h');
+      hh.appendChild(el('span','cid', id));
+      var tit=el('h4',null, cat.nombre||id);
+      /* El hallazgo no se repite acá: se consulta sin salir de la línea. */
+      conAyuda(tit, cat.nombre||id, cat.criterio||cat.ayuda||'', [
+        ['Qué se encontró', c.hallazgo],
+        ['Umbral', cat.umbral],
+        ['Efecto', EFECTO[c.efecto]]]);
+      hh.appendChild(tit);
+      hh.appendChild(el('span','tag t-sis', nomDoc(cat.documento)||'—'));
+      if(c.efecto==='detiene') hh.appendChild(el('span','tag t-revision_humana','Detiene'));
+      if(c.derivada) hh.appendChild(el('span','tag t-der','Derivada del reenvío'));
+      if(x.desc) hh.appendChild(el('span','tag t-no_aplica','Descartada'));
+      if(tieneDondeIr(c, cat, id)) hh.appendChild(saltoAlDato(c, cat, null, id));
+      card.appendChild(hh);
+      card.appendChild(bloqueObs(f,id,c));
+      s.appendChild(card);
+    }
+
+    pend.forEach(pintarUna);
+    if(env.length){
+      var sep=el('div','obs-sep');
+      sep.appendChild(el('span','ui', env.length===1
+        ? 'Ya enviada a la cooperativa' : 'Ya enviadas a la cooperativa'));
+      s.appendChild(sep);
+      env.forEach(pintarUna);
+    }
+    if(desc.length){
+      var sd=el('div','obs-sep');
+      sd.appendChild(el('span','ui', desc.length===1
+        ? 'Descartada: no se envía' : 'Descartadas: no se envían'));
+      s.appendChild(sd);
+      desc.forEach(pintarUna);
+    }
+    return s;
+  }
+
+  /* ---------- rail ---------- */
+  function entradaIndice(idx, ancla, etiqueta, n, clase){
+    var a=el('a', clase||null); a.href='#'+ancla;
+    a.appendChild(el('span','lbl', etiqueta));
+    if(n){
+      if(n.obs) a.appendChild(el('span','marca m-obs', String(n.obs)));
+      if(n.rev+n.bajo) a.appendChild(el('span','marca m-rev', String(n.rev+n.bajo)));
+      if(n.pend) a.appendChild(el('span','marca m-pend', String(n.pend)));
+    }
+    a.onclick=function(e){
+      e.preventDefault();
+      var t=document.getElementById(ancla);
+      if(t) t.scrollIntoView({behavior:'smooth',block:'start'});
+    };
+    idx.appendChild(a);
+    return a;
+  }
+
+  function indiceDe(f){
+    var idx=el('div','idx');
+    /* El índice sigue el orden de la página: primero el producto, después las
+       dos colas de trabajo, al final los documentos. */
+    var obs0=paraCopiar(f), pend0=obs0.filter(function(x){ return !x.desc; });
+    if(obs0.length)
+      entradaIndice(idx, 'observaciones', 'Observaciones para copiar',
+        {obs:pend0.length, rev:0, bajo:0, pend:0});
+    var mirar=itemsMirar(f);
+    if(mirar.length)
+      entradaIndice(idx, 'mirar', 'Para mirar vos misma',
+        {obs:0, rev:mirar.length, bajo:0, pend:0});
+    var ext=idsParaCargar(f);
+    if(ext.length)
+      entradaIndice(idx, 'cargar', 'Para cargar de otro sistema',
+        {obs:0, rev:0, bajo:0, pend:ext.length});
+    if(obs0.length||mirar.length||ext.length)
+      idx.lastChild.className+=' sep-abajo';
+
+    var vis=gruposDocumento(f).filter(function(g){
+      return (g.ids.length||g.doc_obj) && !g.inerte; });
+    bloquesDe(f, vis).forEach(function(b){
+      if(b.tipo==='doc'){
+        entradaIndice(idx, anclaDoc(b.g.doc), nomDoc(b.g.doc), b.g.n);
+        return;
+      }
+      var n={obs:0,rev:0,pend:0,bajo:0};
+      b.miembros.forEach(function(g){
+        n.obs+=g.n.obs; n.rev+=g.n.rev; n.pend+=g.n.pend; n.bajo+=g.n.bajo; });
+      var a=entradaIndice(idx, anclaGrupo(b.G.id), b.G.nombre, n);
+      a.style.fontWeight='600';
+      b.miembros.forEach(function(g){
+        var h=entradaIndice(idx, anclaDoc(g.doc), nomDoc(g.doc), g.n);
+        h.style.paddingLeft='22px';
+        h.querySelector('.lbl').style.opacity='.82';
+      });
+    });
+    return idx;
+  }
+
+  function pintarRail(){
+    var r=document.getElementById('rail'); r.textContent='';
+    var h=el('div','rail-h');
+    h.appendChild(el('p','eyebrow ui','Ficha de subsidio'));
+    h.appendChild(el('h1',null, fichas[0].identificacion.cooperativa||D.paquete));
+    h.appendChild(el('p',null, (fichas[0].identificacion.mes_carga||'')+
+      (fichas[0].identificacion.regimen?(' · '+fichas[0].identificacion.regimen):'')+
+      (D.anonimizado?' · datos enmascarados':'')));
+    r.appendChild(h);
+
+    ['cooperativa','socio'].forEach(function(tipo){
+      var items=fichas.map(function(f,i){return {f:f,i:i};})
+                      .filter(function(x){return x.f.tipo===tipo;});
+      if(!items.length) return;
+      var g=el('div','navgrp');
+      g.appendChild(el('h2','ui', tipo==='cooperativa'?'Cabezal':'Socios'));
+      items.forEach(function(x){
+        var b=el('button','nav ui');
+        b.setAttribute('aria-current', x.i===actual?'true':'false');
+        b.appendChild(el('span','punto p-'+((x.f.estado&&x.f.estado.resultado)||'en_analisis')));
+        b.appendChild(el('span','lbl', nom(x.f)));
+        /* Lo que ya estaba calculado y no se mostraba. El rail era el nombre
+           y un punto de color: para saber que un socio tenía 5 cosas a revisar
+           había que entrar a los 41. Una unidad extraída y sin evaluar no tiene
+           nada que contar y sigue mostrando sólo el nombre, que es correcto. */
+        var e=x.f.estado||{}, ns=el('span','ns');
+        [['m-obs', e.observaciones_abiertas, 'observación/es para enviar'],
+         ['m-rev', e.revision_humana,        'control/es para revisar'],
+         /* `campos_sin_cargar` cuenta los `pendiente_dato`, y no todos son de
+            GAPEV o SIGB: en el cabezal de P11 uno es C02, cuyo sistema es
+            «otro». El rótulo dice lo que el número mide. */
+         ['m-pend',e.campos_sin_cargar,      'dato/s que faltan para concluir']
+        ].forEach(function(m){
+          if(!m[1]) return;
+          var sp=el('span','marca '+m[0], String(m[1]));
+          sp.title=m[1]+' '+m[2];
+          ns.appendChild(sp);
+        });
+        if(ns.childNodes.length) b.appendChild(ns);
+        b.onclick=function(){ actual=x.i; pintar(); window.scrollTo(0,0); };
+        g.appendChild(b);
+        if(x.i===actual) g.appendChild(indiceDe(x.f));
+      });
+      r.appendChild(g);
+    });
+  }
+
+  /* ---------- vista ---------- */
+  function recalcular(f){
+    var obs=0, rev=0, pend=0, bajo=0, min=1;
+    Object.keys(f.controles||{}).forEach(function(id){
+      var c=f.controles[id], e=c.estado;
+      /* Una observación descartada no se envía: no cuenta como abierta. Sin
+         esto, descartarla no cambiaba nada en pantalla y parecía no andar. */
+      if(e==='observado') { if(!descartada(c)) obs++; }
+      else if(e==='revision_humana'||e==='sin_evaluar') rev++;
+      else if(e==='pendiente_dato') pend++;
+    });
+    (f.observaciones_libres||[]).forEach(function(o){
+      if((o.texto||'').trim()) obs++;
+    });
+    cadaDato(f, function(t,v,k,d){
+      if(bajoUmbral(d)) bajo++;
+      if(d.origen==='extraido'&&d.confianza!=null&&d.confianza<min) min=d.confianza;
+    });
+    f.estado=f.estado||{};
+    f.estado.observaciones_abiertas=obs; f.estado.revision_humana=rev;
+    f.estado.campos_sin_cargar=pend; f.estado.campos_bajo_umbral=bajo;
+    f.estado.confianza_minima=Math.round(min*100)/100;
+
+    /* El resultado se deriva de los estados: si la analista descarta todas las
+       observaciones, el cabezal tiene que dejar de decir «Observado». Anulado
+       es una decisión, no un cálculo: no se pisa. */
+    if(f.estado.resultado!=='anulado'){
+      var detiene=Object.keys(f.controles||{}).some(function(id){
+        var c=f.controles[id];
+        return c.estado==='observado' && c.efecto==='detiene' && !descartada(c);
+      });
+      f.estado.resultado = detiene ? 'detenido'
+        : (obs ? 'observado' : ((rev||pend||bajo) ? 'en_analisis' : 'ok'));
+    }
+  }
+
+  function pintar(){
+    /* TODAS, no sólo la abierta: el rail muestra los contadores de cada
+       unidad y antes salían `undefined` porque nadie los había calculado.
+       Es conteo puro —no llama a `marcar()`— así que recorrer 41 fichas no
+       ensucia ninguna. De paso, el punto de color del rail deja de ser lo
+       que escribió el evaluador y pasa a decir lo mismo que los números. */
+    fichas.forEach(recalcular);
+    pintarRail();
+    var f=fichas[actual], m=document.getElementById('main'); m.textContent='';
+
+    if(D.anonimizado) m.appendChild(el('p','aviso',
+      'Vista de ejemplo: cédulas, nombres y correos fueron enmascarados.'));
+
+    var i=f.identificacion;
+    var hd=el('div','head'), left=el('div');
+    left.appendChild(el('h2',null, i.cooperativa+
+      (f.tipo==='socio'?(' · socio '+i.socio+(i.vivienda?(' · vivienda '+i.vivienda):'')):'')));
+    left.appendChild(el('p','sub', f.tipo==='cooperativa'
+      ? 'Documentación de la cooperativa. Se resuelve antes de estudiar a ningún socio.'
+      : 'Núcleo familiar del socio.'));
+    var dl=el('dl');
+    [['Departamento',i.departamento],['Régimen',i.regimen],
+     ['Mes de carga',i.mes_carga],['Fecha de solicitud',fmtFecha(i.fecha_solicitud)],
+     ['Ronda',String((f.estado&&f.estado.ronda)||1)],
+     ['Vence',(f.estado&&f.estado.vence)?fmtFecha(f.estado.vence):null],
+     ['Primera vez', i.primera_vez==null?null:(i.primera_vez?'sí':'no')]
+    ].forEach(function(x){
+      if(x[1]==null||x[1]==='') return;
+      dl.appendChild(el('dt',null,x[0])); dl.appendChild(el('dd',null,String(x[1])));
+    });
+    left.appendChild(dl); hd.appendChild(left);
+    var res=(f.estado&&f.estado.resultado)||'en_analisis';
+    hd.appendChild(el('span','pill ui pill-'+res, ESTADO[res]||res));
+    m.appendChild(hd);
+
+    var k=el('div','kpis');
+    [['observaciones_abiertas','Observaciones',false],['revision_humana','A revisar',true],
+     ['campos_sin_cargar','Datos a cargar',true],['campos_bajo_umbral','Lecturas dudosas',true]]
+      .forEach(function(x){
+        var n=(f.estado&&f.estado[x[0]])||0;
+        var d=el('div','kpi'+(n>0&&x[2]?' alerta':''));
+        d.appendChild(el('b',null,String(n)));
+        d.appendChild(el('span','ui',x[1])); k.appendChild(d);
+      });
+    var cm=el('div','kpi');
+    cm.appendChild(el('b',null, f.estado&&f.estado.confianza_minima!=null
+      ? f.estado.confianza_minima.toFixed(2):'—'));
+    cm.appendChild(el('span','ui','Confianza mínima')); k.appendChild(cm);
+    m.appendChild(k);
+
+    var inertes=[], vis=[];
+    gruposDocumento(f).forEach(function(g){
+      if(!g.ids.length&&!g.doc_obj) return;
+      if(g.inerte){ inertes.push(g); return; }
+      vis.push(g);
+    });
+    /* Las observaciones PRIMERO. Son el producto: el texto que la analista copia
+       al Gestor, y es lo único que la cooperativa va a recibir. Arrancaban
+       después del 98% de la página, debajo de todo el papel de trabajo, para un
+       paquete cuyo producto entero eran 64 palabras. */
+    m.appendChild(seccionObservaciones(f));
+    /* Después del producto y antes del papel de trabajo: primero lo que se
+       manda, después lo que falta hacer, y al final el detalle de cada
+       documento. */
+    var sm=seccionMirar(f); if(sm) m.appendChild(sm);
+    var sx=seccionCargar(f); if(sx) m.appendChild(sx);
+
+    bloquesDe(f, vis).forEach(function(b){
+      m.appendChild(b.tipo==='grupo' ? seccionGrupo(f,b) : seccionDocumento(f,b.g));
+    });
+
+    /* Los hijos que no llegaron: una línea al lado de «No aplican», en vez del
+       bloque de 584 palabras que sugería que había un documento para revisar.
+       La analista sigue viendo qué controles existen y por qué no concluyen. */
+    var ausentes=[];
+    gruposDocumento(f).forEach(function(g){
+      hijosAusentes(f,g.doc).forEach(function(a){ ausentes.push(a); });
+    });
+    if(ausentes.length){
+      var na=el('p','inertes');
+      na.appendChild(el('span','ui','No se recibieron'));
+      ausentes.forEach(function(a, i){
+        if(i) na.appendChild(document.createTextNode(' · '));
+        na.appendChild(document.createTextNode(nomDoc(a.doc)+' '));
+        /* Chips y no texto plano: el chip lleva el hallazgo en su tooltip
+           («Qué se encontró»), así que el motivo sigue estando sin volver a
+           sepultar la pantalla con cuatro párrafos idénticos. */
+        a.ids.forEach(function(id){ na.appendChild(chipControl(f,id,false)); });
+      });
+      m.appendChild(na);
+    }
+
+    if(inertes.length){
+      var np=el('p','inertes');
+      np.appendChild(el('span','ui','No aplican a este paquete'));
+      np.appendChild(document.createTextNode(inertes.map(function(g){
+        return nomDoc(g.doc)+' ('+g.ids.join(', ')+')'; }).join(' · ')));
+      m.appendChild(np);
+    }
+
+    var b=el('div','barra'); b.id='barra';
+    var g1=el('button','btn btn-p','Guardar ficha'); g1.onclick=guardar; b.appendChild(g1);
+    var g2=el('button','btn','Descargar JSON'); g2.onclick=descargar; b.appendChild(g2);
+    b.appendChild(el('span','estado', textoBarra()));
+    m.appendChild(b);
+    if(sinDisco){
+      var nd=el('p','sin-disco');
+      var corte=sinDisco.indexOf('. ');
+      if(corte>0){
+        nd.appendChild(el('strong',null, sinDisco.slice(0,corte+1)+' '));
+        nd.appendChild(document.createTextNode(sinDisco.slice(corte+2)));
+      }else{
+        nd.appendChild(el('strong',null, sinDisco));
+      }
+      m.appendChild(nd);
+    }
+  }
+
+  /* ---------- confirmación de guardado ---------- */
+  /* Cuelga del `body` a propósito y no del `#main`: todos los caminos de
+     `guardar()` terminan en `pintar()`, que hace `main.textContent=''` y se
+     llevaría el aviso puesto en el mismo turno en que se muestra. */
+  var _toast=null, _toastT=[];
+  function aviso(texto, clase){
+    _toastT.forEach(clearTimeout); _toastT=[];
+    if(_toast) _toast.remove();
+    _toast=el('div','toast'+(clase?(' '+clase):''), texto);
+    _toast.setAttribute('role','status');
+    _toast.setAttribute('aria-live','polite');
+    document.body.appendChild(_toast);
+    var mio=_toast;
+    _toastT.push(setTimeout(function(){ mio.classList.add('yendose'); },3200));
+    _toastT.push(setTimeout(function(){
+      if(mio===_toast) _toast=null;
+      mio.remove();
+    },3700));
+  }
+
+  /* Refresca sólo la barra de estado. Se usa cuando repintar entero sacaría al
+     analista del campo que está escribiendo. */
+  function textoBarra(){
+    var n=Object.keys(sucios).filter(function(k){ return sucios[k]; }).length;
+    if(!n) return 'Sin cambios';
+    if(sucios[actual] && n===1) return 'Cambios sin guardar';
+    return n+' fichas con cambios sin guardar';
+  }
+  function refrescarBarra(){
+    var b=document.getElementById('barra');
+    if(b){ var e=b.querySelector('.estado'); if(e) e.textContent=textoBarra(); }
+  }
+  function marcar(){ sucios[actual]=true; fichas[actual].actualizado=new Date().toISOString(); }
+  function nombreArchivo(f){
+    /* El nombre REAL del archivo de origen, si el generador lo pasó. Derivarlo
+       del número pierde el relleno con cero: P3 tiene `socio-01.json` en
+       disco y `identificacion.socio` vale 1, así que guardar creaba un
+       `socio-1.json` AL LADO del original y el paquete quedaba con dos fichas
+       del mismo socio, una con los cambios y otra sin ellos. */
+    if(f._archivo) return f._archivo;
+    return f.tipo==='cooperativa'?'cooperativa.json':('socio-'+f.identificacion.socio+'.json');
+  }
+
+  /* El JSON que se guarda: sin las claves de trabajo del visor. `_orig` es el
+     buffer de deshacer, no un dato de la ficha. */
+  function paraGuardar(f){
+    return JSON.stringify(f, function(k,v){
+      /* `_orig` es el buffer de deshacer. Un control que vino del catálogo y
+         sigue sin evaluar no se guarda: la ficha diría que lo miró alguien. */
+      if(k==='_orig'||k==='_delCatalogo'||k==='_archivo') return undefined;
+      if(v&&v._delCatalogo&&v.estado==='sin_evaluar') return undefined;
+      return v; }, 2);
+  }
+
+  /* La carpeta del paquete, pedida UNA vez. Antes se pedía destino por ficha:
+     con 23 socios eran 24 diálogos de «Guardar como». El navegador no puede
+     escribir en disco sin permiso, pero alcanza con dárselo una sola vez sobre
+     la carpeta y después cada ficha se escribe sola, con su propio nombre. */
+  var carpeta=null;
+  /* La carpeta recordada que todavía no está autorizada. Se separa de `carpeta`
+     para que el clic de guardar no tenga que leer IndexedDB antes de abrir el
+     selector: ese await le hacía perder el gesto del usuario. */
+  var carpetaDormida=null;
+
+  /* El identificador de la corrida de `abrir-paquete.py` que sirve esta página.
+     Lo usa el latido y, sobre todo, el guardado: con el servidor escribiendo no
+     hace falta ningún selector de carpeta. */
+  var sesion=null;
+
+  /* Si esto lo sirve nuestro servidor, él escribe las fichas y no hay que
+     pedirle carpeta a nadie: ya sabe dónde vive el paquete. La API de archivos
+     del navegador queda de respaldo, para cuando no hay servidor.
+
+     Esto no necesita gesto del usuario —un `fetch` no lo exige—, así que se
+     puede resolver con awaits sin el problema que tenía `showDirectoryPicker`. */
+  async function tokenServidor(){
+    if(sesion) return sesion;
+    if(location.protocol==='file:') return null;
+    try{
+      var i=await (await fetch('/__quien')).json();
+      if(i && i.app==='anv-abrir-paquete' && i.sesion) sesion=i.sesion;
+    }catch(e){}
+    return sesion;
+  }
+
+  /* Dónde va esta ficha, relativo a la raíz que sirve el servidor. Con un solo
+     paquete la página está en `/index.html`; con varios, en
+     `/<paquete>/index.html`. */
+  function rutaEnServidor(f){
+    var dir=decodeURIComponent(location.pathname)
+            .replace(/\/[^\/]*$/,'').replace(/^\/+/,'');
+    return (dir ? dir+'/' : '')+'db/'+nombreArchivo(f);
+  }
+
+  async function guardarEnServidor(f, txt){
+    var tok=await tokenServidor();
+    if(!tok) return null;                    /* no nos sirve nuestro servidor */
+    try{
+      var r=await fetch('/__guardar?s='+encodeURIComponent(tok),{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ruta:rutaEnServidor(f), contenido:txt})});
+      var j=await r.json().catch(function(){ return {}; });
+      if(r.ok && j.ok) return {ok:true};
+      return {ok:false, motivo:(j.motivo||('HTTP '+r.status))};
+    }catch(e){
+      return {ok:false, motivo:(e && e.message) || 'no respondió'};
+    }
+  }
+
+  /* El handle de la carpeta se guarda en IndexedDB y sobrevive a la recarga.
+     Siendo sólo una variable, cada F5 volvía a abrir el selector y «se pide una
+     sola vez» era falso apenas se recargaba la página. Los handles son
+     clonables, así que se persisten tal cual. Lo que no siempre sobrevive es el
+     permiso: si el navegador lo volvió a «prompt», pide una confirmación de un
+     clic, que es mucho menos que volver a buscar la carpeta a mano. */
+  var IDB_NOMBRE='anv-visor', IDB_ALMACEN='carpetas';
+  function idb(){
+    return new Promise(function(res,rej){
+      var r=indexedDB.open(IDB_NOMBRE,1);
+      r.onupgradeneeded=function(){ r.result.createObjectStore(IDB_ALMACEN); };
+      r.onsuccess=function(){ res(r.result); };
+      r.onerror=function(){ rej(r.error); };
+    });
+  }
+  /* Una clave por paquete: con dos visores abiertos, el handle de uno no puede
+     pisar el del otro ni hacer que se escriba en la db del vecino. */
+  function claveCarpeta(){
+    var id=(fichas[0]&&fichas[0].identificacion)||{};
+    return (id.cooperativa||'?')+'|'+(id.mes_carga||'?');
+  }
+  function idbGuardar(h){
+    return idb().then(function(db){
+      return new Promise(function(res){
+        var tx=db.transaction(IDB_ALMACEN,'readwrite');
+        tx.objectStore(IDB_ALMACEN).put(h, claveCarpeta());
+        tx.oncomplete=function(){ res(true); };
+        tx.onerror=function(){ res(false); };
+      });
+    }).catch(function(){ return false; });
+  }
+  function idbLeer(){
+    return idb().then(function(db){
+      return new Promise(function(res){
+        var q=db.transaction(IDB_ALMACEN,'readonly')
+                .objectStore(IDB_ALMACEN).get(claveCarpeta());
+        q.onsuccess=function(){ res(q.result||null); };
+        q.onerror=function(){ res(null); };
+      });
+    }).catch(function(){ return null; });
+  }
+
+  /* Por qué no se puede escribir en disco, cuando no se puede. Servido desde
+     `file://` la API de archivos de Chrome no está disponible: las funciones
+     existen pero tiran al llamarlas, así que no alcanza con preguntar si están.
+     Sin esto el visor caía a descargar en silencio y desde afuera parecía que
+     el botón de guardar estuviera roto. */
+  var sinDisco = location.protocol === 'file:'
+    ? 'No se puede guardar en disco. La página está abierta como archivo local '
+      + '(file://) y el navegador no lo permite. Cada ficha se va a descargar a Descargas '
+      + 'y hay que moverla a mano a db/. Para guardar directo, abrí el paquete '
+      + 'servido desde localhost: herramientas/abrir-paquete.py del plugin.'
+    : null;
+
+  /* `pedir===false` consulta sin abrir ningún diálogo: sirve al abrir la página,
+     donde no hay gesto del usuario y requestPermission fallaría igual. */
+  async function permiso(h, pedir){
+    if(!h || !h.queryPermission) return true;
+    var o={mode:'readwrite'};
+    if(await h.queryPermission(o)==='granted') return true;
+    if(pedir===false) return false;
+    return (await h.requestPermission(o))==='granted';
+  }
+
+  /* Todas las fichas viven planas en <paquete>/db/: por eso alcanza con que la
+     analista señale esa carpeta una vez. Antes había que resolver la subcarpeta
+     de cada socio, que es justo donde se cuelan los errores de escritura. */
+  async function archivoDe(f){
+    return carpeta.getFileHandle(nombreArchivo(f),{create:true});
+  }
+
+  /* ¿La carpeta elegida es la `db` de este paquete? Devuelve null si está bien
+     o el motivo si no. Con varios paquetes abiertos a la vez, elegir la carpeta
+     del vecino es un error de un clic y antes se escribía igual. */
+  async function leerFicha(dir, nombre){
+    try{
+      var fh=await dir.getFileHandle(nombre);
+      var txt=await (await fh.getFile()).text();
+      return JSON.parse(txt);
+    }catch(e){ return null; }
+  }
+  function coopDe(f){
+    return ((f&&f.identificacion&&f.identificacion.cooperativa)||'').trim();
+  }
+  async function verificarCarpeta(dir, f){
+    var mia=coopDe(f);
+    if(!mia) return null;                  /* sin nombre no hay con qué comparar */
+    /* Se busca una ficha cualquiera que ya esté ahí: primero la del paquete, y
+       si no, la que estamos por escribir. */
+    var candidatas=['cooperativa.json', nombreArchivo(f)];
+    for(var i=0;i<candidatas.length;i++){
+      var otra=await leerFicha(dir, candidatas[i]);
+      if(!otra) continue;
+      var suya=coopDe(otra);
+      if(!suya) continue;
+      if(suya===mia) return null;
+      return 'La carpeta elegida tiene fichas de «'+suya+'» y este visor es de «'+
+             mia+'». Elegí la carpeta db de este paquete.';
+    }
+    /* Vacía: puede ser la db de un paquete que se guarda por primera vez. */
+    if(dir.name && dir.name!=='db')
+      return 'La carpeta elegida se llama «'+dir.name+'» y no tiene fichas adentro. '+
+             'Si de verdad es la db de este paquete, creala con ese nombre; si no, '+
+             'elegí la carpeta db.';
+    return null;
+  }
+
+  async function guardar(){
+    var i=actual, f=fichas[i]; recalcular(f);
+    var txt=paraGuardar(f);
+
+    /* Primero el servidor, que es el camino sin diálogos. Sólo si no hay
+       servidor —el visor abierto de otra manera— se recurre a la API de
+       archivos del navegador, que obliga a señalar la carpeta. */
+    var srv=await guardarEnServidor(f, txt);
+    if(srv && srv.ok){
+      sinDisco=null; sucios[i]=false; pintar();
+      aviso('Guardado · '+nombreArchivo(f));
+      return;
+    }
+    if(srv && !srv.ok){
+      sinDisco='El servidor no pudo guardar '+nombreArchivo(f)+': '+srv.motivo+
+               '. Revisá la ventana donde corre abrir-paquete.py.';
+      pintar();
+      return;    /* no se cae a los diálogos: taparían el motivo */
+    }
+
+    if(window.showDirectoryPicker){
+      try{
+        /* `showDirectoryPicker` exige que la llamada siga siendo parte del clic,
+           y cada `await` consume esa ventana. Por eso la carpeta recordada se
+           lee de IndexedDB AL ABRIR la página, no acá: leerla en el clic metía
+           un await antes del selector y el navegador lo rechazaba con
+           SecurityError, que caía al diálogo de «Guardar como» por archivo —
+           exactamente el síntoma que se quería eliminar. */
+        if(!carpeta && carpetaDormida){
+          var h=carpetaDormida; carpetaDormida=null;
+          if(await permiso(h) && !(await verificarCarpeta(h, f))){
+            carpeta=h;
+          }else{
+            sinDisco='Hay una carpeta recordada de la vez anterior, pero el '
+              + 'navegador pidió autorizarla de nuevo y no quedó autorizada. '
+              + 'Apretá «Guardar ficha» otra vez para elegirla a mano.';
+            pintar();
+            return;    /* el gesto ya se gastó: el selector necesita otro clic */
+          }
+        }
+        if(carpeta && !(await permiso(carpeta))) carpeta=null;
+        if(!carpeta){
+          carpeta=await window.showDirectoryPicker({id:'db-anv',mode:'readwrite'});
+          var mal=await verificarCarpeta(carpeta, f);
+          if(mal){
+            carpeta=null;
+            sinDisco=mal;
+            pintar();
+            return;
+          }
+          await idbGuardar(carpeta);
+        }
+        var fh=await archivoDe(f);
+        var w=await fh.createWritable(); await w.write(txt); await w.close();
+        if(location.protocol!=='file:') sinDisco=null;
+        sucios[i]=false; pintar();
+        aviso('Guardado · '+nombreArchivo(f)+', en la carpeta que elegiste');
+        return;
+      }catch(e){
+        if(e&&e.name==='AbortError') return;   /* la analista cerró el selector */
+        /* Permiso revocado o carpeta movida: se vuelve a pedir la próxima vez. */
+        carpeta=null;
+        /* Se pisa el mensaje anterior a propósito: el que importa es el último.
+           Antes, con `if(!sinDisco…)`, un aviso viejo tapaba el error nuevo. */
+        sinDisco='No se pudo escribir en la carpeta db/: '
+          + (e && e.name ? e.name : 'error')
+          + (e && e.message ? ' — '+e.message : '')
+          + '. Volvé a apretar «Guardar ficha» para elegir la carpeta otra vez; '
+          + 'si vuelve a fallar, usá «Descargar JSON» y mové el archivo a db/.';
+        pintar();
+        /* Y NO se cae al diálogo de «Guardar como» por archivo: abrir otra
+           ventana encima esconde el motivo del fallo, que es justo lo que hay
+           que ver. Para eso está el botón «Descargar JSON». */
+        return;
+      }
+    }
+    if(window.showSaveFilePicker){
+      try{
+        /* Un handle POR FICHA: con uno solo, guardar al socio 51 después del 43
+           escribía la ficha del 51 encima del archivo del 43. */
+        if(!handle[i]) handle[i]=await window.showSaveFilePicker({
+          suggestedName:nombreArchivo(f),
+          types:[{description:'Ficha JSON',accept:{'application/json':['.json']}}]});
+        var w2=await handle[i].createWritable(); await w2.write(txt); await w2.close();
+        sucios[i]=false; pintar();
+        aviso('Guardado en el archivo que elegiste · '+nombreArchivo(f));
+        return;
+      }catch(e){
+        if(e&&e.name==='AbortError') return;
+        handle[i]=null;
+      }
+    }
+    descargar();
+  }
+  function descargar(){
+    var i=actual, f=fichas[i]; recalcular(f);
+    var blob=new Blob([paraGuardar(f)],{type:'application/json'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url; a.download=nombreArchivo(f);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+    sucios[i]=false; pintar();
+    /* En ámbar y no en verde: el archivo quedó en Descargas, no en su lugar.
+       Decirle «guardado» sería mentir justo donde más cuesta el malentendido. */
+    aviso('Descargado '+nombreArchivo(f)+' — hay que moverlo a db/','t-aviso');
+  }
+
+  window.addEventListener('beforeunload', function(e){
+    if(Object.keys(sucios).some(function(k){ return sucios[k]; })){
+      e.preventDefault(); e.returnValue='';
+    }
+  });
+
+  /* Si esto lo sirve `abrir-paquete.py`, se le avisa que hay una pestaña abierta
+     y cuándo se cierra: así se apaga solo cuando se va la última, en vez de
+     quedar publicando datos personales en localhost indefinidamente. Abierto
+     como archivo local no hay a quién avisarle, y no pasa nada. */
+  /* Mientras esta pestaña esté abierta, le avisa al servidor cada pocos
+     segundos. Cuando se cierra deja de latir y el servidor se apaga solo.
+
+     Antes se avisaba al abrir y al cerrar, y se contaba. Resultó frágil:
+     `pagehide` dispara también al navegar y al entrar al bfcache, así que una
+     pestaña que seguía viva mandaba su cierre y mataba el servidor con la
+     analista delante. El latido se autocorrige y no depende del orden ni de que
+     lleguen todos los avisos.
+
+     Lleva el identificador de la corrida que sirvió ESTA página: una pestaña
+     vieja, de un servidor ya cortado, apunta al mismo localhost:8800, y su
+     latido no tiene que mantener vivo al que ocupó su lugar. */
+  if(location.protocol!=='file:'){
+    var latiendo=null;
+    function latir(){
+      if(!sesion) return;
+      try{ fetch('/__vivo?s='+encodeURIComponent(sesion),
+                 {method:'POST',keepalive:true}).catch(function(){}); }
+      catch(e){}
+    }
+    try{
+      fetch('/__quien').then(function(r){ return r.json(); }).then(function(i){
+        if(!i||!i.sesion) return;
+        sesion=i.sesion;
+        latir();
+        latiendo=setInterval(latir, (i.latido||8)*1000);
+        /* Al volver del bfcache el intervalo puede haber quedado atrasado: se
+           late de inmediato en vez de esperar al próximo turno. */
+        window.addEventListener('pageshow', latir);
+        document.addEventListener('visibilitychange', function(){
+          if(!document.hidden) latir();
+        });
+      }).catch(function(){});
+    }catch(e){}
+  }
+
+  /* El catálogo puede haber crecido desde que se analizó el paquete. Un control
+     que la ficha no trae no se dibujaría nunca —el visor proyecta la ficha—, así
+     que la analista no se enteraría de que existe. Se agregan como
+     `sin_evaluar`, con su criterio y su barra de veredicto, para resolverlos a
+     mano sin reprocesar. No se inventa resultado: se dice que nadie lo miró. */
+  function aplicaA(cat, f){
+    var a=cat.aplica_a, id=f.identificacion||{};
+    if(!a||a==='todas'||a==='todos') return true;
+    if(a==='usuarios') return id.regimen==='usuarios';
+    if(a==='propietarios') return id.regimen==='propietarios';
+    if(a==='propietarios_primera_vez')
+      return id.regimen==='propietarios' && !!id.primera_vez;
+    return true;
+  }
+  function completarDelCatalogo(f){
+    var nivel = f.tipo==='cooperativa' ? 'C' : 'S';
+    f.controles=f.controles||{};
+    Object.keys(CAT).forEach(function(id){
+      if(id.charAt(0)!==nivel || f.controles[id]) return;
+      var cat=CAT[id];
+      if(!aplicaA(cat,f)) return;
+      f.controles[id]={estado:'sin_evaluar', efecto:cat.efecto, decide:cat.decide,
+        hallazgo:'Este control se agregó al catálogo después de que se analizó el '+
+                 'paquete: nadie lo evaluó todavía.', _delCatalogo:true};
+    });
+  }
+  fichas.forEach(completarDelCatalogo);
+  fichas.forEach(recalcular);
+  pintar();
+
+  /* Al abrir se recupera la carpeta sin molestar a nadie: si el permiso sigue
+     vigente, el primer «Guardar ficha» escribe sin preguntar nada. Si el
+     navegador lo degradó a «prompt», queda para el momento del clic, que es
+     cuando se puede pedir. */
+  if(window.showDirectoryPicker && location.protocol!=='file:'){
+    try{
+      idbLeer().then(function(h){
+        if(!h) return null;
+        return permiso(h,false).then(function(ok){
+          /* Autorizada: se usa derecho. Sin autorizar: queda a mano para pedir
+             el permiso en el próximo clic, sin tocar IndexedDB ahí. */
+          if(ok) carpeta=h; else carpetaDormida=h;
+        });
+      }).catch(function(){});
+    }catch(e){}
+  }
+})();
+</script>

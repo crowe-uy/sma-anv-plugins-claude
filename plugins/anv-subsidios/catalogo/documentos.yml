@@ -1,0 +1,1393 @@
+# Catálogo de documentos del análisis documental de subsidios — ANV
+#
+# Define QUÉ documentos se analizan, QUÉ campos trae cada uno y DE QUÉ TIPO es
+# cada columna. Es la contraparte de controles.yaml, que define qué se juzga.
+# Derivado del inventario real de 11 fichas (P14 y P1).
+#
+#   forma       tabla   -> lista de filas; cada columna es un atributo
+#               pares   -> objeto plano de pares etiqueta/valor
+#               escalar -> un único valor
+#               lista   -> lista de valores simples
+#   tipo        texto | numero | fecha | booleano | moneda | lista
+#
+#   Y cuatro declaraciones por columna que el tipo no alcanza a decir. Las tres
+#   primeras las chequea `validar.py`; `unidad` y `regla` son para quien lee:
+#
+#   sin_paginas  el documento NO llega como papel en la carpeta: es un cuadro
+#               de control, o el analista lo verifica en GAPEV/Outlook. Ningun
+#               archivo puede clasificarse con esa clave, y
+#               `fusionar-manifiesto.py` lo rechaza.
+#   formato     cómo se escribe un valor de ese tipo: "AAAA-MM",
+#               "N.NNN.NNN-N o NNN.NNN-N" (las cédulas viejas, de gente
+#               mayor, tienen seis dígitos y siguen vigentes)
+#   valores     el vocabulario cerrado de la columna. Es de donde
+#               `normalizar-vocabulario.py` saca qué columnas normalizar: declarar
+#               una la incorpora sola, sin tocar el script
+#   unidad      en qué está expresado un número. `cuota_total` está en UR, no en
+#               pesos, y `suma_porcentajes` en puntos 0-100, no en fracción. Sin
+#               esto un evaluador compara contra el valor equivocado y no hay cómo
+#               enterarse: el número sigue siendo un número
+#   regla       la convención que el formato no captura — qué mes es «el mes»,
+#               cuál de dos sumas defendibles es la que vale
+#   aporta      quién trae el documento: cooperativa | socio | analista
+#   instancias  columna que distingue cuando conviven varios del mismo tipo
+#               (dos actas que aprueban socios distintos, dos F20)
+#   subsana     existe para remediar la observación de otro documento
+#   versionable puede llegar corregido en una ronda posterior
+#   alias       el nombre corto con que `controles.yml` nombra a este documento
+#               en sus `entradas` (`acta.socios` -> `acta_asamblea.socios`). Sin
+#               esta tabla, 22 controles no resuelven contra el diccionario y la
+#               traducción la tiene que hacer un agente a ojo, control por control.
+
+version: 2.0
+
+alcance: >
+  Análisis documental de los recaudos de cooperativa y socio (secciones 3.2 y 3.3 del
+  relevamiento). Quedan FUERA de alcance: el cálculo del subsidio (sección 4), las
+  modificaciones durante la vigencia (sección 6) y las reglas de calendario (sección
+  7).
+
+# Datos del paquete que no salen de ningún documento: los carga el analista.
+paquete:
+  fecha_solicitud:
+    etiqueta: Fecha de recepción de la solicitud
+    tipo: fecha
+    aporta: analista
+    obligatorio: true
+    ayuda: >
+      Fecha en que la cooperativa envía el correo con la solicitud. Es la referencia
+      de todos los controles de vigencia: C03, C04, C06, S14, S16, S17 y S18. No se
+      deriva de los documentos — los F20 suelen venir sin fecha.
+  mes_carga:
+    etiqueta: Mes en que se aplicará el subsidio
+    tipo: texto
+    aporta: analista
+    obligatorio: true
+    ayuda: >
+      El mes siguiente al de recepción. Formato AAAA-MM.
+  regimen:
+    etiqueta: Régimen de la cooperativa
+    tipo: texto
+    aporta: analista
+    obligatorio: true
+    opciones: [usuarios, propietarios]
+    ayuda: >
+      Define qué controles aplican: el Cuadro de División es sólo de usuarios.
+  socios_con_documentacion:
+    etiqueta: Socios que efectivamente mandaron documentación
+    tipo: lista
+    aporta: derivado
+    obligatorio: false
+    ayuda: >
+      No lo carga nadie: lo deriva un script de qué `socio-NN.json` hay en `db/`.
+      Entrada de C15, que cruza los socios del Acta, los del F20 y los que de
+      verdad mandaron recaudos.
+  primera_vez:
+    etiqueta: ¿Es la primera vez que se le estudia subsidio?
+    tipo: booleano
+    aporta: analista
+    obligatorio: false
+    ayuda: >
+      Lo sabe el analista al armar el paquete. Habilita C20, la planilla casa-socio,
+      que sólo se exige a propietarios de primera vez.
+
+# Qué modelo lee mejor cada documento. Es la tabla de ruteo del orquestador, y
+# está acá y no adentro de un agente justamente para que se pueda revisar y
+# ajustar sin tocar código.
+#
+# Calibrada midiendo los 970 archivos del corpus: sólo el 6% (59) son
+# manuscritos, y se concentran ENTEROS en estos cuatro tipos. Los `servicios`,
+# que son el 40% del corpus con 384 archivos, nunca lo son.
+#
+# El clasificador puede marcar una excepción por archivo —un F21 que vino
+# impreso, una factura fotografiada de noche— y entonces manda la excepción.
+#
+# Confirmada después leyendo documentos de verdad con cada modelo, no sólo por
+# la naturaleza del archivo:
+#
+#   F21 manuscrito (socio 80 de P12), sonnet contra la lectura de opus:
+#     sonnet leyó OSE 980 y gastos comunes 3.975; opus leyó 880 y 3.915. Los
+#     rubros de opus suman 15.916, **exactamente** el total que declara el
+#     formulario; los de sonnet dan 16.076 y no cierran. Peor: sonnet concluyó
+#     que el formulario sumaba mal, cuando lo que no cerraba era su lectura.
+#     Se salvó porque se puso confianza 0,80 y el control deriva igual.
+#
+#   Servicios (18 facturas del socio 49), haiku contra el modelo caro. Se midió
+#     dos veces, y la segunda —02/12/2026, ya con `mes`, `periodo`, `servicio` y
+#     `es_factura` declarados— es la que vale. Resultado: **servicios se queda en
+#     sonnet**, y no se vuelve a preguntar.
+#
+#     Las convenciones ya no son el problema: haiku escribió los 18 `mes` en
+#     `AAAA-MM`, los `servicio` dentro del canon y marcó bien `es_factura: false`
+#     en las seis recargas. Eso confirma que el «0 de 18» de la primera medición
+#     era culpa del diccionario, no del modelo.
+#
+#     Lo que falla es la sustancia, y se ve sin abrir una página:
+#       - `promedios.telefonia` lo calculó sobre SEIS entradas de tres meses,
+#         incluyendo las recargas que él mismo había marcado como no-factura. El
+#         promedio es justo lo que consumen S28 y el cruce contra el F21.
+#       - dejó `facturas.cuenta` vacío en 12 de 18 filas teniendo el número, que
+#         está en su propia tabla de titularidad.
+#       - discrepa en el importe de ANTEL (1.352,44 contra 1.650) y en tres
+#         vencimientos, corridos un ciclo entero.
+#     OSE y UTE, en cambio, salieron idénticos: importes, cuentas y promedios.
+#
+# Y un dato de costo que invierte la intuición: sonnet gastó 130k tokens en UNA
+# página manuscrita, con 79 llamadas a herramientas recortando y volviendo a
+# mirar, y erró igual. Haiku leyó 18 páginas por 68k. Lo caro no es el escalón
+# del modelo: es la pelea de un modelo que no puede leer el documento.
+modelos:
+  por_defecto: sonnet
+  opus:
+    - f21
+    - declaracion_informales
+    - acta_asamblea
+    - f20
+
+# Prefijos de `entradas` que NO son documentos: apuntan a la estructura de la
+# propia ficha. El diccionario los declara acá para que un evaluador
+# determinista sepa dónde buscarlos, en vez de que lo resuelva un agente a ojo.
+estructura:
+  archivo:
+    nota: >
+      Cada entrada de `documentos.<tipo>.versiones[].archivos[]`. Esto es lo que
+      los archivos traen DE VERDAD: medido sobre los 970 del corpus, los cuatro
+      campos están en 970/970.
+
+      Una versión anterior de este bloque declaraba `socio_detectado`, `calidad`,
+      `completo` y `confianza_extraccion`, que no los escribe nadie. La idea era
+      darle a S01 y S02 de dónde leer, pero el lugar correcto es otro: **esos dos
+      controles los emite el extractor por documento**, en
+      `documentos.<tipo>.controles`, que es donde el esquema dice que van — «cada
+      documento debe cumplir pertenencia, legibilidad y el reenvío modifica sólo
+      lo observado; la entrada global es el resumen: el peor de todos».
+    campos:
+      ruta:
+        etiqueta: Ruta del archivo
+        tipo: texto
+        formato: relativa a la raíz del paquete
+        ayuda: >
+          `43/Socio_N_43_728-0003.jpg`, nunca relativa a la carpeta del socio: el
+          `index.html` vive en la raíz y una ruta de socio da un enlace roto. Y es
+          la clave con la que `evidencia.archivo` se junta con su archivo: si no
+          coincide exacto, el chequeo de corroboración de manuscritos no se
+          dispara y nadie avisa.
+      paginas:
+        etiqueta: Páginas del paquete que contiene
+        tipo: lista
+        item_tipo: numero
+        ayuda: >
+          El número de página DEL PAQUETE, que coincide con el sufijo del render:
+          `-0027.jpg` es `[27]`. Igual que `evidencia.pagina`.
+      naturaleza:
+        etiqueta: Cómo llegó el archivo
+        tipo: texto
+        valores: [digital, escaneado, manuscrito]
+        ayuda: >
+          Lo decide el clasificador. De esto depende la tabla `modelos` de este
+          mismo diccionario, y la regla de corroboración: un dato leído de un
+          archivo `manuscrito` con confianza ≥ 0,85 tiene que decir con qué se
+          verificó. Si falta `naturaleza`, esa exigencia no se aplica y el control
+          de calidad se apaga en silencio. Medido: escaneado 619, digital 292,
+          manuscrito 59.
+      hash:
+        etiqueta: MD5 del contenido
+        tipo: texto
+        formato: 32 dígitos hexadecimales en minúscula
+        ayuda: >
+          Lo calcula `fusionar-extraido.py`, no el agente: es contenido de
+          archivo, no lectura. Permite saber que un archivo de una ronda nueva es
+          byte a byte uno de la ronda anterior, renombrado — pasó en P14 — y
+          no volver a analizarlo.
+  documento:
+    nota: >
+      La estructura de un documento dentro de la ficha: sus versiones, y el
+      veredicto de los controles transversales PARA ESE documento.
+    campos:
+      version_actual:
+        etiqueta: Número de la versión vigente
+        tipo: numero
+        ayuda: Entrada de C21 y S12. Es `max(v)`; lo rellena un script.
+      controles:
+        etiqueta: Veredicto de los controles transversales de este documento
+        tipo: texto
+        ayuda: >
+          `documentos.<tipo>.controles.<ID>`, con `estado` y `hallazgo`. Lo emite
+          el EXTRACTOR, que es el único que tiene la página abierta: pertenencia
+          (S01), legibilidad e integridad (S02) y, en un reenvío, si el documento
+          modificó sólo lo observado (S12 / C21).
+
+          El control global de la ficha no se vuelve a juzgar: **es el resumen, el
+          peor de todos los documentos**. Por eso un evaluador que sólo lee datos
+          igual puede resolverlos.
+  historico:
+    nota: >
+      La versión anterior de los datos, dentro de la misma ficha. Comparar contra
+      esto es un diff de datos extraídos, no una lectura: no hace falta volver a
+      abrir el documento viejo, que además puede haber sido reemplazado.
+    campos:
+      documento.version_previa:
+        etiqueta: Datos de la versión anterior
+        tipo: texto
+      observaciones:
+        etiqueta: Controles cuya observación se envió
+        tipo: lista
+      f21.nucleo:
+        etiqueta: Núcleo familiar declarado en la versión anterior
+        tipo: texto
+
+documentos:
+
+  todos:
+    nombre: Transversales
+    nivel: ambos
+    sin_paginas: true
+    orden: 0
+    aporta: socio
+    versionable: false
+    nota: >
+      Controles que cada documento debe cumplir. No tienen sección propia: se evalúan
+      por documento y aparecen en el encabezado de cada uno.
+    campos: {}
+
+  correo:
+    nombre: Correo electrónico
+    nivel: cooperativa
+    sin_paginas: true
+    orden: 1
+    aporta: cooperativa
+    versionable: false
+    alcance: previo
+    nota: >
+      Vive en Outlook, fuera de la carpeta del paquete. El analista lo valida al
+      armarlo.
+    campos: {}
+
+  certificado_autoridades:
+    nombre: Certificado de Autoridades
+    nivel: cooperativa
+    sin_paginas: true
+    orden: 10
+    aporta: analista
+    versionable: false
+    nota: >
+      No lo envía la cooperativa: el analista lo verifica en GAPEV.
+    campos: {}
+
+  certificado_regularidad:
+    nombre: Certificado de Regularidad
+    nivel: cooperativa
+    orden: 11
+    aporta: analista
+    versionable: false
+    nota: >
+      Se verifica en GAPEV. La cooperativa puede adjuntarlo, pero el dato válido es el
+      del sistema.
+    campos:
+      cert_regularidad:
+        etiqueta: Certificado presentado
+        forma: pares
+        columnas:
+          organismo:           {tipo: texto}
+          cooperativa:         {tipo: texto}
+          numero_registro:     {tipo: texto}
+          departamento:        {tipo: texto}
+          localidad:           {tipo: texto}
+          folio:               {tipo: texto}
+          fecha_emision:       {tipo: fecha}
+          fecha_validez:       {tipo: fecha}
+          codigo_verificacion: {tipo: texto}
+
+  cert_notarial_autoridades:
+    alias: cert_notarial
+    nombre: Certificado Notarial de Autoridades
+    nivel: cooperativa
+    orden: 12
+    aporta: cooperativa
+    versionable: true
+    subsana: certificado_autoridades
+    campos:
+      autoridades:
+        etiqueta: Autoridades que acredita
+        forma: tabla
+        columnas:
+          nombre:        {tipo: texto}
+          ci:            {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          # C24 acredita las autoridades vigentes contra el Certificado Notarial.
+          rol: {tipo: texto, valores: [presidente, vicepresidente, secretario, tesorero, integrante, socio_titular, socio]}
+          comision:      {tipo: texto}
+          vigente_desde: {tipo: fecha}
+          vigente_hasta: {tipo: fecha}
+      vigencia:
+        etiqueta: Vigencia del poder
+        forma: pares
+        columnas:
+          asamblea_eleccion:        {tipo: fecha}
+          toma_posesion:            {tipo: fecha}
+          fecha_expedicion:         {tipo: fecha}
+          acta_designacion:         {tipo: texto}
+          folio_acta_designacion:   {tipo: texto}
+          declara_fin_de_ejercicio: {tipo: booleano}
+          acredita_hasta:           {tipo: fecha}
+          nota:                     {tipo: texto}
+      otorgamiento:
+        etiqueta: Otorgamiento
+        forma: pares
+        columnas:
+          escribano:          {tipo: texto}
+          matricula:          {tipo: texto}
+          papel_notarial:     {tipo: texto}
+          registro_escribana: {tipo: texto}
+          timbre_numero:      {tipo: texto}
+          lugar:              {tipo: texto}
+          fecha_expedicion:   {tipo: fecha}
+          timbre_profesional: {tipo: booleano}
+          timbre_importe:     {tipo: moneda}
+          destinatario:       {tipo: texto}
+      persona_juridica:
+        etiqueta: Persona jurídica acreditada
+        forma: pares
+        columnas:
+          denominacion:                {tipo: texto}
+          sigla:                       {tipo: texto}
+          rut:                         {tipo: texto, formato: "12 dígitos, sin puntos ni guiones"}
+          registro_personas_juridicas: {tipo: texto}
+          inscripcion:                 {tipo: fecha}
+          bps:                         {tipo: texto}
+          habil_y_vigente:             {tipo: booleano}
+          modalidad:                   {tipo: texto}
+          acta_fundacional:            {tipo: texto}
+          domicilio_legal:             {tipo: texto}
+          # El Certificado Notarial confirma el regimen que declara el F20.
+          regimen: {tipo: texto, valores: [usuarios, propietarios]}
+          representacion:              {tipo: texto}
+
+  acta_asamblea:
+    alias: acta
+    nombre: Acta de Asamblea
+    nivel: cooperativa
+    orden: 20
+    aporta: cooperativa
+    versionable: true
+    instancias: acta_numero
+    nota: >
+      Pueden coexistir varias actas que aprueban socios distintos. No son versiones:
+      cada una es una asamblea.
+    campos:
+      encabezado:
+        etiqueta: Encabezado
+        forma: tabla
+        columnas:
+          acta_numero:   {tipo: texto}
+          folio:         {tipo: texto}
+          cooperativa:   {tipo: texto}
+          tipo_asamblea: {tipo: texto}
+          lugar:         {tipo: texto}
+          localidad:     {tipo: texto}
+          hora_inicio:   {tipo: texto}
+          hora_cierre:   {tipo: texto}
+      fecha:
+        etiqueta: Fecha de la asamblea
+        forma: tabla
+        columnas:
+          acta_numero:          {tipo: texto}
+          fecha:                {tipo: fecha}
+          dias_hasta_solicitud: {tipo: numero}
+      socios:
+        etiqueta: Socios aprobados
+        forma: tabla
+        columnas:
+          acta_numero: {tipo: texto}
+          socio:       {tipo: numero}
+          nombre:      {tipo: texto}
+          ci:          {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          aprobado:    {tipo: booleano}
+          # El acta declara la vivienda de cada socio («titular de la vivienda
+          # N° 33»). Sin esta columna el numero solo sobrevive en texto libre y
+          # nadie lo cruza: en P4 el acta decia 16 y la carpeta 17, los
+          # dos numeros en el mismo paquete, y la corrida anterior no lo noto.
+          vivienda:  {tipo: numero}
+      votacion:
+        etiqueta: Votación
+        forma: tabla
+        columnas:
+          acta_numero:                 {tipo: texto}
+          modalidad:                   {tipo: texto}
+          menciona_unanimidad:         {tipo: booleano}
+          votos_afirmativos:           {tipo: numero}
+          socio:                       {tipo: numero}
+          votos_negativos:             {tipo: numero}
+          abstenciones:                {tipo: numero}
+          socios_presentes_declarados: {tipo: numero}
+          texto:                       {tipo: texto}
+      firmas:
+        etiqueta: Firmas
+        forma: tabla
+        columnas:
+          acta_numero: {tipo: texto}
+          # C08 verifica las firmas de Presidente y Secretario del Acta.
+          rol: {tipo: texto, valores: [presidente, vicepresidente, secretario, tesorero, integrante, socio_titular, socio]}
+          nombre:      {tipo: texto}
+          firmada:     {tipo: booleano}
+          # Dos firmantes de un acta real se identifican a mano como «socio N° 101»
+          # y «socio N° 77». Sin esta columna queda solo el nombre manuscrito, que
+          # es justo la lectura mas insegura del documento.
+          socio:       {tipo: numero}
+      categorizacion:
+        etiqueta: Categorización del trámite
+        forma: tabla
+        columnas:
+          acta_numero:           {tipo: texto}
+          socio:                 {tipo: numero}
+          menciona_modificacion: {tipo: booleano}
+          menciona_renovacion:   {tipo: booleano}
+          objeto_declarado:      {tipo: texto}
+          texto:                 {tipo: texto}
+      formalidades:
+        etiqueta: Formalidades del libro
+        forma: tabla
+        columnas:
+          acta_numero:                {tipo: texto}
+          folio_visible:              {tipo: booleano}
+          numero_de_acta_visible:     {tipo: booleano}
+          nombre_cooperativa_visible: {tipo: booleano}
+          pagina_completa:            {tipo: booleano}
+          impresion_pegada_al_libro:  {tipo: booleano}
+          legible:                    {tipo: booleano}
+
+  f20:
+    nombre: Formulario F20
+    nivel: cooperativa
+    orden: 21
+    aporta: cooperativa
+    versionable: true
+    instancias: formulario
+    nota: >
+      El formulario tiene 11 renglones de socios. Si los socios los exceden se
+      completa otro: varios F20 es normal, no un hallazgo.
+    campos:
+      datos_institucionales:
+        etiqueta: Datos institucionales
+        forma: tabla
+        columnas:
+          formulario:                       {tipo: texto}
+          fecha_emision:                    {tipo: fecha}
+          cooperativa:                      {tipo: texto}
+          sigla:                            {tipo: texto}
+          departamento:                     {tipo: texto}
+          localidad:                        {tipo: texto}
+          domicilio_legal:                  {tipo: texto}
+          telefono:                         {tipo: texto}
+          mail:                             {tipo: texto}
+          cantidad_viviendas:               {tipo: numero}
+          cantidad_socios:                  {tipo: numero}
+          # Decide si aplican C16-C19 (el Cuadro de Division es solo de usuarios)
+          # y C20 (la planilla, solo propietarios primera vez). El mismo
+          # vocabulario ya esta en el bloque `paquete` y en el esquema JSON.
+          regimen: {tipo: texto, valores: [usuarios, propietarios]}
+          sistema:                          {tipo: texto}
+          pmv:                              {tipo: texto}
+          vigencia_certificado_regularidad: {tipo: fecha}
+          # Tres datos que el F20 trae y no tenían dónde ir. Los encontró el
+          # extractor del cabezal de P8 y los dejó afuera, que es lo
+          # correcto: un campo inventado rompe el vocabulario.
+          anio_ocupacion:                   {tipo: numero, ayuda: "«Año de Ocupación de las viviendas». Junto con la financiación dice de qué época es la cooperativa."}
+          naturaleza_financiacion:          {tipo: texto, valores: [bhu, mvotma_franja, mvotma_reglamento_nuevo, otro]}
+          # El bloque «Situacion de Novacion» del F20. Es donde en P4
+          # aparecio una X agregada digitalmente el dia DESPUES de que el
+          # formulario se firmara: sin columna, el estado real del papel —la
+          # casilla vacia— no tenia donde registrarse.
+          situacion_novacion: {tipo: texto, valores: [no_realizada, en_tramite, realizada, no_corresponde, sin_completar]}
+          numero_hipoteca:    {tipo: texto}
+      socios:
+        etiqueta: Socios solicitantes
+        forma: tabla
+        columnas:
+          formulario: {tipo: texto}
+          socio:      {tipo: numero}
+          nombre:     {tipo: texto}
+          telefono:   {tipo: texto}
+          # La columna «C/Convenio» vs «Sin Convenio» del formulario. Es una
+          # marca que la cooperativa completa socio por socio, deliberadamente.
+          con_convenio: {tipo: booleano}
+          firmada:    {tipo: booleano}
+      firmas_autoridades:
+        etiqueta: Firmas de autoridades
+        forma: tabla
+        columnas:
+          formulario:              {tipo: texto}
+          # C13 compara los firmantes del F20 con los del Acta y el Certificado.
+          # OJO: `recibos.actividad.cargo` NO es esto — son 31 cargos laborales
+          # distintos (`Cajera`, `CHOFER A3`) y es texto libre de verdad.
+          cargo: {tipo: texto, valores: [presidente, vicepresidente, secretario, tesorero, integrante, socio_titular, socio]}
+          nombre:                  {tipo: texto}
+          ci:                      {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          celular:                 {tipo: texto}
+          mail:                    {tipo: texto}
+          ejercicio_vigente_hasta: {tipo: fecha}
+          firmada:                 {tipo: booleano}
+      formato:
+        etiqueta: Formato del formulario
+        forma: tabla
+        columnas:
+          formulario:             {tipo: texto}
+          renglones_lista_socios: {tipo: numero}
+          renglones_usados:       {tipo: numero}
+          alterado:               {tipo: booleano}
+      campos_vacios:
+        etiqueta: Campos sin completar
+        forma: tabla
+        columnas:
+          formulario: {tipo: texto}
+          campo:      {tipo: texto}
+
+  cuadro_division:
+    alias: cuadro
+    nombre: Cuadro de División de Cuotas
+    nivel: cooperativa
+    orden: 22
+    aporta: cooperativa
+    versionable: true
+    aplica_a: usuarios
+    campos:
+      encabezado:
+        etiqueta: Encabezado
+        forma: pares
+        columnas:
+          # La cuota del cuadro está en UNIDADES REAJUSTABLES, no en pesos: los
+          # valores reales son 223,99 y 148,11. Sin la unidad declarada, un
+          # evaluador que compare contra la cuota de SIGB se equivoca por un
+          # factor de mil y no tiene cómo enterarse. C19 es el que compara.
+          cuota_total:           {tipo: numero, unidad: UR}
+          unidades_listadas:     {tipo: numero}
+          # Puntos, no fracción: 100,02 es «suma 100,02%», no «suma 10002%».
+          suma_porcentajes:      {tipo: numero, unidad: puntos porcentuales (0 a 100)}
+          desviacion_porcentaje: {tipo: numero, unidad: puntos porcentuales}
+          # «La sumatoria de la columna Cuota resultante» son dos números: el que
+          # da la fórmula (cuota × %) y el de sumar la columna como la planilla la
+          # muestra. En P14 difieren en 0,04 UR. C19 no tolera margen, así
+          # que hay que decir cuál es.
+          suma_cuota_resultante: {tipo: numero, unidad: UR, regla: "la suma de la columna «Cuota resultante» con los decimales que la planilla muestra, no el resultado de la fórmula"}
+      unidades:
+        etiqueta: Unidades
+        forma: tabla
+        columnas:
+          socio:            {tipo: numero}
+          vivienda:         {tipo: numero}
+          dormitorios:      {tipo: numero}
+          porcentaje:       {tipo: numero, unidad: puntos porcentuales (0 a 100)}
+          cuota_resultante: {tipo: numero, unidad: UR}
+      formato:
+        etiqueta: Formato del archivo
+        forma: pares
+        columnas:
+          extension:                {tipo: texto}
+          hojas_del_template:       {tipo: numero}
+          rango_nombrado_cuota:     {tipo: booleano}
+          formula_cuota_resultante: {tipo: booleano}
+          alterado:                 {tipo: booleano}
+          ultima_modificacion:      {tipo: fecha}
+
+  planilla_casa_socio:
+    nombre: Planilla casa-socio
+    nivel: cooperativa
+    orden: 23
+    aporta: cooperativa
+    versionable: true
+    aplica_a: propietarios_primera_vez
+    campos:
+      encabezado:
+        etiqueta: Membrete
+        forma: pares
+        columnas:
+          cooperativa: {tipo: texto}
+          # El PMV del membrete. El F21 tambien lo declara, asi que es un cruce
+          # barato entre el cabezal y cada socio: dos documentos distintos que
+          # tienen que decir el mismo numero.
+          pmv:         {tipo: texto}
+      unidades:
+        etiqueta: Relación unidad / socio
+        forma: tabla
+        columnas:
+          vivienda: {tipo: numero}
+          socio:    {tipo: numero}
+          nombre:   {tipo: texto}
+          ci:       {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          # El N° de Cuenta de la planilla: es el UNICO cruce que hay entre
+          # una vivienda y SIGB. Sin columna, el dato queda afuera.
+          cuenta:  {tipo: texto}
+
+  f21:
+    nombre: Formulario F21
+    nivel: socio
+    orden: 30
+    aporta: socio
+    versionable: true
+    campos:
+      encabezado:
+        etiqueta: Encabezado
+        forma: pares
+        columnas:
+          departamento:    {tipo: texto}
+          fecha:           {tipo: fecha}
+          # Dos de los cinco F21 de P8 fechan sin día —«Nov. 2026»,
+          # «NOVIEMBRE 2026»— y `fecha` exige ISO completo. Los extractores
+          # omitieron el campo en vez de inventar un día, que es lo correcto, y
+          # el literal se perdía. Va acá.
+          #
+          # No se relajó el tipo de `fecha` a propósito: la fecha que gobierna
+          # todos los controles de ventana es la de solicitud, que la carga la
+          # analista, no la del formulario. Que el F21 venga sin día es un dato
+          # del documento, no un problema que haya que esquivar con un tipo laxo.
+          fecha_texto:     {tipo: texto, ayuda: "La fecha tal como la escribieron cuando no es una fecha completa: «Nov. 2026», «noviembre», un mes sin día. Si está completa va en `fecha` y esto queda vacío."}
+          motivo:          {tipo: texto}
+          cooperativa:     {tipo: texto}
+          numero_registro: {tipo: texto}
+          numero_socio:    {tipo: numero}
+          # «N° FAMILIA» del formulario. Lo completa el Ministerio, asi que suele
+          # venir vacio, pero el casillero existe y dos extractores lo pidieron.
+          numero_familia: {tipo: texto}
+      nucleo:
+        etiqueta: Núcleo familiar
+        forma: tabla
+        columnas:
+          nombre:     {tipo: texto}
+          ci:         {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          parentesco: {tipo: texto}
+          menor:      {tipo: booleano}
+      ingresos:
+        etiqueta: Ingresos declarados
+        forma: tabla
+        columnas:
+          ci:                  {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          # Medido sobre 99 filas: el mismo concepto con siete grafías —`Activo`,
+          # `ACTIVO`, `activo`, `OCUPADO`, `empleado`, `Empleado`,
+          # `EMPLEADO PÚBLICO`— y `Desocupado` además en femenino. El género se
+          # pierde al canonizar y no importa: la persona está en `ci` y `nombre`.
+          # Un valor que no sea de la lista no se fuerza: sale como `sin_mapear` y
+          # lo decide la analista. `Asignación`, por ejemplo, no es una condición
+          # de actividad sino un concepto, y está mal puesto en el formulario.
+          # `pasivo` está en la lista a propósito: es como lo escribe el BPS
+          # cuando no distingue jubilado de pensionista, y de una sola palabra no
+          # se puede refinar sin inventar. S19 pide Consulta de Actividad para los
+          # dos, así que el valor alcanza para decidir.
+          condicion_actividad: {tipo: texto, valores: [activo, desocupado, estudiante, jubilado, pensionista, pasivo, seguro_paro, ama_de_casa, menor, otro]}
+          # Texto libre de verdad, como `recibos.actividad.cargo`: 18 valores
+          # distintos en 46 filas y ninguno repetido más de cuatro veces
+          # (`Obrero privado`, `Changa`, `CAIF`, `Cuenta propia sin local ni
+          # inversión`). Enumerarlo destruiría información que S06 pide que esté.
+          #
+          # Son DOS casilleros, no uno. El diccionario declaraba sólo `categoria`
+          # dando por sentado que `tipo_ocupacion` era otro nombre del mismo —y
+          # estaba mal—: tres extractores lo marcaron, y en el F21 del socio 50
+          # de P8 dicen cosas distintas («SERVICIOS CANINOS» y «EDUCACIÓN
+          # Y PASEOS CANINOS»). Juntarlos pierde la distinción que el formulario
+          # pide hacer.
+          categoria:           {tipo: texto, ayuda: "El casillero «Categoría de Ocupación»: la categoría laboral —obrero privado, empleo público, cuenta propia—. Si el formulario trae un solo casillero de ocupación, va acá."}
+          # Texto libre, NO enumerado: la gente escribe cosas distintas en este
+          # casillero. En el socio 50 de P8 dice «EDUCACIÓN Y PASEOS
+          # CANINOS» —un oficio— y en el socio 43 dice «formal» / «informal». Un
+          # canon `[formal, informal]`, que es lo que propuso un extractor, le
+          # habría quedado chico al primero.
+          #
+          # Y lo que ese extractor quería —saber qué línea es el ingreso
+          # informal— no sale de acá: sale de `declaracion_informales`, que es el
+          # documento que lo declara, y S27 lo cruza por cédula, monto,
+          # frecuencia y moneda. El join ya existe.
+          tipo_ocupacion:      {tipo: texto, ayuda: "El casillero «Tipo de Ocupación», el de al lado de «Categoría». Según el formulario puede traer el oficio concreto o la modalidad (formal / informal). Vacío si no lo trae o lo dejaron en blanco."}
+          concepto:            {tipo: texto}
+          # La bifurcación de S23 —3 recibos o 6— NO se lee de acá sino de
+          # `recibos.actividad.jornalero` y `.variable`, que son booleanos. Esta
+          # columna es lo que declaró el socio: 62 de 67 filas dicen «mensual» con
+          # tres grafías, y `15 días` / `30 días` son quincenal y mensual escritos
+          # en días.
+          # `jornal` está en el canon porque **S23 bifurca por ahí**: jornaleros
+          # y variables necesitan 6 recibos en vez de 3. Un F21 de P8
+          # declara literalmente «JORNAL» y el extractor tuvo que ponerlo en
+          # `otro`, donde el disparador se vuelve indistinguible de cualquier
+          # otra frecuencia rara. Lo reportó él, no lo agregó.
+          frecuencia:          {tipo: texto, valores: [mensual, quincenal, semanal, bimensual, jornal, otro]}
+          # Ocho grafías de «pesos uruguayos», más `$`. Todas las filas del corpus
+          # son pesos; el canon admite las otras porque un ingreso en dólares es
+          # posible y cambia el cálculo.
+          moneda:              {tipo: texto, valores: [pesos, dolares, unidades_indexadas, otro]}
+          nominal:             {tipo: moneda}
+          liquido:             {tipo: moneda}
+          # El espejo de `egresos.nota`, y lo pidió el extractor del socio 50 con
+          # el argumento correcto: «`corroborado` es con qué verifiqué, no qué
+          # dice el papel». Lo necesitó tres veces en un solo formulario — una
+          # raya en el nominal, el líquido liso, y una condición de actividad que
+          # no entra en el canon. Misma regla que en egresos: si el casillero
+          # dice algo que significa nada va 0 y el literal acá; si está liso se
+          # omite la columna y se deja constancia acá.
+          nota:                {tipo: texto, ayuda: "Lo que dice un casillero cuando no dice un número, y el literal de un valor que no entra en el canon de su columna."}
+      egresos:
+        etiqueta: Gastos mensuales
+        forma: pares
+        columnas:
+          alimentacion:   {tipo: moneda}
+          ute:            {tipo: moneda}
+          ose:            {tipo: moneda}
+          gastos_comunes: {tipo: moneda}
+          telefonia:      {tipo: moneda}
+          educacion:      {tipo: moneda}
+          salud:          {tipo: moneda}
+          locomocion:     {tipo: moneda}
+          otros:          {tipo: moneda}
+          total:          {tipo: moneda}
+          # El formulario es manuscrito y la gente no siempre escribe un número.
+          # Hay DOS casos y no son el mismo, que es lo que preguntó el extractor
+          # del socio 31:
+          #
+          #   - El casillero dice algo que significa «nada»: «NO TENGO», una
+          #     raya, un cero tachado. El declarante contestó. Va **0** en la
+          #     columna —es el valor con el que el propio formulario suma— y el
+          #     literal acá.
+          #   - El casillero está **liso, vacío**. El declarante no contestó, y
+          #     eso no es lo mismo que declarar cero. Se **omite** la columna y
+          #     se deja constancia acá de cuáles quedaron en blanco.
+          #
+          # Poner 0 donde no hay nada escrito inventa un dato: el protocolo dice
+          # que un dato que no leíste no se rellena. Y el total sigue cerrando
+          # igual, porque el formulario los computa como nada en los dos casos.
+          nota:           {tipo: texto, ayuda: "Lo que dice un casillero cuando no dice un número: «NO TENGO», una raya, una aclaración al margen. El importe va igual en su columna."}
+      totales:
+        etiqueta: Totales declarados
+        forma: pares
+        columnas:
+          total_nominal: {tipo: moneda}
+          total_liquido: {tipo: moneda}
+          total_egresos: {tipo: moneda}
+          # Los tres los declara el propio formulario, impresos o a mano. El
+          # valor de la UR fija el MES del formulario, asi que es un anclaje
+          # temporal independiente: en P4 permitio descartar una de dos
+          # lecturas del nominal que cerraban igual contra el total.
+          total_nominal_ur:  {tipo: numero}
+          total_liquido_ur:  {tipo: numero}
+          valor_ur:          {tipo: moneda}
+          # **«Total en UR» y «Valor de UR a la fecha» NO se declaran**, aunque
+          # el formulario los traiga y dos extractores los hayan propuesto. La
+          # conversión a UR es del calculador, que está fuera del alcance de este
+          # catálogo (ver `alcance` arriba). Queda escrito para que no se vuelva
+          # a proponer una tercera vez.
+          #
+          # Y un aviso sobre ese renglón: en el F21 del socio 43 de P8 lo
+          # que estaba escrito en «Valor de UR a la fecha» era la suma de los dos
+          # líquidos, puesta un renglón más abajo del que le correspondía. Si hay
+          # un número ahí, mirá qué es antes de darlo por una cotización.
+      firmas:
+        etiqueta: Firmas
+        forma: tabla
+        columnas:
+          # S09 exige que firme el socio titular. Medido: las 41 fichas tienen esa
+          # firma y solo 8 escribian `socio_titular` — las otras `socio titular`,
+          # `Socio titular` o `titular`. Un evaluador que compare contra un token
+          # fijo responde «no firmo el titular» en 33 fichas.
+          rol: {tipo: texto, valores: [presidente, vicepresidente, secretario, tesorero, integrante, socio_titular, socio]}
+          aclaracion: {tipo: texto}
+          firmada:    {tipo: booleano}
+
+  cedulas:
+    nombre: Cédulas de Identidad
+    nivel: socio
+    orden: 31
+    aporta: socio
+    versionable: true
+    campos:
+      listado:
+        etiqueta: Cédulas del núcleo
+        forma: tabla
+        columnas:
+          nombre:     {tipo: texto}
+          ci:         {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          parentesco: {tipo: texto}
+          menor:      {tipo: booleano}
+          nacimiento: {tipo: fecha}
+          expedicion: {tipo: fecha}
+          vence:      {tipo: fecha}
+          vigente:    {tipo: booleano}
+          chip:       {tipo: booleano}
+          caras:      {tipo: lista}
+          legible:    {tipo: booleano}
+          nandu:      {tipo: booleano}
+
+  bps:
+    nombre: BPS — respaldo por integrante
+    nivel: socio
+    sin_paginas: true
+    orden: 40
+    aporta: socio
+    versionable: false
+    nota: >
+      Cuadro de control: qué respaldo de BPS presentó cada mayor de 18. **No es
+      un documento con páginas**: el papel está en `bps_hln`, `bps_negativo` o
+      `bps_consulta_actividad`, y un recibo de pago del BPS —jubilación, pensión,
+      asignación familiar— es un ingreso y va en `recibos`.
+
+      Está dicho porque pasó: al clasificar P8, cuatro páginas de recibos
+      de BPS se rutearon acá por el nombre del archivo, y el único campo de este
+      documento es `documentos`, que es el resumen y no tiene dónde ponerlas.
+    campos:
+      documentos:
+        etiqueta: Respaldo por integrante
+        forma: tabla
+        columnas:
+          nombre:              {tipo: texto}
+          ci:                  {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          edad_a_la_solicitud: {tipo: numero}
+          mayor_18:            {tipo: booleano}
+          hln:                 {tipo: booleano}
+          negativo:            {tipo: booleano}
+          consulta_actividad:  {tipo: booleano}
+
+  bps_hln:
+    nombre: Historia Laboral Nominada
+    nivel: socio
+    orden: 41
+    aporta: socio
+    versionable: true
+    campos:
+      emision:
+        etiqueta: Datos de emisión
+        forma: tabla
+        columnas:
+          nombre:             {tipo: texto}
+          ci:                 {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          emitida:            {tipo: fecha}
+          periodo:            {tipo: texto}
+          periodo_desde:      {tipo: fecha}
+          periodo_hasta:      {tipo: fecha}
+          hojas:              {tipo: texto}
+          codigo_verificador: {tipo: texto}
+          # Sin esto, el dato decia "12 de 12, todas numeradas" mientras el
+          # hallazgo decia que la 12/12 vino movida e ilegible: un evaluador
+          # que solo lee datos concluia `cumple`. Entrada de S17.
+          hojas_ilegibles:    {tipo: lista}
+      vinculos:
+        etiqueta: Vínculos laborales
+        forma: tabla
+        columnas:
+          ci:                {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          empresa:           {tipo: texto}
+          # S21 dice «la actividad se valida por RUC, no por el nombre del
+          # recibo». Pero el BPS escribe 14 dígitos (`00213054160019`) y los
+          # recibos 12 (`212472100013`): de 26 contribuyentes que coinciden
+          # numéricamente con un RUC de recibo, sólo 3 coinciden como string.
+          # **Se comparan por los últimos 12 dígitos**, no por igualdad.
+          contribuyente:     {tipo: texto, formato: "14 dígitos: el RUC con el prefijo 00 del BPS; se compara con `ruc` por los últimos 12"}
+          vinculo_funcional: {tipo: texto}
+          alta:              {tipo: fecha}
+          egreso:            {tipo: fecha}
+          # El N° de Empresa del BPS, distinto del contribuyente. El cruce util
+          # es por contribuyente, asi que esta es de valor bajo: va porque no
+          # cuesta nada y el documento la imprime.
+          empresa_bps: {tipo: texto}
+          sin_egreso:        {tipo: booleano}
+          nombre:            {tipo: texto}
+      aportes:
+        etiqueta: Aportes del período de estudio
+        forma: tabla
+        columnas:
+          ci:        {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          mes:       {tipo: texto, formato: "AAAA-MM"}
+          empresa:   {tipo: texto}
+          imponible: {tipo: moneda}
+          concepto:  {tipo: texto}
+      situacion:
+        etiqueta: Situación en BPS
+        forma: tabla
+        columnas:
+          ci:                   {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          socio_cooperativista: {tipo: booleano}
+          empresa_abierta:      {tipo: booleano}
+          nota:                 {tipo: texto}
+
+  bps_negativo:
+    nombre: Negativo de Actividad
+    nivel: socio
+    orden: 42
+    aporta: socio
+    versionable: true
+    campos:
+      negativo:
+        etiqueta: Negativos presentados
+        forma: tabla
+        columnas:
+          nombre:                       {tipo: texto}
+          ci:                           {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          emitido:                      {tipo: fecha}
+          mes_emision:                  {tipo: texto, formato: "AAAA-MM"}
+          sin_actividad:                {tipo: booleano}
+          leyenda_no_cumple_requisitos: {tipo: booleano}
+          # «Disponible hasta» del propio documento: acota hasta cuando la
+          # analista puede comprobar el codigo verificador en bps.gub.uy.
+          verificable_hasta: {tipo: fecha}
+          codigo_verificador:           {tipo: texto}
+
+  bps_consulta_actividad:
+    alias: bps_consulta
+    nombre: Consulta de Actividad
+    nivel: socio
+    orden: 43
+    aporta: socio
+    versionable: true
+    campos:
+      consulta:
+        etiqueta: Consultas presentadas
+        forma: tabla
+        columnas:
+          nombre:                  {tipo: texto}
+          ci:                      {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          emitido:                 {tipo: fecha}
+          actividades_registradas: {tipo: numero}
+          vinculo_sin_egreso:      {tipo: booleano}
+          codigo_verificador:      {tipo: texto}
+
+  recibos:
+    nombre: Recibos de ingresos
+    nivel: socio
+    orden: 50
+    aporta: socio
+    versionable: true
+    campos:
+      nominal:
+        etiqueta: Importes por mes y perceptor
+        forma: tabla
+        columnas:
+          ci:             {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          nombre:         {tipo: texto}
+          mes:            {tipo: texto, formato: "AAAA-MM"}
+          empleador:      {tipo: texto}
+          # 12 o 14 dígitos, porque los recibos usan las dos formas: el RUC de
+          # DGI tiene 12 y el número de contribuyente del BPS es el mismo con el
+          # prefijo `00`. Medido: de los 82 valores de 14 dígitos del corpus, 23
+          # son exactamente `00` + un valor de 12 que también aparece suelto.
+          # Se admiten las dos y NO se traduce —traducir es donde se cuela el
+          # error, como pasó con `periodo`—; la comparación de S21 es por los
+          # últimos 12, igual que en `bps_hln.vinculos.contribuyente`.
+          ruc:            {tipo: texto, formato: "12 o 14 dígitos, sin puntos ni guiones", regla: "como lo imprime el documento; se compara por los últimos 12"}
+          concepto:       {tipo: texto}
+          nominal:        {tipo: moneda}
+          descuentos:     {tipo: numero}
+          fecha_pago:     {tipo: fecha}
+          imponible_cess: {tipo: moneda}
+          sueldo_basico:  {tipo: moneda}
+          jornales:       {tipo: numero}
+          liquido:        {tipo: moneda}
+          # Lo gravado para aportes jubilatorios. **No** se declara el «Monto
+          # Imponible IRPF», que en algunos recibos es muy distinto: es la base
+          # para calcular el impuesto, y lo que el calculador resta es el IRPF
+          # efectivamente descontado, que viene en `rubros`. El cálculo del
+          # subsidio está fuera del alcance de este catálogo (ver `alcance`).
+          # Lo propuso un extractor del socio 61 y se decidió no agregarlo.
+          gravado:        {tipo: moneda}
+          organismo:      {tipo: texto}
+          rubros:         {tipo: lista}
+      actividad:
+        etiqueta: Actividad de cada perceptor
+        forma: tabla
+        columnas:
+          ci:               {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          empleador:        {tipo: texto}
+          ruc:              {tipo: texto, formato: "12 o 14 dígitos, sin puntos ni guiones", regla: "como lo imprime el documento; se compara por los últimos 12"}
+          # 31 cargos laborales distintos en 31 fichas (`Cajera`, `CHOFER A3`,
+          # `Peón Gral. Cocina`). Texto libre, igual que `f21.ingresos.categoria`.
+          cargo:            {tipo: texto}
+          liquidacion:      {tipo: texto}
+          variable:         {tipo: booleano}
+          # El periodo de amparo del seguro de desempleo. Hoy queda dentro de
+          # `texto`, que es prosa: un evaluador determinista no lo puede leer,
+          # y S23 lo necesita para decidir si los meses caen en la ventana.
+          periodo_amparo_desde: {tipo: fecha}
+          periodo_amparo_hasta: {tipo: fecha}
+          condicion:        {tipo: texto}
+          prestacion:       {tipo: texto}
+          # A DIFERENCIA de `f21.ingresos.frecuencia`, ésta queda abierta a
+          # propósito. La bifurcación de S23 —3 recibos o 6— se lee de `variable`
+          # y `jornalero`, que son booleanos; acá el extractor describe la
+          # modalidad real, y hay un caso —«quincenal con liquidación mensual
+          # acumulada»— cuya aclaración S23 trata aparte y se perdería al
+          # canonizar.
+          frecuencia:       {tipo: texto}
+          recibos_exigidos: {tipo: numero}
+          nombre:           {tipo: texto}
+          bps:              {tipo: texto}
+          sector:           {tipo: texto}
+          remuneracion:     {tipo: texto}
+          actividad:        {tipo: texto}
+          tipo:             {tipo: texto}
+          modalidad:        {tipo: texto}
+          sueldo_basico:    {tipo: moneda}
+          jornalero:        {tipo: booleano}
+          texto:            {tipo: texto}
+          fecha_ingreso:    {tipo: fecha}
+          fecha_egreso:     {tipo: fecha}
+      conceptos:
+        etiqueta: Conceptos por recibo
+        forma: tabla
+        columnas:
+          ci:                 {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          mes:                {tipo: texto, formato: "AAAA-MM"}
+          mes_completo:       {tipo: booleano}
+          aguinaldo:          {tipo: booleano}
+          salario_vacacional: {tipo: booleano}
+          rubros:             {tipo: lista}
+          empleador:          {tipo: texto}
+          licencia:           {tipo: booleano}
+          dias_trabajados:    {tipo: numero}
+      comprobante:
+        etiqueta: Validez del comprobante
+        forma: tabla
+        columnas:
+          ci:                            {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          mes:                           {tipo: texto, formato: "AAAA-MM"}
+          emisor:                        {tipo: texto}
+          tipo:                          {tipo: texto}
+          discrimina_descuentos_legales: {tipo: booleano}
+          discrimina_haberes:            {tipo: booleano}
+          discrimina_basico:             {tipo: booleano}
+          discrimina_partidas:           {tipo: booleano}
+          ticket_abitab_o_redpagos:      {tipo: booleano}
+          captura_de_transferencia:      {tipo: booleano}
+          # Un recibo con marca de agua «Pendiente de firma» y el renglon FIRMA
+          # vacio no es un recibo emitido. Pasaba a texto libre del hallazgo, que
+          # ningun evaluador determinista puede leer.
+          firmado: {tipo: booleano}
+      meses:
+        etiqueta: Meses presentados
+        forma: lista
+        item_tipo: texto
+        item_formato: "AAAA-MM"
+        ayuda: >
+          Entrada de S18, S20 y S23 — los tres controles que cuentan meses
+          consecutivos. Medido: los 117 ítems del corpus ya usan `AAAA-MM`, pero
+          la lista no declaraba ni el tipo de ítem; sin eso, contar meses
+          consecutivos depende de que todos hayan elegido la misma convención.
+
+  certificado_contador:
+    nombre: Certificado de Contador
+    nivel: socio
+    orden: 51
+    aporta: socio
+    versionable: true
+    campos:
+      certificado:
+        etiqueta: Certificado
+        forma: pares
+        columnas:
+          contador:                 {tipo: texto}
+          cjppu:                    {tipo: texto}
+          timbre_profesional:       {tipo: booleano}
+          fecha:                    {tipo: fecha}
+          periodo_certificado:      {tipo: texto}
+          ingreso_mensual_promedio: {tipo: moneda}
+          declara_sin_ingresos:     {tipo: booleano}
+
+  declaracion_informales:
+    nombre: DJ de Ingresos Informales
+    nivel: socio
+    orden: 52
+    aporta: socio
+    versionable: true
+    campos:
+      encabezado:
+        etiqueta: Encabezado
+        forma: pares
+        columnas:
+          formulario:      {tipo: texto}
+          fecha:           {tipo: fecha}
+          cooperativa:     {tipo: texto}
+          numero_registro: {tipo: texto}
+          socio_titular:   {tipo: texto}
+          numero_socio:    {tipo: numero}
+          pmv:             {tipo: texto}
+      declarante:
+        etiqueta: Declarante
+        forma: pares
+        columnas:
+          nombre:                 {tipo: texto}
+          ci:                     {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          domicilio_declarado:    {tipo: texto}
+          parentesco_con_titular: {tipo: texto}
+          integra_nucleo:         {tipo: booleano}
+          firmada:                {tipo: booleano}
+          aclaracion:             {tipo: texto}
+      ingreso_declarado:
+        etiqueta: Ingreso declarado
+        forma: pares
+        columnas:
+          concepto:   {tipo: texto}
+          importe:    {tipo: moneda}
+          # El mismo canon que `f21.ingresos`: S27 cruza monto y concepto contra
+          # el F21, y si cada documento escribe la frecuencia a su manera el
+          # cruce deja de ser un join y pasa a ser una traducción.
+          frecuencia: {tipo: texto, valores: [mensual, quincenal, semanal, bimensual, jornal, otro]}
+          moneda:     {tipo: texto, valores: [pesos, dolares, unidades_indexadas, otro]}
+          aproximado: {tipo: booleano}
+      formato:
+        etiqueta: Formato
+        forma: pares
+        columnas:
+          formulario_oficial_anv: {tipo: booleano}
+          incluye_articulo_239:   {tipo: booleano}
+          alterado:               {tipo: booleano}
+      firmas:
+        etiqueta: Firmas
+        forma: tabla
+        # El formulario oficial trae, al pie, el aval de Presidente y Secretario,
+        # y hasta ahora no habia donde transcribirlo.
+        #
+        # OJO con la tension, que es para una analista y no para un agente: el
+        # criterio de S27 dice que «la firma es de quien percibe el ingreso
+        # UNICAMENTE», y el papel real trae tambien las dos firmas de las
+        # autoridades. Esta tabla transcribe lo que el documento tiene; que eso
+        # cumpla o no el criterio no lo decide el diccionario.
+        columnas:
+          rol:        {tipo: texto, valores: [declarante, presidente, secretario, otro]}
+          aclaracion: {tipo: texto}
+          firmada:    {tipo: booleano}
+
+  declaracion_pension_alimenticia:
+    nombre: DJ por Pensión Alimenticia
+    nivel: socio
+    orden: 52.5
+    aporta: socio
+    versionable: true
+    nota: >
+      Dos socios de un mismo paquete la presentaron y el clasificador la dejó
+      como `documento_desconocido` las dos veces: el recaudo existe y el
+      diccionario no lo declaraba. Es una declaración jurada de un ingreso que
+      se percibe sin recibo, como la de informales, pero por una causa distinta
+      —una cuota alimentaria— y eso cambia qué respaldo corresponde pedir.
+    campos:
+      encabezado:
+        etiqueta: Encabezado
+        forma: pares
+        columnas:
+          formulario:       {tipo: texto}
+          fecha:            {tipo: fecha}
+          cooperativa:      {tipo: texto}
+          numero_socio:     {tipo: numero}
+          socio_titular:    {tipo: texto}
+      declarante:
+        etiqueta: Quién declara
+        forma: pares
+        columnas:
+          nombre:                  {tipo: texto}
+          ci:                      {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          parentesco_con_titular:  {tipo: texto}
+          integra_nucleo:          {tipo: booleano}
+          firmada:                 {tipo: booleano}
+      ingreso_declarado:
+        etiqueta: Lo que declara percibir
+        forma: pares
+        columnas:
+          concepto:   {tipo: texto}
+          importe:    {tipo: moneda}
+          # El mismo canon que `f21.ingresos` y que la DJ de informales: si cada
+          # documento escribe la frecuencia a su manera, el cruce contra el F21
+          # deja de ser un join.
+          frecuencia: {tipo: texto, valores: [mensual, quincenal, semanal, bimensual, jornal, otro]}
+          moneda:     {tipo: texto, valores: [pesos, dolares, unidades_indexadas, otro]}
+          aproximado: {tipo: booleano}
+          # Quién paga la cuota, si el documento lo dice. No es lo mismo que el
+          # declarante: acá va el obligado al pago.
+          obligado:   {tipo: texto}
+          # Si hay sentencia o convenio homologado, el documento suele citarlo.
+          respaldo_judicial: {tipo: texto}
+      firmas:
+        etiqueta: Firmas
+        forma: tabla
+        columnas:
+          rol:        {tipo: texto, valores: [declarante, presidente, secretario, otro]}
+          aclaracion: {tipo: texto}
+          firmada:    {tipo: booleano}
+
+  servicios:
+    nombre: Recibos de servicios
+    nivel: socio
+    orden: 53
+    aporta: socio
+    versionable: true
+    nota: >
+      UTE y OSE obligatorios; ANTEL y telefonía móvil no.
+
+      **`telefonia` es ANTEL en todas sus formas**: línea fija, internet y cada
+      línea móvil. Va una fila por `cuenta`, no una por tipo de servicio. `otro`
+      queda para un servicio que no es UTE, OSE ni ANTEL —un DIRECTV, por
+      ejemplo—. Está dicho porque un extractor puso el internet de ANTEL en
+      `otro` y las líneas móviles en `telefonia`: el F21 declara **un solo**
+      renglón de telefonía, así que repartir ANTEL entre dos categorías rompe el
+      cruce de S28 contra ese renglón.
+    campos:
+      facturas:
+        etiqueta: Facturas presentadas
+        forma: tabla
+        columnas:
+          # El vocabulario es el de `f21.egresos` (ute, ose, telefonia) a proposito:
+          # S28 pide que «los montos sean coherentes con los egresos del F21», y con
+          # los mismos tokens eso es un join en vez de una traduccion a ojo.
+          # `otro` es para lo que no es ninguno de los tres (DIRECTV).
+          # Medido antes de normalizar: 12 grafias, y 3 fichas que escribian
+          # `ute`/`ose` en minuscula no tenian NINGUNA fila `UTE`/`OSE` — S28 las
+          # habria observado por faltar los dos servicios obligatorios.
+          servicio: {tipo: texto, valores: [ute, ose, telefonia, otro]}
+          # A qué mes pertenece una factura cuyo período cruza dos. Medido sobre
+          # el corpus: `mes` es el mes de EMISIÓN en 306 de 362, y cuando el
+          # período cruza dos meses coincide con el de CIERRE en 226 de 234.
+          # Declarar sólo el formato no alcanzaba: una extracción con haiku puso
+          # el de inicio, y S28 —que cuenta meses consecutivos— habría concluido
+          # distinto sin que nadie leyera mal nada.
+          # Medido sobre las 237 facturas del corpus cuyo período cruza dos
+          # meses, hay TRES convenciones conviviendo:
+          #
+          #   226  el mes de la fecha de CIERRE   (`06/07 a 06/08` -> 2026-08)
+          #     8  el mes de INICIO, en tres fichas de P3: un ciclo de OSE
+          #        que arranca el 7 de julio y cierra el 5 de agosto se declaró
+          #        julio, que es el mes donde está el consumo
+          #     3  el mes de EMISIÓN, en P14: UTE factura en agosto el ciclo
+          #        de julio y se declaró agosto
+          #
+          # La regla queda en el cierre porque es la mayoría y porque es la única
+          # mecánica: no hay que decidir dónde está «la mayor parte» del consumo.
+          #
+          # **Y no es cosmético.** S28 cuenta los últimos 3 meses cerrados antes de
+          # la solicitud. Con la solicitud del 28/10/2026 de P3, la
+          # convención de inicio da jul-ago-set y la de cierre da ago-set-oct, y
+          # octubre todavía no estaba cerrado. Las fichas ya evaluadas NO se
+          # renumeraron por eso: cambiarlas cambiaría el veredicto de S28 sin que
+          # nadie mirara una página. Es una pregunta para la analista.
+          mes:            {tipo: texto, formato: "AAAA-MM", regla: "el mes de la fecha de cierre del período que declara la factura; si la factura no declara período, el mes de emisión. Dentro de un mismo servicio de un socio los meses tienen que quedar consecutivos y uno por factura: si te da un salto o un repetido, decilo, no lo ajustes"}
+          factura:        {tipo: texto}
+          emitido:        {tipo: fecha}
+          # El criterio de S28 exige que sea la factura y no el detalle de
+          # consumo, y no habia donde anotarlo: quedo en revision humana en 30
+          # de 47 fichas. false = es un detalle de consumo.
+          es_factura:     {tipo: booleano}
+          # Tres formatos convivían en el corpus: con « - », con «-» pegado y
+          # «MES AAAA». Se declara uno. S28 cuenta por `mes`, no por acá.
+          # SIN formato declarado, y es a propósito. Se declaró
+          # "DD/MM/AAAA - DD/MM/AAAA" y 261 de las 344 facturas del corpus no lo
+          # cumplen: UTE escribe «AGOSTO 2026» y OSE «28/06/2026 a 28/07/2026».
+          # Declarar una convención que los documentos no usan es peor que no
+          # declarar ninguna: obliga a traducir, y la traducción se puede
+          # equivocar. `periodo` es evidencia —se transcribe como la factura lo
+          # imprime— y la respuesta canónica la da `mes`, que sí está normalizado
+          # y es por donde S28 cuenta los meses consecutivos.
+          periodo:        {tipo: texto, regla: "tal cual lo imprime la factura, sin traducir"}
+          # La multa que la factura del mes cobra por el atraso. Distinta de
+          # `deuda_anterior`: hoy se esconde dentro de `importe` e infla el
+          # promedio del servicio sin que nadie lo vea.
+          recargos_mora: {tipo: moneda}
+          importe:        {tipo: moneda}
+          duplicado:      {tipo: booleano}
+          cuenta:         {tipo: texto}
+          importe_total:  {tipo: moneda}
+          cargos_del_mes: {tipo: moneda}
+          # Lo que la factura dice que se debe de antes, **esté rotulado o no**.
+          # UTE lo trae como renglón; OSE lo escribe como leyenda («ATENCIÓN: Ud.
+          # mantiene facturas impagas por $937,00») y dos extractores resolvieron
+          # distinto el mismo caso: uno lo cargó, el otro lo dejó en prosa porque
+          # «no hay un campo claro en el formato OSE». Va acá en los dos casos:
+          # la morosidad del socio pesa, y un dato que vive sólo en el texto de
+          # un hallazgo no lo lee ningún evaluador.
+          deuda_anterior: {tipo: moneda, ayuda: "El importe adeudado de períodos anteriores que la propia factura declara, venga como renglón o como leyenda de aviso."}
+          vence:          {tipo: fecha}
+      titularidad:
+        etiqueta: Titularidad por servicio
+        forma: tabla
+        columnas:
+          # S29 controla que el titular del servicio integre el nucleo.
+          servicio: {tipo: texto, valores: [ute, ose, telefonia, otro]}
+          cuenta:         {tipo: texto}
+          titular:        {tipo: texto}
+          ci:             {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          integra_nucleo: {tipo: booleano}
+          domicilio:      {tipo: texto}
+      promedios:
+        etiqueta: Promedio por servicio
+        forma: tabla
+        columnas:
+          servicio: {tipo: texto, valores: [ute, ose, telefonia, otro]}
+          # Sin esto, dos líneas de ANTEL del mismo titular caen en una sola fila
+          # `telefonia` y el promedio mezcla las dos. Pasó en el socio 38 de
+          # P8 —dos contratos de móvil, tres facturas cada uno— y el
+          # extractor tuvo que explicarlo en `motivo_baja` en vez de poder
+          # escribirlo. Una fila por cuenta; `cuenta` vacía cuando hay una sola.
+          cuenta:   {tipo: texto}
+          promedio: {tipo: moneda}
+          meses:    {tipo: numero}
+
+  comprobante_tramite_mvot:
+    nombre: Comprobante de trámite de padrón ante el MVOT
+    nivel: socio
+    orden: 54
+    aporta: socio
+    versionable: true
+    subsana: f21
+    nota: >
+      Acredita que el socio inició la actualización del padrón social. Subsana la
+      diferencia de padrón de S10 y el retiro de un integrante de S11. No es el
+      mismo trámite que el de regularización de la cooperativa, que subsana C04.
+    campos:
+      comprobante:
+        etiqueta: Comprobante
+        forma: pares
+        columnas:
+          organismo:  {tipo: texto}
+          fecha:      {tipo: fecha}
+          tramite:    {tipo: texto}
+          integrante: {tipo: texto}
+          ci:         {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+
+  constancia_regularizacion_mvot:
+    nombre: Constancia de regularización en trámite ante el MVOT
+    nivel: cooperativa
+    orden: 13
+    aporta: cooperativa
+    versionable: true
+    subsana: certificado_regularidad
+    nota: >
+      Acredita que la cooperativa inició la regularización ante el MVOT. Permite
+      continuar con el análisis de los socios mientras se tramita, aunque el
+      subsidio no se pueda cargar hasta que impacte en GAPEV. Es un trámite
+      distinto del de padrón social del socio, que subsana el F21.
+    campos:
+      constancia:
+        etiqueta: Constancia
+        forma: pares
+        columnas:
+          organismo:    {tipo: texto}
+          fecha:        {tipo: fecha}
+          tramite:      {tipo: texto}
+          cooperativa:  {tipo: texto}
+          numero:       {tipo: texto}
+
+  comprobante_agenda_cedula:
+    nombre: Comprobante de agenda para la cédula
+    nivel: socio
+    orden: 55
+    aporta: socio
+    versionable: true
+    subsana: cedulas
+    campos:
+      agenda:
+        etiqueta: Agenda
+        forma: pares
+        columnas:
+          nombre:          {tipo: texto}
+          ci:              {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          fecha_reservada: {tipo: fecha}
+          oficina:         {tipo: texto}
+
+  ninguno:
+    nombre: Datos de otros sistemas
+    nivel: ambos
+    sin_paginas: true
+    orden: 90
+    aporta: analista
+    versionable: false
+    nota: >
+      Controles que se resuelven íntegramente contra SIGB o GAPEV, sin documento que
+      la cooperativa envíe.
+    campos: {}

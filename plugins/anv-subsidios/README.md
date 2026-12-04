@@ -1,0 +1,124 @@
+# ANV — Subsidio a la cuota
+
+Análisis documental de los recaudos que mandan las cooperativas de vivienda para el
+subsidio a la cuota: extrae los datos de cada documento, resuelve los controles del
+catálogo y deja armado el papel de trabajo que revisa el analista.
+
+**El plugin propone; el analista decide.** Nada se manda a la cooperativa sin que una
+persona lo haya mirado.
+
+## Qué trae
+
+| | |
+|---|---|
+| `catalogo/` | `documentos.yml` (qué documentos hay, qué campos y de qué tipo) y `controles.yml` (los 55 controles, C01–C25 y S01–S30, con criterio y texto de observación) |
+| `esquema/` | el esquema de la ficha y sus migraciones |
+| `herramientas/` | preparar y mirar el paquete (`preparar-paquete.py`, `estado-paquete.py`, `render-pdfs.py`), fundir lo que escriben los agentes (`fusionar-manifiesto.py`, `fusionar-extraido.py`), chequear (`validar.py`, `cobertura-datos.py`, `normalizar-vocabulario.py`, `migrar.py`) y el visor (`generar-ficha.py` + `plantilla.html`, `abrir-paquete.py`) |
+| `protocolo.md` | las reglas que lee cada agente antes de abrir un documento |
+| `referencia/` | la forma de la ficha, el criterio de confianza, y un ejemplo real anonimizado |
+| `skills/`, `agents/` | las tres skills, y un agente por etapa: `clasificador`, `extractor`, `evaluador` |
+
+El catálogo **viaja con el plugin**: ajustar un criterio es publicar una versión nueva,
+y los analistas la reciben con `claude plugin update`. Así nadie trabaja con criterios
+distintos sin enterarse.
+
+## Cómo se usa
+
+Sobre la carpeta de un paquete:
+
+```
+casos/<AÑO-MES>/<COOPERATIVA (DEPARTAMENTO)>/
+├── db/            las fichas: cooperativa.json, socio-NN.json
+├── index.html     el visor que abre el analista
+├── DOCS/          recaudos de la cooperativa
+└── <NN>/          las páginas de cada socio
+```
+
+Pedile a Claude *"revisá el socio 43 de este paquete"* y la skill `revisar-socio`
+delega en el subagente, que lee los documentos y escribe `db/socio-43.json`.
+
+### El paquete entero, en tres etapas
+
+Un socio suelto lo hace un agente. Un paquete de 285 páginas, no: leer una página con
+visión cuesta del orden de 3,4k tokens, así que el trabajo se reparte y va en tres
+etapas, **clasificar → extraer → evaluar**. Nada que pueda decidir un script llega a un
+agente: el estado sale del disco, el ruteo de modelos sale de la tabla `modelos` del
+diccionario, y el andamiaje de las fichas lo ponen los fusionadores.
+
+```bash
+python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar
+python "<plugin>/herramientas/estado-paquete.py"   "<paquete>"   # qué falta, siempre
+#   clasificar: un agente POR UNIDAD -> db/manifiesto/<unidad>.json
+python "<plugin>/herramientas/fusionar-manifiesto.py" "<paquete>" --aplicar
+#   extraer: un agente por (unidad x modelo) -> db/extraido/<unidad>/<modelo>.json
+python "<plugin>/herramientas/fusionar-extraido.py"   "<paquete>" --aplicar
+python "<plugin>/herramientas/cobertura-datos.py"     "<paquete>" --detalle
+```
+
+`estado-paquete.py` es el único lugar que decide qué sigue, y lo deriva del disco: si se
+corta la sesión, el progreso no se pierde. `cobertura-datos.py` es la compuerta antes de
+evaluar — dice si los datos extraídos alcanzan para resolver los controles, y distingue
+el hueco real de la ausencia, que es una respuesta.
+
+**La evaluación no vuelve a abrir un documento**: lee la ficha. Eso la hace un orden de
+magnitud más barata —unos 20k tokens por socio contra 200k de la extracción— y hace que
+un control que sale mal sea casi siempre un dato que no se guardó, no un razonamiento.
+
+Antes de que llegue un agente, `preevaluar.py` resuelve lo que no necesita criterio: lo
+que el régimen excluye, lo que compara contra una versión que no existe, y lo que depende
+de un dato de GAPEV que la analista todavía no cargó. Son 13 de los 25 controles del
+cabezal y 7 de los 30 de cada socio, sin gastar un token.
+
+Y `fusionar-evaluado.py` deriva del catálogo y de la ficha lo que no es juicio —`efecto`,
+`decide`, `confianza` y `evaluado_en`—, en vez de pedírselo al agente: medido sobre el
+corpus, los agentes de una sola pasada calculaban `confianza` a mano y la erraban en la
+mitad de los controles, casi siempre hacia arriba.
+
+Después, el visor:
+
+```bash
+python "<plugin>/herramientas/generar-ficha.py" "<paquete>"
+python "<plugin>/herramientas/abrir-paquete.py" "<paquete>"
+```
+
+**Abrilo con `abrir-paquete.py`, no con doble clic.** Con doble clic la página queda en
+`file://` y ahí Chrome no habilita la API de archivos: el visor no puede escribir en
+`db/` y termina descargando cada ficha a la carpeta de Descargas, preguntando el
+destino cada vez. Servido desde localhost, la analista señala la carpeta `db` una sola
+vez y después cada ficha se guarda sola. El servidor escucha sólo en 127.0.0.1.
+
+Si se le pasa una carpeta que contiene **varios paquetes**, los sirve todos desde un
+mismo puerto y muestra un índice:
+
+```bash
+python "<plugin>/herramientas/abrir-paquete.py" casos
+```
+
+Un servidor por paquete obligaría a una terminal y un puerto por cada uno.
+
+Si igual se abre como archivo local, el visor lo dice en un cartel en vez de fallar en
+silencio. Y si al guardar se le señala la carpeta `db` de **otro** paquete —un error de
+un clic cuando hay varios abiertos—, lo detecta comparando las fichas que ya hay ahí,
+no escribe nada y explica cuál es cuál.
+
+## Datos personales
+
+Los paquetes traen cédulas, sueldos, domicilios y composición familiar de gente
+identificable. **No salen del disco del analista.** Para mostrar un caso fuera —un
+ejemplo, una consulta— está `generar-ficha.py --anonimizar`, que enmascara cédulas,
+RUC, mails, nombres, empleadores y domicilios, también dentro del texto libre.
+
+El ejemplo que viaja en `referencia/ejemplo-socio.json` pasó por ahí: es un caso real
+con todo lo identificante reemplazado.
+
+## Verificar
+
+```bash
+claude plugin validate --strict <ruta del plugin>
+claude plugin details anv-subsidios
+python "<plugin>/herramientas/validar.py" --estricto "<paquete>/db/"*.json
+```
+
+El validador exige el vocabulario del diccionario con `--estricto`: una ficha nueva
+tiene que pasarlo. También avisa cuando una ficha quedó en una versión de esquema
+anterior a la vigente, o cuando el catálogo tiene controles que esa ficha no evaluó.
