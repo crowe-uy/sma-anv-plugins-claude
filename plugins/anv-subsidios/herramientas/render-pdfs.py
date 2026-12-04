@@ -72,6 +72,15 @@ def main(raiz):
     raiz = pathlib.Path(raiz)
     total_pdf = total_jpg = total_limpios = 0
     for pdf in sorted(raiz.rglob("*.pdf")):
+        # `db/` no es area de lectura: ahi viven las fichas y el padron de GAPEV
+        # apartado, que entra al analisis por otro camino. Era el unico script del
+        # pipeline sin esta exclusion —los otros cuatro contadores la tienen— y
+        # `CLAUDE.md` documenta correrlo suelto, asi que sin esto un
+        # `render-pdfs.py "<paquete>"` despues del apartado volvia a abrir el PDF
+        # del padron.
+        rel = pdf.relative_to(raiz).as_posix()
+        if rel.startswith("db/") or "/db/" in rel:
+            continue
         # Un PDF dentro de PDFsORI ya tiene sus jpg en la carpeta de arriba.
         destino = pdf.parent.parent if pdf.parent.name == "PDFsORI" else pdf.parent
         ya = (list(destino.glob(pdf.stem + "-*.jpg"))

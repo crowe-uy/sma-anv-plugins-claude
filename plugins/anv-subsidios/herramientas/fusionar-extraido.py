@@ -143,7 +143,23 @@ def andamiaje(unidad, paquete, raiz):
 
 
 def fundir(unidad, fragmentos, paquete, raiz):
-    """(ficha, choques). Un documento lo escribe un solo grupo."""
+    """(ficha, choques). Un documento lo escribe un solo fragmento.
+
+    Lo que un fragmento trae y a la ficha NO pasa, dicho para que no se lea como
+    un descuido —es la clase de cosa que se pierde en silencio—:
+
+    - `diferidos` y `modelo_usado` son estado de PROCESO, no de la ficha, y una
+      unidad tiene dos fragmentos con `modelo_usado` distinto. Los leen de los
+      fragmentos quien los necesita: `estado-paquete.py` para saber si falta la
+      pasada cara, y `derivar-manifiesto.py` para saber quien leyo cada archivo.
+    - `sin_clasificar` y `avisos` van al `db/manifiesto.json` que deriva
+      `derivar-manifiesto.py`, que es de donde los lee `informe-paquete.py`.
+      Duplicarlos en la ficha seria tener dos verdades sobre lo mismo.
+
+    Si algun dia la ficha tiene que valerse sin los fragmentos, esto es lo que
+    hay que mudar — y entonces hay que mudarlo, no agregarlo: el que lo lea tiene
+    que seguir encontrandolo en un solo lugar.
+    """
     ficha = andamiaje(unidad, paquete, raiz)
     de_quien = {}
     choques = []
@@ -213,8 +229,29 @@ def main():
 
     fallos = 0
     for d in unidades:
-        frags = [(p.stem, json.loads(p.read_text(encoding="utf-8")))
-                 for p in sorted(d.glob("*.json"))]
+        frags, malos = [], []
+        for p_f in sorted(d.glob("*.json")):
+            try:
+                cont = json.loads(p_f.read_text(encoding="utf-8"))
+            except ValueError as e:
+                malos.append(f"{p_f.name}: no es JSON válido ({e})")
+                continue
+            # Un fragmento mal formado no puede voltear la fusión de los otros
+            # nueve. Pasó: un agente escribió la lista de documentos pelada, sin
+            # el objeto que la envuelve, y el fusionador se caía con
+            # AttributeError en vez de decir qué unidad había que rehacer.
+            if not isinstance(cont, dict) or not isinstance(cont.get("documentos"), dict):
+                forma = type(cont).__name__ if not isinstance(cont, dict) else "objeto sin `documentos`"
+                malos.append(f"{p_f.name}: MAL FORMADO — es un {forma}. "
+                             f"Hay que volver a leer esa unidad.")
+                continue
+            frags.append((p_f.stem, cont))
+        if malos:
+            print(f"    {d.name}: fragmento(s) que no se pueden fundir")
+            for m in malos:
+                print(f"        {m}")
+            fallos += 1
+            continue
         if not frags:
             continue
         ficha, choques = fundir(d.name, frags, paquete, raiz)
@@ -222,7 +259,9 @@ def main():
             print(f"    {d.name}: DOS GRUPOS escribieron el mismo documento")
             for c in choques:
                 print(f"        {c}")
-            print("        Es un bug del clasificador: los grupos se arman por tipo.")
+            print("        Se difiere el DOCUMENTO, no la página: si una página de")
+            print("        un tipo se difiere, el tipo entero se difiere. Dos")
+            print("        fragmentos no pueden escribir el mismo documento.")
             fallos += 1
             continue
         puestos, tenian, faltan = poner_hash(ficha, raiz)

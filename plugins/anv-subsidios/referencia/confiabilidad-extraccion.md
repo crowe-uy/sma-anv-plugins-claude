@@ -76,9 +76,10 @@ celular y actas manuscritas.
 El modelo lo estima al extraer, y se ajusta con señales que no dependen del modelo:
 
 - **Naturaleza del documento** — un PDF digital con capa de texto parte de confianza
-  alta; una foto de celular de un acta manuscrita parte baja. El clasificador ya
-  marca `digital | escaneado | manuscrito`, y ese tag sirve para esto además de para
-  rutear el modelo.
+  alta; una foto de celular de un acta manuscrita parte baja. El lector marca
+  `digital | escaneado | manuscrito` mirando la página que ya tiene abierta, y ese
+  tag sirve para tres cosas: esto, disparar la regla de corroboración de
+  manuscritos, y decidir si el documento lo lee él o lo difiere al modelo caro.
 - **Legibilidad del recorte** — resolución, contraste, si el campo quedó cortado.
 - **Ambigüedad del campo** — un importe con dígitos dudosos, una firma que puede o no
   estar, una fecha parcialmente tapada.

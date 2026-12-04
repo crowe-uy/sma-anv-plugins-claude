@@ -2,7 +2,7 @@
 name: analizar-paquete
 description: >-
   Analiza un paquete de subsidio entero de la ANV, de punta a punta — prepara los documentos,
-  clasifica las páginas, extrae los datos, resuelve los controles y deja el visor armado.
+  lee y nombra las páginas, extrae los datos, resuelve los controles y deja el visor armado.
   Usala cuando pidan "analizá el paquete X", "revisá esta cooperativa entera", "procesá
   P8" o le den una carpeta de paquete sin decir qué hacer con ella. Es reanudable: si
   se corta, volver a invocarla retoma donde estaba.
@@ -99,12 +99,19 @@ Si una tanda parece colgada, la respuesta no es sondear: es esperar la
 notificación. Si de verdad se cortó, la próxima invocación de la skill lo ve en
 el disco y relanza sólo lo que falta.
 
-## El trabajo va en tres etapas
+## El trabajo va en dos etapas
 
-**Clasificar → extraer → evaluar**, y la frontera entre ellas es el punto del diseño:
-clasificar dice qué es cada página, extraer escribe lo que dicen los documentos, evaluar
-resuelve los controles leyendo esos datos **sin volver a abrir una página**. Si un control
-sale mal, casi siempre es porque un dato no se guardó, no porque alguien razonara mal.
+**Leer → evaluar**, y la frontera entre ellas es el punto del diseño: leer dice qué es cada
+página y escribe lo que dicen los documentos, evaluar resuelve los controles leyendo esos
+datos **sin volver a abrir una página**. Si un control sale mal, casi siempre es porque un
+dato no se guardó, no porque alguien razonara mal.
+
+Eran tres. La primera era clasificar, una pasada propia que sólo reconocía formularios para
+decidir con qué modelo leerlos después, y se fundió con la segunda: era mirar cada página
+dos veces con visión —el clasificador recibía los `.jpg`, no los PDF, así que era visión
+por construcción— para producir un ruteo medido en 91,7% sonnet y 6,6% opus, que la pasada
+siguiente contradecía en 15 archivos de 946. Ahora el ruteo no es una precondición sino un **diferimiento**: el lector nombra
+mientras lee, y lo que no le toca lo pasa con el nombre puesto.
 
 Y **nada que pueda decidir un script llega a un agente**: el ruteo de modelos sale de la
 tabla `modelos` del diccionario, el andamiaje de las fichas lo ponen los fusionadores, y
@@ -124,21 +131,27 @@ python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar
 
 Renderiza los PDF que no tengan `.jpg` al lado —un paquete que llega sólo en PDF es
 ilegible para visión hasta que eso pasa—, busca duplicados y archivos mal ubicados por
-MD5, **revisa si algún PDF trae anotaciones**, y escribe `db/paquete.json`. No gasta
-tokens y es idempotente.
+MD5, **revisa si algún PDF trae anotaciones**, **aparta la impresión del padrón de GAPEV
+y la carga**, y escribe `db/paquete.json`. No gasta tokens y es idempotente.
+
+Lo del padrón importa y está medido: no es un recaudo, su dato lo saca un script de la
+capa de texto, y mientras estuvo en el área de lectura un lector le gastó **38 páginas de
+visión** —unos 129k tokens— para escribir 38 veces «esto es GAPEV, no es un recaudo».
+Ese paquete además nunca se había parseado, así que pagó la lectura cara y no cobró el
+beneficio: C03, C04, C10 y S05 seguían sin dato con el PDF ahí desde el principio.
 
 Contale al analista lo que encontró. Y si aparece **`✗ N PDF con ANOTACIONES`**, leé
 `$PLUGIN/referencia/senales.md` antes de seguir: es texto o trazos dibujados encima del
 documento que el render imprime como si fueran tinta, y es lo único de esta etapa que
 puede cambiar el veredicto de un control.
 
-## 2. Pedir lo que sólo sabe el analista — y clasificar mientras contesta
+## 2. Pedir lo que sólo sabe el analista — y leer mientras contesta
 
 `fecha_solicitud` y `mes_carga` no salen de ningún documento.
 
-**Preguntá y seguí: no te quedes esperando la respuesta.** Clasificar no usa la
-fecha para nada, así que la etapa 3 puede arrancar en el mismo mensaje en que
-preguntás. La fecha recién hace falta para evaluar.
+**Preguntá y seguí: no te quedes esperando la respuesta.** Leer no usa la fecha
+para nada, así que la etapa 3 puede arrancar en el mismo mensaje en que preguntás.
+La fecha recién hace falta para evaluar.
 
 Medido sobre una corrida real: **42 de los 115 minutos** que tardó el paquete
 fueron la sesión esperando que el analista contestara la fecha, con el disco
@@ -159,22 +172,45 @@ python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar \
 El **régimen** no se lo pidas: lo lee el cabezal del F20 y lo escribe un script en el
 paso 4. Pedírselo invita a que diga uno y el documento diga otro.
 
-### Si la analista trajo el padrón de GAPEV
+### El padrón de GAPEV
 
-Es el dato que descarga más controles después de la fecha de solicitud, y hasta
-ahora la skill no tenía dónde recibirlo. Si la analista pasa el PDF del padrón
-social:
+Es el dato que descarga más controles después de la fecha de solicitud, y **ya no
+hay que pedirlo ni acordarse de correrlo**: si el PDF está en el paquete,
+`preparar-paquete.py` lo detecta por contenido, lo aparta a `db/gapev-fuente/`,
+lo parsea y lo carga. Era manual y opcional, y por eso no pasaba.
+
+Si llega después —la analista lo trae a mitad de camino— alcanza con volver a
+correr el paso 1, que es idempotente. Y a mano, si hace falta:
 
 ```bash
-python "<plugin>/herramientas/parsear-gapev.py" "<el PDF>" "<paquete>/db/gapev.json"
+python "<plugin>/herramientas/parsear-gapev.py" "<paquete>/db/gapev-fuente/<el PDF>" \
+                                                "<paquete>/db/gapev.json"
 python "<plugin>/herramientas/cargar-gapev.py"  "<paquete>" --aplicar
 ```
 
 Lo primero transcribe la tabla a JSON y **canta cualquier renglón que no sepa
-leer** — no adivina. Lo segundo escribe los `campos_analista` en las fichas, y
-tiene que correr **entre `normalizar-vocabulario.py` y `preevaluar.py`**: el
-preevaluador lee esos campos y, si están cargados, deja el control para el
-agente en vez de mandarlo a `pendiente_dato`.
+leer** — no adivina; si deja problemas, la carga no corre. Lo segundo escribe los
+`campos_analista` en las fichas, y tiene que correr **entre
+`normalizar-vocabulario.py` y `preevaluar.py`**: el preevaluador lee esos campos
+y, si están cargados, deja el control para el agente en vez de mandarlo a
+`pendiente_dato`.
+
+**Un paquete puede traer el padrón más de una vez, y con otro nombre.** En uno del
+corpus llegó dos veces: como `GAPEV.pdf` y, dentro de `DOCS/`, con el nombre de un
+documento del catálogo y md5 distinto. Por eso la detección es por contenido —tres
+cadenas de la página 1, las mismas que el parser necesita— y no por nombre ni por
+«cuál fue el archivo que alguien pasó». Medido: 5 de 948 PDF del corpus, cero
+falsos positivos.
+
+**Si el padrón llegó como Word con capturas de pantalla**, no hay tabla que
+transcribir y en esta máquina no hay OCR. Hay un conversor que hace la mitad
+determinista —saca el cabezal del texto y rotula cada captura con su socio,
+verificando el rótulo contra el inventario— y deja la lectura para una tanda con
+visión:
+
+```bash
+python "<plugin>/herramientas/convertir-docx-gapev.py" "<paquete>" --aplicar
+```
 
 **Carga sólo hechos transcriptos, nunca un veredicto.** La fecha de fin de
 actuación de las autoridades, la vigencia del certificado, el total de socios y
@@ -183,53 +219,65 @@ correo salió de la casilla oficial, si las autoridades coinciden con las firmas
 si el padrón coincide con el núcleo— no se carga: esa la hace la analista, y
 queda en `pendiente_dato` como corresponde.
 
-## 3. Clasificar — un agente por unidad
+## 3. Leer — un agente por unidad
 
 ```
-agente clasificador (sonnet), uno por unidad  ->  db/manifiesto/<unidad>.json
-python "<plugin>/herramientas/fusionar-manifiesto.py" "<paquete>" --aplicar
+python "<plugin>/herramientas/estado-paquete.py" "<paquete>"   # lista las tandas
+agente lector (sonnet), uno por unidad  ->  db/extraido/<unidad>/lectura.json
 ```
 
-**Un clasificador mira una unidad, no el paquete.** Leer una página con visión cuesta
-unos 3,4k tokens: las 285 de P8 no entran en la ventana de un agente. Así que van
-el cabezal por un lado y cada socio por el suyo, y el fusionador chequea lo que un trozo
-no puede ver solo: que ninguna página quede sin clasificar, que ninguna aparezca dos
-veces, y que ninguna vaya a parar a un documento que el diccionario declara sin páginas.
+**Un lector mira una unidad, no el paquete.** Leer una página con visión cuesta unos 3,4k
+tokens: las 285 de P8 no entran en la ventana de un agente. Así que van el cabezal
+por un lado y cada socio por el suyo.
 
-El clasificador **no extrae datos**: reconoce formularios, que es mucho más barato que
-leerlos, y de eso depende a qué modelo va cada documento después.
+El lector **nombra y extrae en el mismo acto**: abre cada página una vez, dice qué
+documento es y escribe sus datos. Antes eran dos pasadas —un clasificador que reconocía y
+un extractor que leía— y eso era mirar cada página dos veces con visión, porque el
+clasificador no recibía PDF sino los `.jpg` renderizados. Lo que la primera pasada producía
+era el ruteo de modelos, medido en 91,7% sonnet y 6,6% opus —casi constante—, y la segunda
+lo contradecía: en un paquete de 946 páginas hubo **15 archivos** donde el extractor, que
+leyó el contenido, nombró otro documento que el clasificador, que había ojeado.
 
-Si el fusionador se queja, no sigas: **reclasificá la unidad que marca.** Los avisos y
-qué hacer con cada uno están en `$PLUGIN/referencia/senales.md`.
-
-## 4. Extraer — un agente por unidad y modelo
+## 4. Los diferidos — sólo lo manuscrito, con el modelo caro
 
 ```
-python "<plugin>/herramientas/estado-paquete.py" "<paquete>"   # lista los grupos
-agente extractor, uno por (unidad × modelo)  ->  db/extraido/<unidad>/<modelo>.json
-python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --aplicar
+python "<plugin>/herramientas/estado-paquete.py" "<paquete>"   # dice qué unidades difirieron
+agente lector con model=opus  ->  db/extraido/<unidad>/diferidos.json
+python "<plugin>/herramientas/fusionar-extraido.py"      "<paquete>" --aplicar
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
+python "<plugin>/herramientas/derivar-manifiesto.py"     "<paquete>" --aplicar
 ```
 
-Agrupar por modelo —y no un agente por documento— deja unos 2 agentes por socio en vez
-de 7, con el mismo ruteo: el 92% de los archivos va a sonnet y los manuscritos se
-concentran en cuatro tipos de documento, que van a opus.
+El lector no lee lo manuscrito: lo **difiere**, con el documento ya nombrado. Esta tanda
+lee sólo eso —del orden del 7% de las páginas— y es lo que hace que el modelo caro se
+pague por las páginas que lo necesitan y no por el tipo de documento, que era un proxy.
 
-**El modelo del grupo hay que pasárselo al agente al lanzarlo**, en el parámetro `model`
-de la llamada: `opus` para los grupos `<unidad>/opus`, y nada para los de sonnet, que es
-el que el agente ya trae por defecto. Esto es fácil de olvidar y **no se nota**: un
-extractor sin `model` hereda el del orquestador, que es el caro, y el trabajo sale bien
-igual — sólo que pagando opus por el 92% de los archivos que no lo necesitan. Pasó: una
-corrida entera de P4 se hizo así. La tabla del diccionario no se aplica sola.
+**Esta tanda se lanza sólo para las unidades que difirieron algo**, y no hay que
+adivinarlo: el fragmento de lectura declara `diferidos` siempre, vacío incluido, y
+`estado-paquete.py` genera la tanda sólo cuando no está vacío. Una unidad sin manuscritos
+no espera a nadie. Con el ruteo predicho eso no se podía expresar — el grupo
+`<unidad>/opus` existía o no según lo que un clasificador hubiera adivinado.
+
+**El `model: opus` hay que pasárselo al agente al lanzarlo**, en el parámetro `model` de
+la llamada. Esto es fácil de olvidar y **no se nota**: un agente sin `model` hereda el del
+orquestador y el trabajo sale bien igual — sólo que leyendo con un modelo que la tabla no
+eligió. Pasó: una corrida entera de P4 se hizo así. La tabla del diccionario no se
+aplica sola.
 
 **`normalizar-vocabulario.py` no es opcional.** Lleva los valores al vocabulario que
 declara el diccionario y repara las cédulas mal escritas **contra las buenas del propio
 paquete** — sólo cuando el verificador cierra, nunca adivinando. En P4 reparó 3
 de 3 y hasta entonces la ficha de ese socio no validaba.
 
+**`derivar-manifiesto.py` va al final**, cuando ya se leyó todo: proyecta
+`db/manifiesto.json` desde los fragmentos y chequea lo que un fragmento solo no puede ver
+—que ninguna página del disco quede sin nombrar, que ninguna se lea dos veces, y que dos
+páginas no sean la misma byte a byte—. Si se queja, no sigas: **volvé a leer la unidad que
+marca.** Los avisos y qué hacer con cada uno están en `$PLUGIN/referencia/senales.md`.
+
 **El cabezal va en la MISMA tanda que los socios, no antes.** Fija el régimen, del
-que dependen C16–C19 y C20, pero eso se necesita para *evaluar*, no para extraer:
-nada de lo que lee un extractor de socio depende del cabezal.
+que dependen C16–C19 y C20, pero eso se necesita para *evaluar*, no para leer:
+nada de lo que lee un lector de socio depende del cabezal.
 
 Dejarlo para después cuesta reloj y está medido: en una corrida el cabezal se
 extrajo **19 minutos tarde** porque hubo que reclasificarlo, y como la etapa
@@ -363,7 +411,7 @@ a herramienta en 582 turnos, exactamente 1,00 por turno, con medio millón de
 costo fijo cada uno. Es el ahorro más grande que queda y no requiere cambiar
 nada del diseño.
 
-**Lo que NO se agrupa son las etapas.** El extractor necesita el manifiesto
+**Lo que NO se agrupa son las etapas.** El lector de diferidos necesita el fragmento
 fundido y el evaluador la ficha extraída: eso es una dependencia real. Dentro de
 una etapa, todo junto.
 
@@ -380,7 +428,7 @@ mismo trabajo que después hicieron tandas de 6 en mucho menos.
 
 Es una regla de ritmo, no de costo.
 
-Las tandas van **dentro de cada etapa**, nunca mezcladas: el extractor necesita el
+Las tandas van **dentro de cada etapa**, nunca mezcladas: el lector de diferidos necesita el
 manifiesto fundido, y el evaluador la ficha extraída.
 
 Entre tanda y tanda, volvé a correr el estado. Si algo no quedó, aparece ahí y se relanza

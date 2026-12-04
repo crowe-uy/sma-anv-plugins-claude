@@ -44,20 +44,21 @@ que la otra ya no existe, `--liberar`.
 
   Sin `--fecha-solicitud` el archivo la marca como supuesta, que es lo correcto cuando se
   dedujo del nombre de un escaneo y no del correo.
-- **El régimen no se lo preguntes al analista**: lo declara el F20 y lo lee el extractor.
+- **El régimen no se lo preguntes al analista**: lo declara el F20 y lo lee el lector.
   Preguntarlo invita a que diga uno y el documento diga otro.
 - **Si ya existe `db/cooperativa.json` y valida**, no lo rehagas: preguntá si se quiere
   volver a analizar. Rehacerlo pierde lo que el analista haya cargado a mano, y
   `fusionar-extraido.py` se planta antes que pisarlo salvo con `--forzar`.
 
-## Las tres etapas, sobre el cabezal
+## Las etapas, sobre el cabezal
 
 ```bash
-# 1. clasificar — un agente clasificador (sonnet) sobre DOCS/
-python "<plugin>/herramientas/validar.py" --estricto "<paquete>/db/manifiesto/cooperativa.json"
-python "<plugin>/herramientas/fusionar-manifiesto.py" "<paquete>" --aplicar
+# 1. leer — un agente lector (sonnet) sobre DOCS/. Nombra cada pagina y extrae
+#    sus datos en el mismo acto; el Acta y el F20 son manuscritos y los difiere.
+python "<plugin>/herramientas/validar.py" --extraccion "<paquete>/db/extraido/cooperativa/lectura.json"
 
-# 2. extraer — un agente extractor por modelo que el manifiesto haya asignado
+# 2. los diferidos — un agente lector con model=opus. En un cabezal esta tanda
+#    casi siempre existe: el Acta y el F20 van a opus por tabla y por manuscritos.
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad cooperativa --aplicar
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 
@@ -142,5 +143,5 @@ hacer.
 ## Cuando un script se queje
 
 Está en `$PLUGIN/referencia/senales.md`: qué significa cada aviso de `preparar-paquete.py`,
-`fusionar-manifiesto.py`, `fusionar-extraido.py`, `estado-paquete.py` y `cobertura-datos.py`,
+`derivar-manifiesto.py`, `fusionar-extraido.py`, `estado-paquete.py` y `cobertura-datos.py`,
 y qué hacer con cada uno. Todos salieron de una corrida real que salió mal.

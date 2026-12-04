@@ -134,7 +134,52 @@
             "escaneado",
             "manuscrito"
           ],
-          "description": "La escribe el clasificador. Rutea el modelo y fija la confianza base."
+          "description": "La escribe el lector, mirando la pagina que ya tiene abierta. Hace tres cosas: fija la confianza base de lo que se extraiga de ahi, dispara la regla de corroboracion de manuscritos del protocolo, y DECIDE QUIEN LEE EL DOCUMENTO: una pagina manuscrita no la extrae el lector, la difiere. Si falta, la regla de corroboracion no se aplica y el control de calidad se apaga en silencio. Medido sobre 970 archivos: escaneado 619, digital 292, manuscrito 59."
+        },
+        "nivel": {
+          "enum": [
+            "cooperativa",
+            "socio"
+          ],
+          "description": "NO se deduce de la carpeta. El nivel lo decide que documento ES: un Acta de Asamblea es de cooperativa aunque aparezca dentro de 12/Obs/. Es lo unico de este objeto que ningun script puede recalcular."
+        },
+        "socio": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Null si nivel es cooperativa. Si la pagina esta en la carpeta de un socio pero el formulario dice que es de otro, va el verdadero, con su aviso."
+        },
+        "instancia": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Distingue dos ejemplares del mismo tipo que NO son versiones: dos actas que aprueban socios distintos, dos F20 por exceso de renglones. Solo para los tipos que declaran `instancias` en el diccionario. NO es un contador de filas: las 18 facturas de un socio son filas de `facturas`, no 18 instancias."
+        },
+        "legible": {
+          "type": "boolean",
+          "description": "Primera impresion, no el veredicto de S02: ese lo emite el mismo agente en documentos.<tipo>.controles, mirando con atencion."
+        },
+        "confianza_tipo": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Que tan seguro esta el lector de QUE DOCUMENTO ES. No es la confianza del dato, que vive en cada dato y la lee el evaluador para derivar la del control. Por debajo de 0,85 el archivo va igual pero conviene que lo mire la analista."
+        },
+        "excepcion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Por que este archivo no se difirio aunque la tabla `modelos` lo manda a opus: un F21 que vino impreso en vez de manuscrito. Null es el caso normal. Es el unico insumo para calibrar la tabla."
+        },
+        "nota": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Una salvedad sobre el archivo mismo —no sobre un dato, que tiene su propia `nota`."
         },
         "hash": {
           "type": "string",
@@ -733,6 +778,110 @@
           }
         }
       }
+    },
+    "diferidos": {
+      "type": "array",
+      "description": "Lo que el lector reconocio y NO leyo, porque le toca a un modelo mas caro. Diferir no es «no se que es»: es «se que es y no lo leo yo», asi que cada entrada va NOMBRADA. Se difiere el DOCUMENTO, no la pagina: si una pagina de un tipo se difiere, el tipo entero se difiere, porque dos fragmentos no pueden escribir el mismo documento. El fragmento de lectura declara esta clave SIEMPRE, vacia si no difirio nada: de eso depende que un script sepa si falta la pasada opus, sin preguntarle a nadie.",
+      "items": {
+        "type": "object",
+        "required": [
+          "documento",
+          "motivo",
+          "archivos"
+        ],
+        "properties": {
+          "documento": {
+            "type": "string",
+            "description": "Una clave de `documentos` del diccionario."
+          },
+          "nivel": {
+            "enum": [
+              "cooperativa",
+              "socio"
+            ]
+          },
+          "socio": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Por que lo diferis: la tabla `modelos` lo manda a opus, lo leiste como manuscrito, o no lo entendes."
+          },
+          "archivos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/archivo"
+            }
+          }
+        }
+      }
+    },
+    "sin_clasificar": {
+      "type": "array",
+      "description": "Un archivo que el CATALOGO no declara. No es para uno que no sabes de quien es —ese va a `archivos_sin_ubicar` con su socio en null—: forzarlo a la clave mas parecida hace que se busquen campos que no existen y que un control concluya sobre nada.",
+      "items": {
+        "type": "object",
+        "required": [
+          "ruta",
+          "motivo"
+        ],
+        "properties": {
+          "ruta": {
+            "type": "string"
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Es lo UNICO que describe que es: la ruta no dice nada, y es lo que lee la analista en el informe del paquete."
+          },
+          "md5": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32,64}$"
+          }
+        }
+      }
+    },
+    "avisos": {
+      "type": "array",
+      "description": "Lo que hay que decirle a la analista sobre los archivos de esta unidad, y que ningun control captura.",
+      "items": {
+        "type": "object",
+        "required": [
+          "tipo",
+          "detalle"
+        ],
+        "properties": {
+          "tipo": {
+            "enum": [
+              "duplicado",
+              "nivel_cruzado",
+              "socio_cruzado",
+              "numero_dudoso",
+              "ilegible",
+              "documento_desconocido"
+            ]
+          },
+          "detalle": {
+            "type": "string"
+          },
+          "rutas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "modelo_usado": {
+      "enum": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "description": "Con que modelo se leyo DE HECHO. No es una prediccion: lo escribe el agente que leyo, y es lo que permite medir el reparto real contra la tabla `modelos` del diccionario."
     },
     "archivos_sin_ubicar": {
       "type": "array",

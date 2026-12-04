@@ -51,33 +51,14 @@ def _yo():
 
 
 def paginas_sin_leer(db: pathlib.Path, val):
-    """{unidad: [rutas]} que el manifiesto clasifico y su ficha no reclamo.
+    """{unidad: [rutas]} que estan en DISCO y nadie contabilizo.
 
-    El peor modo de falla del pipeline: la pagina llego, alguien dijo que era un
-    documento, y la ficha dice que ese documento no existe. Medido en dos
-    paquetes distintos, las dos veces sobre `bps_hln`.
-
-    Solo cuenta unidades que YA tienen ficha: una unidad sin ficha tiene todas
-    sus paginas sin reclamar y eso es trabajo pendiente, no perdida.
+    El invariante vive en `validar.py::paginas_sin_cuenta`, que es la unica
+    copia: esto estaba escrito dos veces —aca y en `cobertura-datos.py`— y dos
+    copias de un invariante terminan diciendo cosas distintas.
     """
-    clasificadas = val.rutas_del_manifiesto(db)
-    if not clasificadas:
-        return {}
-    reclamadas, con_ficha = set(), set()
-    for f in sorted(db.glob("*.json")):
-        if f.name in ("paquete.json", "manifiesto.json"):
-            continue
-        try:
-            doc = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        con_ficha.add(f.stem)
-        reclamadas |= val.rutas_reclamadas(doc)
-    out = {}
-    for ruta, (unidad, _m, _d) in clasificadas.items():
-        if unidad in con_ficha and ruta not in reclamadas:
-            out.setdefault(unidad, []).append(ruta)
-    return out
+    return {u: [r for r, _doc in v]
+            for u, v in val.paginas_sin_cuenta(db.parent).items()}
 
 
 def inventario_al_dia(raiz: pathlib.Path, inv: dict):
@@ -266,7 +247,7 @@ def estado(raiz: pathlib.Path):
         "tiene_db": db.is_dir(),
         "identificacion": None,
         "inventario": None,
-        "trozos": [],
+
         "manifiesto": {"existe": False, "valida": False, "problemas": [],
                        "archivos": 0, "sin_clasificar": 0, "avisos": []},
         "grupos": [],
@@ -300,11 +281,10 @@ def estado(raiz: pathlib.Path):
         problemas, avisos, _ = val.validar(str(ruta))
         return problemas + avisos
 
-    # Los trozos del clasificador. Clasificar es por unidad —285 paginas no
-    # entran en un agente— asi que entre «no clasifico nadie» y «el manifiesto
-    # esta» hay un estado intermedio que el analista necesita ver.
-    trozos = sorted((db / "manifiesto").glob("*.json")) if (db / "manifiesto").is_dir() else []
-    out["trozos"] = [t.stem for t in trozos]
+    # Los grupos salen del DISCO y se calculan siempre. Antes salian del
+    # manifiesto, y entonces un paquete sin manifiesto reportaba `grupos: []` —o
+    # sea «no hay nada que hacer»— cuando lo que faltaba era justamente todo.
+    out["grupos"] = val.grupos_de(raiz)
 
     man = db / "manifiesto.json"
     if man.exists():
@@ -318,12 +298,6 @@ def estado(raiz: pathlib.Path):
             "sin_clasificar": len(doc.get("sin_clasificar") or []),
             "avisos": doc.get("avisos") or [],
         }
-        out["grupos"] = val.grupos_de(doc)
-        # Un grupo ya esta extraido si su archivo esta en db/extraido/.
-        ext = db / "extraido"
-        for g in out["grupos"]:
-            destino = ext / g["unidad"] / f"{g['modelo']}.json"
-            g["hecho"] = destino.exists()
 
     coop = db / "cooperativa.json"
     if coop.exists():
@@ -356,7 +330,11 @@ def estado(raiz: pathlib.Path):
             # llena el evaluador. Evaluado = tiene controles.
             if not (ficha.get("controles") or {}):
                 out["socios"]["extraidos"].append(n)
-                p = val.validar(str(f), solo_extraccion=True)[0] +                     val.validar(str(f), solo_extraccion=True)[1]
+                # Una sola llamada: esto validaba la MISMA ficha dos veces
+                # para concatenar problemas y avisos, y en un paquete de 40
+                # socios son 40 validaciones completas de mas.
+                _pr, _av, _ = val.validar(str(f), solo_extraccion=True)
+                p = _pr + _av
                 if p:
                     out["socios"]["invalidos"].append(n)
                 continue
@@ -398,8 +376,9 @@ def estado(raiz: pathlib.Path):
     elif out["sin_leer"]:
         n = sum(len(v) for v in out["sin_leer"].values())
         out["siguiente"] = (
-            f"re-extraer {len(out['sin_leer'])} unidad(es): el manifiesto clasificó "
-            f"{n} página(s) que su ficha no reclama —llegaron y nadie las leyó—: "
+            f"volver a leer {len(out['sin_leer'])} unidad(es): el disco tiene "
+            f"{n} página(s) que su ficha no reclama, y que nadie apartó ni difirió "
+            f"—llegaron y nadie las leyó—: "
             + " ".join(sorted(out["sin_leer"]))
             + "  (cobertura-datos.py las lista)")
     elif out["atrasadas"]:
@@ -425,26 +404,34 @@ def estado(raiz: pathlib.Path):
     elif out["socios"]["invalidos"]:
         out["siguiente"] = ("rehacer las fichas que no validan: " +
                             " ".join(str(x) for x in out["socios"]["invalidos"]))
+    # Leer: un agente por unidad, que clasifica y extrae en el mismo acto. Aca
+    # vivian dos estados —«falta clasificar» y «falta fundir los trozos»— que no
+    # existen mas: no hay etapa de clasificacion ni trozos que fundir.
+    elif any(not g["hecho"] for g in out["grupos"] if g["etapa"] == "lectura"):
+        faltan = [g for g in out["grupos"]
+                  if g["etapa"] == "lectura" and not g["hecho"]]
+        out["siguiente"] = (
+            f"leer {len(faltan)} unidad(es) (agente lector, "
+            f"{val.MODELOS.get('por_defecto', 'sonnet')}, una por unidad): "
+            + " ".join(g["unidad"] for g in faltan[:6])
+            + (f"  (+{len(faltan) - 6})" if len(faltan) > 6 else ""))
+    # La pasada cara. Se sabe que falta porque el fragmento de lectura declara
+    # `diferidos` SIEMPRE, vacio incluido: si esta vacio no se genera grupo, asi
+    # que una unidad sin manuscritos no espera a nadie. Con el ruteo predicho
+    # esto no se podia expresar — el grupo `<unidad>/opus` existia o no segun lo
+    # que un clasificador hubiera adivinado.
+    elif any(not g["hecho"] for g in out["grupos"] if g["etapa"] == "diferidos"):
+        faltan = [g for g in out["grupos"]
+                  if g["etapa"] == "diferidos" and not g["hecho"]]
+        out["siguiente"] = (
+            f"leer los diferidos de {len(faltan)} unidad(es) (agente lector con "
+            f"model=opus): "
+            + "  ".join(f"{g['unidad']} ({g['archivos']} pág.: "
+                        f"{' '.join(g['documentos'][:3])})" for g in faltan[:4])
+            + (f"  (+{len(faltan) - 4})" if len(faltan) > 4 else ""))
     elif not out["manifiesto"]["existe"]:
-        unidades = ["cooperativa"] + [f"socio-{n}"
-                                      for n in out["socios"]["esperados"]]
-        faltan = [u for u in unidades if u not in out["trozos"]]
-        if faltan:
-            out["siguiente"] = (
-                f"clasificar {len(faltan)} unidad(es) (agente clasificador, haiku, "
-                f"una por unidad): " + " ".join(faltan[:6])
-                + (f"  (+{len(faltan) - 6})" if len(faltan) > 6 else ""))
-        else:
-            out["siguiente"] = ("fundir los trozos: python analisis/"
-                                "fusionar-manifiesto.py \"<paquete>\" --aplicar")
-    elif not out["manifiesto"]["valida"]:
-        out["siguiente"] = ("el manifiesto no valida: " +
-                            (out["manifiesto"]["problemas"][0] if out["manifiesto"]["problemas"] else ""))
-    elif any(not g["hecho"] for g in out["grupos"]):
-        faltan = [g for g in out["grupos"] if not g["hecho"]]
-        out["siguiente"] = (f"extraer {len(faltan)} grupo(s): " +
-                            " ".join(f"{g['unidad']}/{g['modelo']}" for g in faltan[:6]) +
-                            (f"  (+{len(faltan) - 6})" if len(faltan) > 6 else ""))
+        out["siguiente"] = ("derivar el manifiesto: python analisis/"
+                            "derivar-manifiesto.py \"<paquete>\" --aplicar")
     elif not out["cabezal"]["existe"] or not out["cabezal"]["evaluado"]:
         out["siguiente"] = ("evaluar el cabezal: preevaluar.py --unidad "
                             "cooperativa, el agente evaluador, y "
@@ -495,20 +482,17 @@ def imprimir(e):
               + ("" if m["valida"] else f"  {m['problemas'][0] if m['problemas'] else ''}"))
         for a in (m["avisos"] or [])[:4]:
             print(f"                    aviso: {a.get('tipo')} — {a.get('detalle','')[:70]}")
-    elif e["trozos"]:
-        print(f"    manifiesto   ✗  {len(e['trozos'])} trozo(s) sin fundir: "
-              + " ".join(e["trozos"][:6])
-              + (f"  (+{len(e['trozos']) - 6})" if len(e["trozos"]) > 6 else ""))
     else:
-        print("    manifiesto   ✗  falta clasificar")
+        print("    manifiesto   ·  sin derivar (se deriva al final, de los "
+              "fragmentos)")
 
     if e["grupos"]:
         hechos = sum(1 for g in e["grupos"] if g["hecho"])
-        print(f"    extraído     {hechos}/{len(e['grupos'])} grupo(s)")
+        print(f"    leído        {hechos}/{len(e['grupos'])} tanda(s)")
         for g in e["grupos"]:
             if not g["hecho"]:
-                print(f"                    falta {g['unidad']}/{g['modelo']}"
-                      f"  {g['archivos']} archivo(s)  {' '.join(g['documentos'][:4])}")
+                print(f"                    falta {g['etapa']:10} {g['unidad']}"
+                      f"  {g['archivos']} pág.  {' '.join(g['documentos'][:4])}")
 
     c = e["cabezal"]
     print(f"    cabezal      {tilde(c['existe'] and c['valida'])}  "

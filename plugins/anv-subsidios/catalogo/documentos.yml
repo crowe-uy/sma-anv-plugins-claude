@@ -15,8 +15,11 @@
 #
 #   sin_paginas  el documento NO llega como papel en la carpeta: es un cuadro
 #               de control, o el analista lo verifica en GAPEV/Outlook. Ningun
-#               archivo puede clasificarse con esa clave, y
-#               `fusionar-manifiesto.py` lo rechaza.
+#               archivo puede nombrarse con esa clave, y `validar.py` lo rechaza
+#               sobre el fragmento del lector —antes de que entregue— porque con
+#               la lectura y la extraccion fundidas el archivo no solo se rutea
+#               mal: se EXTRAE ahi, y entonces la compuerta de cobertura cuenta
+#               el documento como presentado con el papel perdido.
 #   formato     cómo se escribe un valor de ese tipo: "AAAA-MM",
 #               "N.NNN.NNN-N o NNN.NNN-N" (las cédulas viejas, de gente
 #               mayor, tienen seis dígitos y siguen vigentes)
@@ -150,9 +153,14 @@ modelos:
 estructura:
   archivo:
     nota: >
-      Cada entrada de `documentos.<tipo>.versiones[].archivos[]`. Esto es lo que
-      los archivos traen DE VERDAD: medido sobre los 970 del corpus, los cuatro
-      campos están en 970/970.
+      Cada entrada de `documentos.<tipo>.versiones[].archivos[]`. Desde que
+      clasificar y extraer son un solo acto, **este objeto es el único lugar
+      donde vive lo que antes era el manifiesto**: el lector lo escribe una vez,
+      mirando la página, y `derivar-manifiesto.py` proyecta `db/manifiesto.json`
+      desde acá. Los cuatro campos originales —`ruta`, `paginas`, `naturaleza`,
+      `hash`— están en 970/970 de los archivos del corpus; los siete que se
+      sumaron venían del manifiesto, donde el que los escribía no leía el
+      documento.
 
       Una versión anterior de este bloque declaraba `socio_detectado`, `calidad`,
       `completo` y `confianza_extraccion`, que no los escribe nadie. La idea era
@@ -173,23 +181,116 @@ estructura:
           coincide exacto, el chequeo de corroboración de manuscritos no se
           dispara y nadie avisa.
       paginas:
-        etiqueta: Páginas del paquete que contiene
+        etiqueta: Páginas del documento que contiene
         tipo: lista
         item_tipo: numero
         ayuda: >
-          El número de página DEL PAQUETE, que coincide con el sufijo del render:
-          `-0027.jpg` es `[27]`. Igual que `evidencia.pagina`.
+          La página DENTRO DEL DOCUMENTO, 1 para la primera: la hoja 3 de una
+          Historia Laboral de 7 es `[3]`, aunque el render se llame `-0027.jpg`.
+          Está dicho porque estaba dicho al revés y se cumplió a medias: medido
+          sobre los 633 archivos de los fragmentos, 365 escribieron el sufijo del
+          render y 268 la página del documento.
+
+          Lo que de verdad se consume hoy es **el largo de la lista**, no sus
+          valores: el visor muestra «· N pág.» cuando hay más de una, y ningún
+          script lee los números. El que la analista ve para volver al papel es
+          `evidencia.pagina`, que es otro campo. Por eso esto no se migró: se
+          fijó el significado para que el próximo que lo escriba lo escriba igual,
+          y `derivar-manifiesto.py` emite el `pagina` del manifiesto como
+          `paginas[0]` cuando hay una sola.
       naturaleza:
         etiqueta: Cómo llegó el archivo
         tipo: texto
         valores: [digital, escaneado, manuscrito]
         ayuda: >
-          Lo decide el clasificador. De esto depende la tabla `modelos` de este
-          mismo diccionario, y la regla de corroboración: un dato leído de un
-          archivo `manuscrito` con confianza ≥ 0,85 tiene que decir con qué se
-          verificó. Si falta `naturaleza`, esa exigencia no se aplica y el control
-          de calidad se apaga en silencio. Medido: escaneado 619, digital 292,
-          manuscrito 59.
+          Lo decide el lector, mirando la página que ya tiene abierta. Hace tres
+          cosas, y es el campo con más peso por palabra del catálogo:
+
+          1. fija la confianza base de todo lo que se extraiga de ahí;
+          2. dispara la regla de corroboración: un dato leído de un archivo
+             `manuscrito` con confianza ≥ 0,85 tiene que decir con qué se
+             verificó. Si falta `naturaleza`, esa exigencia no se aplica y el
+             control de calidad **se apaga en silencio**;
+          3. **decide quién lee el documento**: una página que el lector lee como
+             `manuscrito` no la extrae él, la difiere a la pasada cara. Antes el
+             tipo de documento era el único criterio, y era un proxy — un F21
+             impreso iba a opus sin necesidad y una factura fotografiada a mano
+             se quedaba en el barato.
+
+          Medido: escaneado 619, digital 292, manuscrito 59. Y el que lo escribe
+          importa: el clasificador, que no leía el documento, lo puso en 1.254 de
+          1.866 archivos (67%); el extractor, que sí, en 633 de 633.
+      nivel:
+        etiqueta: Nivel al que pertenece el documento
+        tipo: texto
+        valores: [cooperativa, socio]
+        ayuda: >
+          **NO se deduce de la carpeta.** El nivel lo decide qué documento ES: un
+          Acta de Asamblea es de cooperativa aunque aparezca dentro de `12/Obs/`,
+          y pasa de verdad —cuando una cooperativa contesta una observación de
+          cabezal, los documentos nuevos llegan en la carpeta de algún socio,
+          porque así los guarda quien arma el paquete.
+
+          Es lo único de este objeto que ningún script puede recalcular: la
+          carpeta la sabe el disco, el nivel sólo lo sabe quien leyó la página.
+      socio:
+        etiqueta: Socio al que pertenece
+        tipo: numero
+        ayuda: >
+          Vacío si `nivel` es `cooperativa`. Si la página está en la carpeta del
+          socio 57 pero el formulario dice que es del 65, va el verdadero y se
+          anota un aviso `socio_cruzado`.
+      instancia:
+        etiqueta: Ejemplar del mismo tipo
+        tipo: numero
+        ayuda: >
+          Distingue dos ejemplares del mismo tipo que NO son versiones: dos actas
+          que aprueban socios distintos, dos F20 por exceso de renglones. Sólo
+          para los tipos que declaran `instancias` en este diccionario.
+
+          **No es un contador de filas**, y es el error que se cometió: de 150
+          usos en el corpus, 122 estaban en `servicios` y `recibos`, que no
+          declaran `instancias`. Las 18 facturas de un socio son 18 filas de
+          `facturas`, no 18 instancias del documento.
+      legible:
+        etiqueta: Se lee
+        tipo: booleano
+        ayuda: >
+          Primera impresión, no el veredicto de S02: ese lo emite el mismo agente
+          en `documentos.<tipo>.controles`, mirando con atención. Sirve para que
+          la analista sepa qué abrir primero.
+      confianza_tipo:
+        etiqueta: Confianza en QUÉ documento es
+        tipo: numero
+        formato: 0 a 1
+        ayuda: >
+          Qué tan seguro está el lector de haber nombrado bien el documento. **No
+          es la confianza del dato**, que vive en cada dato y la lee el evaluador
+          para derivar la del control; se llama distinto justamente para que no se
+          confundan, porque un `confianza` suelto acá sería invisible para el
+          chequeo de claves.
+
+          Por debajo de 0,85 el archivo va igual y se le avisa a la analista. Un
+          documento reconocido de reojo entre otros veinte va con confianza baja:
+          medido, en una unidad de 37 páginas se erraron 12 cuando el que
+          clasificaba no leía el contenido.
+      excepcion:
+        etiqueta: Por qué no se difirió
+        tipo: texto
+        ayuda: >
+          La tabla `modelos` manda este tipo a opus y el lector lo leyó igual,
+          porque vino impreso en vez de manuscrito. Vacío es el caso normal.
+
+          Es el único insumo para calibrar la tabla, y hay que escribirlo: en el
+          esquema anterior el campo existía y quedó poblado 5 veces en 1.866
+          archivos, así que la tabla nunca pudo medirse contra la realidad.
+      nota:
+        etiqueta: Salvedad sobre el archivo
+        tipo: texto
+        ayuda: >
+          Sobre el archivo mismo —vino torcido, le falta un borde, es una foto de
+          pantalla—, no sobre un dato: un dato tiene su propia `nota`, y es ahí
+          donde la busca el evaluador.
       hash:
         etiqueta: MD5 del contenido
         tipo: texto
