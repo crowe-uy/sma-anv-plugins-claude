@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anv.gub.uy/esquemas/manifiesto-1.0.json",
+  "title": "Manifiesto de clasificacion de un paquete",
+  "description": "Que es cada pagina del paquete. Lo escribe el agente clasificador, que mira con vision pero NO extrae datos: solo dice de que documento es cada archivo, a que unidad pertenece y que modelo conviene para leerlo.\n\nExiste porque sin clasificacion previa no se puede rutear: para saber si un documento va a Sonnet o a Opus hay que saber que documento es. La alternativa era que el orquestador mirara una pagina antes de decidir, que es gastar vision en la conversacion principal — justo lo que la arquitectura evita.\n\nEs una pasada barata: el clasificador no lee importes ni fechas, solo reconoce formularios.",
+  "type": "object",
+  "required": ["schema_version", "paquete", "archivos"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "paquete": { "type": "string" },
+    "generado": { "type": "string", "format": "date-time" },
+    "modelo_usado": {
+      "type": "string",
+      "description": "Con que modelo se clasifico. Si despues se mide que uno mas barato alcanza, se cambia y se compara contra manifiestos viejos."
+    },
+
+    "archivos": {
+      "type": "array",
+      "description": "Una entrada por ARCHIVO, no por documento: en los paquetes planos las 29 paginas de un socio son un solo PDF partido, y cada pagina puede ser de un documento distinto.",
+      "items": {
+        "type": "object",
+        "required": ["ruta", "documento", "nivel"],
+        "additionalProperties": false,
+        "properties": {
+          "ruta": {
+            "type": "string",
+            "description": "Relativa a la raiz del paquete, como en las fichas: `02/Nombre-0003.jpg`."
+          },
+          "md5": {
+            "type": "string",
+            "description": "Lo calcula preparar-paquete.py, no el agente. Es lo que permite despues saber si un archivo de una ronda nueva ya estaba."
+          },
+          "nivel": {
+            "enum": ["cooperativa", "socio"],
+            "description": "NO se deduce de la carpeta. Un Acta o un Certificado Notarial de ronda 2 puede llegar dentro de la carpeta de un socio: paso en Covidusa. El nivel lo decide que documento ES."
+          },
+          "socio": {
+            "type": ["integer", "null"],
+            "description": "Null si nivel es cooperativa. Si el archivo esta en la carpeta de un socio pero pertenece a otro, va el verdadero y se anota en `nota`."
+          },
+          "documento": {
+            "type": "string",
+            "description": "Una clave de `documentos` en el diccionario. Si no se reconoce, el archivo va a `sin_clasificar` en vez de forzar una clave."
+          },
+          "instancia": {
+            "type": ["integer", "null"],
+            "description": "Distingue dos ejemplares del mismo tipo que NO son versiones: dos actas que aprueban socios distintos, dos F20 por exceso de renglones."
+          },
+          "pagina": {
+            "type": ["integer", "null"],
+            "description": "Numero de pagina dentro del documento, 1 para la primera."
+          },
+          "naturaleza": {
+            "enum": ["digital", "escaneado", "manuscrito"],
+            "description": "Medido sobre 970 archivos: 63% escaneado, 30% digital, 6% manuscrito."
+          },
+          "modelo": {
+            "enum": ["haiku", "sonnet", "opus"],
+            "description": "Lo normal es que salga de la tabla `modelos` del diccionario, por tipo de documento. Si el agente lo cambia, tiene que explicar por que en `excepcion`."
+          },
+          "excepcion": {
+            "type": ["string", "null"],
+            "description": "Por que este archivo no sigue la tabla: un F21 que vino impreso y no necesita Opus, una factura fotografiada de noche que si lo necesita. Null = sigue la tabla."
+          },
+          "legible": {
+            "type": "boolean",
+            "description": "Primera impresion, no el veredicto de S02: ese lo emite el extractor, que mira con atencion. Acá alcanza con marcar lo que claramente no se puede leer."
+          },
+          "confianza": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "De la clasificacion, no de los datos. Por debajo de 0,85 el archivo va igual pero se le avisa a la analista."
+          },
+          "nota": { "type": ["string", "null"] }
+        }
+      }
+    },
+
+    "sin_clasificar": {
+      "type": "array",
+      "description": "Archivos que el clasificador no pudo ubicar. **No se adivina**: van acá y los mira la analista. Es mejor que meterlos en la ficha equivocada.",
+      "items": {
+        "type": "object",
+        "required": ["ruta", "motivo"],
+        "additionalProperties": false,
+        "properties": {
+          "ruta": { "type": "string" },
+          "md5": { "type": "string" },
+          "motivo": { "type": "string" }
+        }
+      }
+    },
+
+    "avisos": {
+      "type": "array",
+      "description": "Lo que la analista tiene que saber antes de mirar nada: duplicados, un documento de cooperativa dentro de la carpeta de un socio, una carpeta cuyo numero no coincide con lo que dicen los documentos.",
+      "items": {
+        "type": "object",
+        "required": ["tipo", "detalle"],
+        "additionalProperties": false,
+        "properties": {
+          "tipo": {
+            "enum": ["duplicado", "nivel_cruzado", "socio_cruzado", "numero_dudoso",
+                     "ilegible", "documento_desconocido"]
+          },
+          "detalle": { "type": "string" },
+          "rutas": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

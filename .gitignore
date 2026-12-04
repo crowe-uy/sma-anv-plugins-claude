@@ -1,0 +1,26 @@
+# `casos/` son paquetes de subsidio REALES: cédulas, recibos de sueldo,
+# historias laborales de BPS, domicilios, composición del núcleo familiar. No
+# entra acá ni por error — este repo se publica. La línea está aunque la carpeta
+# no exista, porque el día que alguien la copie para "probar algo" ya va a estar
+# ignorada.
+casos/
+*.jpg
+*.jpeg
+*.png
+*.pdf
+*.xlsx
+*.xls
+*.docx
+*.zip
+
+# Generados
+__pycache__/
+*.py[cod]
+node_modules/
+results/
+evals/
+*.log
+
+# Sistema
+Thumbs.db
+.DS_Store

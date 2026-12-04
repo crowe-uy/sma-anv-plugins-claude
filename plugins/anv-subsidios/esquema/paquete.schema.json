@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anv.gub.uy/esquemas/paquete-1.0.json",
+  "title": "Paquete de subsidio",
+  "description": "Lo que vale para TODO el paquete, en un solo lugar. Antes estos datos vivian duplicados en la identificacion de cada ficha: corregir la fecha de solicitud en COVICELAM eran 24 archivos, y nada garantizaba que quedaran iguales. Aca manda; las fichas conservan su copia para seguir leyendose solas, y estado-paquete.py avisa cuando alguna discrepa.\n\nTambien guarda el inventario: lo que un script puede averiguar sin leer un documento, para que ningun agente gaste contexto en averiguarlo.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "identificacion"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generado": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actualizado": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "identificacion": {
+      "type": "object",
+      "description": "Las mismas claves que la identificacion de una ficha, para que comparar sea trivial.",
+      "required": [
+        "cooperativa"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cooperativa": {
+          "type": "string"
+        },
+        "departamento": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "regimen": {
+          "oneOf": [
+            {
+              "enum": [
+                "usuarios",
+                "propietarios"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null hasta que el cabezal lo determine del F20 o del Certificado Notarial. Decide si C16-C19 (Cuadro de Division, solo usuarios) y C20 (planilla, solo propietarios primera vez) aplican. No gatilla ningun control de socio."
+        },
+        "mes_carga": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "fecha_solicitud": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "El dia del correo con que la cooperativa manda la solicitud. Es la referencia de C03, C04, C06, S14, S16, S17 y S18, y su efecto real es mucho mayor: medido sobre 34 socios, mientras fue un supuesto dejo S28 en revision humana en 23 casos, S23 en 19 y S17 en 18. Es el dato con mejor relacion entre esfuerzo y resultado que puede aportar la analista."
+        },
+        "fecha_solicitud_confirmada": {
+          "type": "boolean",
+          "default": false,
+          "description": "false = es un supuesto (del nombre de un escaneo, por ejemplo) y no esta confirmado contra el correo. Los agentes tienen que resolver los controles sensibles dejando constancia de que cambiaria con otra fecha, en vez de afirmar de mas."
+        },
+        "primera_vez": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Si a la cooperativa nunca se le estudio subsidio. Unico consumidor: C20."
+        }
+      }
+    },
+    "inventario": {
+      "type": "object",
+      "description": "Lo que averiguo preparar-paquete.py leyendo el disco, no los documentos.",
+      "additionalProperties": false,
+      "properties": {
+        "revisado": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "layout": {
+          "enum": [
+            "plano",
+            "preclasificado",
+            "mixto"
+          ],
+          "description": "plano = todas las paginas del socio en una carpeta. preclasificado = subcarpetas por tipo de documento (F21/, Cedula/, BPS/...), como COVICELAM."
+        },
+        "socios": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Los numeros de carpeta encontrados. OJO: es el numero que puso quien armo el paquete, no necesariamente el real. El que vale lo fijan el Acta y el F20, y lo resuelve el cabezal."
+        },
+        "paginas": {
+          "type": "integer",
+          "description": "jpg legibles por vision"
+        },
+        "pdf": {
+          "type": "integer"
+        },
+        "sin_renderizar": {
+          "type": "integer",
+          "description": "PDF sin sus jpg al lado. Mientras sea > 0 el analisis con vision no puede leerlos."
+        },
+        "duplicados": {
+          "type": "array",
+          "description": "Mismo contenido (MD5) en dos o mas rutas. Cargar dos veces el mismo documento infla el paquete y hace que un control cuente de mas.",
+          "items": {
+            "type": "object",
+            "required": [
+              "md5",
+              "rutas"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "md5": {
+                "type": "string"
+              },
+              "rutas": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2
+              },
+              "bytes": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "cooperativa_en_carpeta_de_socio": {
+          "type": "array",
+          "description": "Archivos dentro de la carpeta de un socio que son byte a byte iguales a uno de DOCS/: son recaudos de cooperativa copiados ahi, no del socio. Paso en COVITRAU con el F20 y la Conformacion en la carpeta 49.",
+          "items": {
+            "type": "object",
+            "required": [
+              "ruta",
+              "igual_a"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ruta": {
+                "type": "string"
+              },
+              "igual_a": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "pdf_con_anotaciones": {
+          "type": "array",
+          "description": "PDF con anotaciones: texto o trazos dibujados ENCIMA del documento. No estan en el papel y se pueden quitar, pero el render los imprime como si fueran tinta, y todo lo que lee este pipeline son renders: mirando la imagen es indetectable. En un paquete, el F20 llego con una X puesta en «Situacion de Novacion» el dia DESPUES de que los socios lo firmaran. Es raro —1 de 558 PDF del corpus— y por eso vale: el chequeo cuesta milisegundos y lo que encuentra no lo encuentra nadie.",
+          "items": {
+            "type": "object",
+            "required": [
+              "ruta",
+              "anotaciones"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ruta": {
+                "type": "string"
+              },
+              "anotaciones": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "pagina",
+                    "tipo"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "description": "FreeText, Ink, Stamp, Highlight…"
+                    },
+                    "texto": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "creada": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "modificada": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "bitacora": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fecha",
+          "evento"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evento": {
+            "type": "string"
+          },
+          "detalle": {
+            "type": "string"
+          },
+          "por": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

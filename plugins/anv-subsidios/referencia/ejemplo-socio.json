@@ -1,0 +1,1888 @@
+{
+  "schema_version": "1.2",
+  "tipo": "socio",
+  "generado": "2026-12-01T00:00:00Z",
+  "actualizado": "2026-12-01T00:00:00Z",
+  "identificacion": {
+    "cooperativa": "COOPERATIVA EJEMPLO (DEPARTAMENTO)",
+    "departamento": "DEPARTAMENTO",
+    "regimen": "propietarios",
+    "mes_carga": "2026-12",
+    "socio": 99,
+    "vivienda": 17,
+    "fecha_solicitud": "2026-11-20"
+  },
+  "estado": {
+    "resultado": "observado",
+    "ronda": 1,
+    "observaciones_abiertas": 4,
+    "revision_humana": 3,
+    "campos_sin_cargar": 5,
+    "confianza_minima": 0.9,
+    "campos_bajo_umbral": 0,
+    "vence": null
+  },
+  "documentos": {
+    "f21": {
+      "estado": "revision_humana",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0001.jpg",
+              "paginas": [
+                1
+              ],
+              "naturaleza": "manuscrito"
+            }
+          ],
+          "datos": {
+            "encabezado": {
+              "valor": {
+                "departamento": "[B]",
+                "fecha": "2026-11-10",
+                "motivo": "Renovación de Subsidio",
+                "cooperativa": "[F]",
+                "numero_registro": "1088",
+                "numero_socio": 99
+              },
+              "confianza": 0.96,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0001.jpg",
+                "pagina": 1
+              }
+            },
+            "nucleo": {
+              "valor": [
+                {
+                  "nombre": "[C] [H] [E] [G]",
+                  "ci": "1.234.567-0",
+                  "parentesco": "titular",
+                  "menor": false
+                },
+                {
+                  "nombre": "[I] [G] [E]",
+                  "ci": "2.234.567-1",
+                  "parentesco": "hija",
+                  "menor": true
+                }
+              ],
+              "confianza": 0.9,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0001.jpg",
+                "pagina": 1
+              }
+            },
+            "ingresos": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "condicion_actividad": "Activo",
+                  "categoria": "[J] — empleada privada",
+                  "concepto": "Sueldo",
+                  "frecuencia": "Mensual",
+                  "moneda": "Pesos uruguayos",
+                  "nominal": 27527,
+                  "liquido": 21719
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "concepto": "Pensión alimenticia",
+                  "frecuencia": "Mensual",
+                  "moneda": "Pesos uruguayos",
+                  "nominal": 5000,
+                  "liquido": 5000
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "concepto": "Asignación familiar",
+                  "frecuencia": "Bimensual",
+                  "moneda": "Pesos uruguayos",
+                  "nominal": 3838,
+                  "liquido": 3838
+                },
+                {
+                  "ci": "2.234.567-1",
+                  "condicion_actividad": "Estudiante",
+                  "nominal": 0,
+                  "liquido": 0
+                }
+              ],
+              "confianza": 0.91,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0001.jpg",
+                "pagina": 1
+              }
+            },
+            "egresos": {
+              "valor": {
+                "alimentacion": 18000,
+                "ute": 3346,
+                "ose": 1291,
+                "gastos_comunes": 500,
+                "telefonia": 2219,
+                "locomocion": 2000,
+                "otros": 1000,
+                "total": 28356
+              },
+              "confianza": 0.94,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0001.jpg",
+                "pagina": 1
+              }
+            },
+            "totales": {
+              "valor": {
+                "total_nominal": 36365,
+                "total_liquido": 30557,
+                "total_egresos": 28356
+              },
+              "confianza": 0.95,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0001.jpg",
+                "pagina": 1
+              }
+            },
+            "firmas": {
+              "valor": [
+                {
+                  "rol": "titular",
+                  "aclaracion": "[C] [E]",
+                  "firmada": true
+                },
+                {
+                  "rol": "presidente",
+                  "aclaracion": "[M] [L] [K]",
+                  "firmada": true
+                },
+                {
+                  "rol": "secretario",
+                  "aclaracion": "E. [N]",
+                  "firmada": true
+                }
+              ],
+              "confianza": 0.93,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0001.jpg",
+                "pagina": 1
+              }
+            }
+          },
+          "observado": false
+        }
+      ]
+    },
+    "cedulas": {
+      "estado": "cumple",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0002.jpg",
+              "paginas": [
+                2
+              ],
+              "naturaleza": "escaneado"
+            }
+          ],
+          "datos": {
+            "listado": {
+              "valor": [
+                {
+                  "nombre": "[C] [H] [E] [G]",
+                  "ci": "1.234.567-0",
+                  "parentesco": "titular",
+                  "menor": false,
+                  "nacimiento": "1985-08-17",
+                  "expedicion": "2019-03-07",
+                  "vence": "2029-03-07",
+                  "vigente": true,
+                  "chip": true,
+                  "caras": [
+                    "anverso",
+                    "reverso"
+                  ],
+                  "legible": true,
+                  "nandu": false
+                },
+                {
+                  "nombre": "[I] [G] [E]",
+                  "ci": "2.234.567-1",
+                  "parentesco": "hija",
+                  "menor": true,
+                  "nacimiento": "2010-11-27",
+                  "expedicion": "2026-04-14",
+                  "vence": "2032-04-14",
+                  "vigente": true,
+                  "chip": false,
+                  "caras": [
+                    "anverso",
+                    "reverso"
+                  ],
+                  "legible": true,
+                  "nandu": true
+                }
+              ],
+              "confianza": 0.94,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0002.jpg",
+                "pagina": 2
+              }
+            }
+          },
+          "observado": false
+        }
+      ]
+    },
+    "bps": {
+      "estado": "cumple",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0010.jpg",
+              "paginas": [
+                10,
+                11
+              ],
+              "naturaleza": "digital"
+            }
+          ],
+          "datos": {
+            "documentos": {
+              "valor": [
+                {
+                  "nombre": "[C] [H] [E] [G]",
+                  "ci": "1.234.567-0",
+                  "edad_a_la_solicitud": 41,
+                  "mayor_18": true,
+                  "hln": true,
+                  "negativo": false,
+                  "consulta_actividad": false
+                },
+                {
+                  "nombre": "[I] [G] [E]",
+                  "ci": "2.234.567-1",
+                  "edad_a_la_solicitud": 15,
+                  "mayor_18": false,
+                  "hln": false,
+                  "negativo": false,
+                  "consulta_actividad": false
+                }
+              ],
+              "confianza": 0.93,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0010.jpg",
+                "pagina": 10
+              }
+            }
+          },
+          "observado": false
+        }
+      ]
+    },
+    "bps_hln": {
+      "estado": "observado",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0010.jpg",
+              "paginas": [
+                10
+              ],
+              "naturaleza": "digital"
+            },
+            {
+              "ruta": "99/documento-0011.jpg",
+              "paginas": [
+                11
+              ],
+              "naturaleza": "digital"
+            }
+          ],
+          "datos": {
+            "emision": {
+              "valor": [
+                {
+                  "nombre": "[C] [H] [E] [G]",
+                  "ci": "1.234.567-0",
+                  "emitida": "2026-11-07",
+                  "periodo": "08/2025 - 10/2026",
+                  "periodo_desde": "2025-08-01",
+                  "periodo_hasta": "2026-10-31",
+                  "hojas": "2 de 2 (1/2 y 2/2, incluida la hoja de códigos)",
+                  "codigo_verificador": "3.234.567-2 7678"
+                }
+              ],
+              "confianza": 0.97,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0010.jpg",
+                "pagina": 10
+              }
+            },
+            "vinculos": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "empresa": "[O]",
+                  "contribuyente": "[P]",
+                  "vinculo_funcional": "12 - Empleado",
+                  "alta": "2025-09-26",
+                  "egreso": "2025-09-27",
+                  "sin_egreso": false
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "empresa": "[Q]",
+                  "contribuyente": "[R]",
+                  "vinculo_funcional": "12 - Empleado",
+                  "alta": "2019-10-07",
+                  "sin_egreso": true
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "empresa": "[S]",
+                  "contribuyente": "[T]",
+                  "vinculo_funcional": "12 - Empleado",
+                  "alta": "2026-09-04",
+                  "sin_egreso": true
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "empresa": "[U]",
+                  "contribuyente": "[V]",
+                  "vinculo_funcional": "25 - Personal en [X] por [W]",
+                  "sin_egreso": true
+                }
+              ],
+              "confianza": 0.94,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0010.jpg",
+                "pagina": 10
+              }
+            },
+            "aportes": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2025-11",
+                  "empresa": "[Q]",
+                  "imponible": 39341.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2025-12",
+                  "empresa": "[Q]",
+                  "imponible": 40264.1,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2025-12",
+                  "empresa": "[Q]",
+                  "imponible": 19594.58,
+                  "concepto": "2 - Aguinaldo"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-01",
+                  "empresa": "[Q]",
+                  "imponible": 44169.5,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-01",
+                  "empresa": "[Q]",
+                  "imponible": 10354.0,
+                  "concepto": "41 - Salario Vacacional"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-02",
+                  "empresa": "[Q]",
+                  "imponible": 43112.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-03",
+                  "empresa": "[Q]",
+                  "imponible": 44431.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-04",
+                  "empresa": "[Q]",
+                  "imponible": 44431.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-05",
+                  "empresa": "[Q]",
+                  "imponible": 45131.23,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-06",
+                  "empresa": "[Q]",
+                  "imponible": 45861.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-06",
+                  "empresa": "[Q]",
+                  "imponible": 20740.91,
+                  "concepto": "2 - Aguinaldo"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-06",
+                  "empresa": "[Q]",
+                  "imponible": 12501.39,
+                  "concepto": "41 - Salario Vacacional"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-07",
+                  "empresa": "[Q]",
+                  "imponible": 45332.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-08",
+                  "empresa": "[Q]",
+                  "imponible": 45332.0,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "empresa": "[Q]",
+                  "imponible": 0,
+                  "concepto": "1 - Imp.Mens ([X] de salud 6: empleado en subsidio, 0 [Y] trabajados)"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-10",
+                  "empresa": "[Q]",
+                  "imponible": 0,
+                  "concepto": "1 - Imp.Mens ([X] de salud 6: empleado en subsidio, 0 [Y] trabajados)"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "empresa": "[S]",
+                  "imponible": 26023.04,
+                  "concepto": "1 - Imp.Mens"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "empresa": "[S]",
+                  "imponible": 67.0,
+                  "concepto": "7 - Partidas con aporte patronal gradual"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "empresa": "[U]",
+                  "imponible": 2912.59,
+                  "concepto": "1 - Imp.Mens ([A] [Z] 25: [X] por [W], 3 [Y])"
+                }
+              ],
+              "confianza": 0.92,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0010.jpg",
+                "pagina": 10
+              }
+            },
+            "situacion": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "socio_cooperativista": false,
+                  "empresa_abierta": false,
+                  "nota": "No registra calidad de socio ni empresa propia: los cuatro [A]s son en relación de dependencia o prestaciones del [E]. El [A] con el [C] [D] ([B] [R]) permanece sin fecha de egreso, con 09/2026 y 10/2026 en $0 y [X] de salud código 6 (empleado en subsidio)."
+                }
+              ],
+              "confianza": 0.9,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0010.jpg",
+                "pagina": 10
+              }
+            }
+          },
+          "observado": true
+        }
+      ]
+    },
+    "bps_consulta_actividad": {
+      "estado": "falta",
+      "versiones": []
+    },
+    "recibos": {
+      "estado": "observado",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0003.jpg",
+              "paginas": [
+                3
+              ],
+              "naturaleza": "digital"
+            },
+            {
+              "ruta": "99/documento-0004.jpg",
+              "paginas": [
+                4
+              ],
+              "naturaleza": "digital"
+            },
+            {
+              "ruta": "99/documento-0005.jpg",
+              "paginas": [
+                5
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0006.jpg",
+              "paginas": [
+                6
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0007.jpg",
+              "paginas": [
+                7
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0008.jpg",
+              "paginas": [
+                8
+              ],
+              "naturaleza": "escaneado"
+            }
+          ],
+          "datos": {
+            "nominal": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "mes": "2026-08",
+                  "empleador": "[Q]",
+                  "ruc": "21xxxxxxxxxx",
+                  "concepto": "Sueldo",
+                  "nominal": 45332.0,
+                  "descuentos": 9565.05,
+                  "sueldo_basico": 42812.0,
+                  "liquido": 35767.0,
+                  "gravado": 45332.0,
+                  "rubros": [
+                    "Sueldo Básico",
+                    "Presentismo"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "mes": "2026-09",
+                  "empleador": "[G]",
+                  "ruc": "21xxxxxxxxxx",
+                  "concepto": "Sueldo",
+                  "nominal": 26022.86,
+                  "descuentos": 5490.86,
+                  "fecha_pago": "2026-10-05",
+                  "sueldo_basico": 27076.0,
+                  "liquido": 20532.0,
+                  "gravado": 26090.04,
+                  "rubros": [
+                    "Sueldo",
+                    "Horas Extras",
+                    "Redondeo",
+                    "Benef. [X] de Vida"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "mes": "2026-10",
+                  "empleador": "[G]",
+                  "ruc": "21xxxxxxxxxx",
+                  "concepto": "Sueldo",
+                  "nominal": 27527.26,
+                  "descuentos": 5808.26,
+                  "fecha_pago": "2026-11-05",
+                  "sueldo_basico": 27076.0,
+                  "liquido": 21719.0,
+                  "gravado": 27594.27,
+                  "rubros": [
+                    "Sueldo",
+                    "Horas Extras",
+                    "Redondeo",
+                    "Benef. [X] de Vida"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "mes": "2026-06",
+                  "organismo": "[E]",
+                  "concepto": "[H] [I] (rubro 755) — períodos 05/2026 y 06/2026",
+                  "nominal": 2694.0,
+                  "liquido": 2694.0,
+                  "fecha_pago": "2026-07-02",
+                  "rubros": [
+                    "Básico 1.347,00",
+                    "Básico 1.347,00"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "mes": "2026-09",
+                  "organismo": "[E]",
+                  "concepto": "[H] [I] [J] 18.227 (rubro 756)",
+                  "nominal": 3838.0,
+                  "liquido": 3838.0,
+                  "fecha_pago": "2026-10-09",
+                  "rubros": [
+                    "[L]-PE [K] 2.686,51",
+                    "[L]-PE Edu. [M] 1.151,38",
+                    "Redondeo 0,11"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "mes": "2026-10",
+                  "organismo": "[E]",
+                  "concepto": "[H] [I] [J] 18.227 (rubro 756)",
+                  "nominal": 3838.0,
+                  "liquido": 3838.0,
+                  "fecha_pago": "2026-11-04",
+                  "rubros": [
+                    "[L]-PE [K] 2.686,51",
+                    "[L]-PE Edu. [M] 1.151,38",
+                    "Redondeo 0,11"
+                  ]
+                }
+              ],
+              "confianza": 0.95,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0003.jpg",
+                "pagina": 3
+              }
+            },
+            "actividad": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "empleador": "[G]",
+                  "ruc": "21xxxxxxxxxx",
+                  "bps": "V6700004",
+                  "cargo": "[N] de [O]",
+                  "sector": "[Q] en [R] — [P]",
+                  "liquidacion": "Mensualidad",
+                  "remuneracion": "Mensual",
+                  "frecuencia": "mensual",
+                  "variable": false,
+                  "jornalero": false,
+                  "condicion": "Activa — [T] [S]",
+                  "recibos_exigidos": 3,
+                  "sueldo_basico": 27076.0,
+                  "fecha_ingreso": "2026-09-04"
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "empleador": "[Q]",
+                  "ruc": "21xxxxxxxxxx",
+                  "bps": "1000000",
+                  "cargo": "[J] 1[V] [U]",
+                  "liquidacion": "Mensualidad",
+                  "remuneracion": "Mensual",
+                  "frecuencia": "mensual",
+                  "variable": false,
+                  "jornalero": false,
+                  "condicion": "[T] [D] — sin fecha de egreso en la [W]",
+                  "recibos_exigidos": 3,
+                  "fecha_ingreso": "2019-10-07",
+                  "texto": "Último recibo con haberes: agosto de 2026. En 09/2026 y 10/2026 la [W] registra $0 con [X] de salud código 6 (empleado en subsidio) y el [A] sigue abierto."
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "empleador": "[U]",
+                  "prestacion": "[H] [I] [J] 18.227",
+                  "tipo": "prestación",
+                  "frecuencia": "mensual",
+                  "variable": false,
+                  "condicion": "Vigente",
+                  "recibos_exigidos": 3,
+                  "texto": "El F21 la declara con frecuencia Bimensual por $3.838; los recibos de setiembre y octubre de 2026 acreditan $3.838 por mes."
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "nombre": "[C] [H] [E] [G]",
+                  "empleador": "[U]",
+                  "prestacion": "[X] por [W]",
+                  "tipo": "prestación",
+                  "condicion": "Registrada sólo en la [W]",
+                  "texto": "La [W] registra en 09/2026 $2.912,59 con [A] [Z] 25 (personal en [X] por [W]), 3 [Y]. No se presentó comprobante ni Liquidación Presuntiva y el F21 no lo declara."
+                }
+              ],
+              "confianza": 0.9,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0003.jpg",
+                "pagina": 3
+              }
+            },
+            "conceptos": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-08",
+                  "empleador": "[Q]",
+                  "mes_completo": true,
+                  "aguinaldo": false,
+                  "salario_vacacional": false,
+                  "licencia": false,
+                  "dias_trabajados": 30,
+                  "rubros": [
+                    "Sueldo Básico",
+                    "Presentismo"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "empleador": "[G]",
+                  "mes_completo": false,
+                  "aguinaldo": false,
+                  "salario_vacacional": false,
+                  "licencia": false,
+                  "dias_trabajados": 27,
+                  "rubros": [
+                    "Sueldo",
+                    "Horas Extras"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-10",
+                  "empleador": "[G]",
+                  "mes_completo": true,
+                  "aguinaldo": false,
+                  "salario_vacacional": false,
+                  "licencia": false,
+                  "rubros": [
+                    "Sueldo",
+                    "Horas Extras"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-06",
+                  "empleador": "[U]",
+                  "mes_completo": true,
+                  "aguinaldo": false,
+                  "salario_vacacional": false,
+                  "rubros": [
+                    "[H] [I]"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "empleador": "[U]",
+                  "mes_completo": true,
+                  "aguinaldo": false,
+                  "salario_vacacional": false,
+                  "rubros": [
+                    "[L]-PE [K]",
+                    "[L]-PE Edu. [M]"
+                  ]
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-10",
+                  "empleador": "[U]",
+                  "mes_completo": true,
+                  "aguinaldo": false,
+                  "salario_vacacional": false,
+                  "rubros": [
+                    "[L]-PE [K]",
+                    "[L]-PE Edu. [M]"
+                  ]
+                }
+              ],
+              "confianza": 0.91,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0004.jpg",
+                "pagina": 4
+              }
+            },
+            "comprobante": {
+              "valor": [
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-08",
+                  "emisor": "[Q]",
+                  "tipo": "Recibo de sueldo",
+                  "discrimina_haberes": true,
+                  "discrimina_basico": true,
+                  "discrimina_partidas": true,
+                  "discrimina_descuentos_legales": true,
+                  "ticket_abitab_o_redpagos": false,
+                  "captura_de_transferencia": false
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "emisor": "[G]",
+                  "tipo": "Recibo de sueldo",
+                  "discrimina_haberes": true,
+                  "discrimina_basico": true,
+                  "discrimina_partidas": true,
+                  "discrimina_descuentos_legales": true,
+                  "ticket_abitab_o_redpagos": false,
+                  "captura_de_transferencia": false
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-10",
+                  "emisor": "[G]",
+                  "tipo": "Recibo de sueldo",
+                  "discrimina_haberes": true,
+                  "discrimina_basico": true,
+                  "discrimina_partidas": true,
+                  "discrimina_descuentos_legales": true,
+                  "ticket_abitab_o_redpagos": false,
+                  "captura_de_transferencia": false
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-06",
+                  "emisor": "[E]",
+                  "tipo": "Detalle del Recibo — Sistema de Pagos",
+                  "discrimina_haberes": true,
+                  "discrimina_partidas": true,
+                  "ticket_abitab_o_redpagos": false,
+                  "captura_de_transferencia": false
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-09",
+                  "emisor": "[E]",
+                  "tipo": "Detalle del Recibo — Sistema de Pagos",
+                  "discrimina_haberes": true,
+                  "discrimina_partidas": true,
+                  "ticket_abitab_o_redpagos": false,
+                  "captura_de_transferencia": false
+                },
+                {
+                  "ci": "1.234.567-0",
+                  "mes": "2026-10",
+                  "emisor": "[E]",
+                  "tipo": "Detalle del Recibo — Sistema de Pagos",
+                  "discrimina_haberes": true,
+                  "discrimina_partidas": true,
+                  "ticket_abitab_o_redpagos": false,
+                  "captura_de_transferencia": false
+                }
+              ],
+              "confianza": 0.93,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0005.jpg",
+                "pagina": 5
+              }
+            },
+            "meses": {
+              "valor": [
+                "2026-06",
+                "2026-08",
+                "2026-09",
+                "2026-10"
+              ],
+              "confianza": 0.95,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0003.jpg",
+                "pagina": 3
+              }
+            }
+          },
+          "observado": true
+        }
+      ]
+    },
+    "declaracion_informales": {
+      "estado": "cumple",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0009.jpg",
+              "paginas": [
+                9
+              ],
+              "naturaleza": "manuscrito"
+            }
+          ],
+          "datos": {
+            "encabezado": {
+              "valor": {
+                "formulario": "[X] [A] de [Z] [Y] — ANV",
+                "fecha": "2026-11-09",
+                "cooperativa": "[F]",
+                "numero_registro": "1088",
+                "socio_titular": "[C] [E]",
+                "numero_socio": 99,
+                "pmv": "0929"
+              },
+              "confianza": 0.94,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0009.jpg",
+                "pagina": 9
+              }
+            },
+            "declarante": {
+              "valor": {
+                "nombre": "[C] [E]",
+                "ci": "1.234.567-0",
+                "domicilio_declarado": "[B]",
+                "parentesco_con_titular": "sin completar — la declarante es la propia socia titular",
+                "integra_nucleo": true,
+                "firmada": true,
+                "aclaracion": "[C] [E]"
+              },
+              "confianza": 0.92,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0009.jpg",
+                "pagina": 9
+              }
+            },
+            "ingreso_declarado": {
+              "valor": {
+                "concepto": "Trabajadora independiente o en situación irregular sin recibo (changas, [E] [C] sin [D])",
+                "importe": 5000,
+                "frecuencia": "mensual",
+                "moneda": "Pesos uruguayos",
+                "aproximado": true
+              },
+              "confianza": 0.95,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0009.jpg",
+                "pagina": 9
+              }
+            },
+            "formato": {
+              "valor": {
+                "formulario_oficial_anv": true,
+                "incluye_articulo_239": true,
+                "alterado": false
+              },
+              "confianza": 0.96,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0009.jpg",
+                "pagina": 9
+              }
+            }
+          },
+          "observado": false
+        }
+      ]
+    },
+    "servicios": {
+      "estado": "cumple",
+      "version_actual": 1,
+      "versiones": [
+        {
+          "v": 1,
+          "recibido": "2026-11-20",
+          "archivos": [
+            {
+              "ruta": "99/documento-0012.jpg",
+              "paginas": [
+                12
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0013.jpg",
+              "paginas": [
+                13
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0014.jpg",
+              "paginas": [
+                14
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0015.jpg",
+              "paginas": [
+                15
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0016.jpg",
+              "paginas": [
+                16
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0017.jpg",
+              "paginas": [
+                17
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0018.jpg",
+              "paginas": [
+                18
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0019.jpg",
+              "paginas": [
+                19
+              ],
+              "naturaleza": "escaneado"
+            },
+            {
+              "ruta": "99/documento-0020.jpg",
+              "paginas": [
+                20
+              ],
+              "naturaleza": "escaneado"
+            }
+          ],
+          "datos": {
+            "facturas": {
+              "valor": [
+                {
+                  "servicio": "UTE",
+                  "mes": "2026-08",
+                  "factura": "U 1111111",
+                  "emitido": "2026-08-27",
+                  "periodo": "24/07/2026 a 24/08/2026",
+                  "cuenta": "4.234.567-3",
+                  "importe": 3422,
+                  "cargos_del_mes": 3422,
+                  "deuda_anterior": 3318,
+                  "importe_total": 6740,
+                  "vence": "2026-09-10",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "UTE",
+                  "mes": "2026-09",
+                  "factura": "U 1222222",
+                  "emitido": "2026-09-24",
+                  "periodo": "24/08/2026 a 24/09/2026",
+                  "cuenta": "4.234.567-3",
+                  "importe": 3374,
+                  "cargos_del_mes": 3374,
+                  "deuda_anterior": 3422,
+                  "importe_total": 6796,
+                  "vence": "2026-10-08",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "UTE",
+                  "mes": "2026-10",
+                  "factura": "U 1333333",
+                  "emitido": "2026-10-23",
+                  "periodo": "24/09/2026 a 22/10/2026",
+                  "cuenta": "4.234.567-3",
+                  "importe": 3243,
+                  "cargos_del_mes": 3243,
+                  "deuda_anterior": 3374,
+                  "importe_total": 6617,
+                  "vence": "2026-11-13",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "OSE",
+                  "mes": "2026-08",
+                  "factura": "Q 1444444",
+                  "emitido": "2026-08-20",
+                  "periodo": "23/07/2026 a 20/08/2026",
+                  "cuenta": "5.234.567-4",
+                  "importe": 1457,
+                  "importe_total": 1457,
+                  "vence": "2026-09-04",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "OSE",
+                  "mes": "2026-09",
+                  "factura": "Q 1555555",
+                  "emitido": "2026-09-21",
+                  "periodo": "21/08/2026 a 21/09/2026",
+                  "cuenta": "5.234.567-4",
+                  "importe": 1204,
+                  "importe_total": 1204,
+                  "vence": "2026-10-05",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "OSE",
+                  "mes": "2026-10",
+                  "factura": "Q 1666666",
+                  "emitido": "2026-10-22",
+                  "periodo": "22/09/2026 a 20/10/2026",
+                  "cuenta": "5.234.567-4",
+                  "importe": 1213,
+                  "importe_total": 1213,
+                  "vence": "2026-11-06",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "ANTEL",
+                  "mes": "2026-07",
+                  "factura": "AH 1777777",
+                  "emitido": "2026-08-03",
+                  "periodo": "JULIO 2026",
+                  "cuenta": "04128240000317",
+                  "importe": 2219,
+                  "importe_total": 2219,
+                  "vence": "2026-08-20",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "ANTEL",
+                  "mes": "2026-08",
+                  "factura": "AH 1888888",
+                  "emitido": "2026-09-03",
+                  "periodo": "AGOSTO 2026",
+                  "cuenta": "04128240000317",
+                  "importe": 2219,
+                  "importe_total": 2219,
+                  "vence": "2026-09-18",
+                  "duplicado": false
+                },
+                {
+                  "servicio": "ANTEL",
+                  "mes": "2026-09",
+                  "factura": "AH 1999999",
+                  "emitido": "2026-10-03",
+                  "periodo": "SETIEMBRE 2026",
+                  "cuenta": "04128240000317",
+                  "importe": 2219,
+                  "importe_total": 2219,
+                  "vence": "2026-10-20",
+                  "duplicado": false
+                }
+              ],
+              "confianza": 0.94,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0012.jpg",
+                "pagina": 12
+              }
+            },
+            "titularidad": {
+              "valor": [
+                {
+                  "servicio": "UTE",
+                  "cuenta": "4.234.567-3",
+                  "titular": "[C] [H] [E] [G]",
+                  "ci": "1.234.567-0",
+                  "integra_nucleo": true,
+                  "domicilio": "[F]"
+                },
+                {
+                  "servicio": "OSE",
+                  "cuenta": "5.234.567-4",
+                  "titular": "[C] [H] [E] [G]",
+                  "ci": "1.234.567-0",
+                  "integra_nucleo": true,
+                  "domicilio": "[G]"
+                },
+                {
+                  "servicio": "ANTEL",
+                  "cuenta": "04128240000317",
+                  "titular": "[C] [H] [E] [G]",
+                  "integra_nucleo": true,
+                  "domicilio": "[H]"
+                }
+              ],
+              "confianza": 0.93,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0015.jpg",
+                "pagina": 15
+              }
+            },
+            "promedios": {
+              "valor": [
+                {
+                  "servicio": "UTE",
+                  "promedio": 3346.33,
+                  "meses": 3
+                },
+                {
+                  "servicio": "OSE",
+                  "promedio": 1291.33,
+                  "meses": 3
+                },
+                {
+                  "servicio": "ANTEL",
+                  "promedio": 2219,
+                  "meses": 3
+                }
+              ],
+              "confianza": 0.94,
+              "origen": "extraido",
+              "evidencia": {
+                "archivo": "99/documento-0012.jpg",
+                "pagina": 12
+              }
+            }
+          },
+          "observado": false
+        }
+      ]
+    }
+  },
+  "controles": {
+    "S01": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "analista",
+      "confianza": 0.93,
+      "entradas_resueltas": {
+        "archivo.socio_detectado": "documentos.*.versiones[0].archivos",
+        "acta.socios": "cooperativa.json → documentos.acta_asamblea.versiones[0].datos.socios",
+        "f20.socios": "cooperativa.json → documentos.f20.versiones[0].datos.socios"
+      },
+      "hallazgo": "Veinte de las 21 páginas corresponden a la socia 99 (nombre y C.I. coinciden en F21, cédulas, recibos, [W] y facturas). La página 21 es un ticket de Redpagos de pago de [E] a la ANV emitido a nombre de la cooperativa (cliente CCVIDECO, documento 9290000106700017): es de nivel cooperativa, no de la socia, y no se cargó en esta ficha. Acta 121 y F20 coinciden en el número de socio 99."
+    },
+    "S02": {
+      "estado": "revision_humana",
+      "efecto": "observa",
+      "decide": "analista",
+      "confianza": 0.88,
+      "entradas_resueltas": {
+        "archivo.calidad": "documentos.*.versiones[0].archivos",
+        "archivo.confianza_extraccion": "documentos.*.versiones[0].datos"
+      },
+      "hallazgo": "Los siete documentos de la socia se [J]eron completos y legibles; ninguno viene recortado. Dos puntos para la analista: el F21 es una foto del formulario con las cifras manuscritas (todas verificadas contra los totales del propio formulario y contra los recibos), y la página 21 es una foto de celular de un ticket térmico de Redpagos, parcialmente ilegible, de un tipo de comprobante que el criterio no admite. Ese ticket no respalda ningún ingreso: es un pago de [E] de la cooperativa a la ANV."
+    },
+    "S03": {
+      "estado": "pendiente_dato",
+      "efecto": "observa",
+      "decide": "regla",
+      "entradas_resueltas": {
+        "acta.categorizacion": "cooperativa.json → documentos.acta_asamblea.versiones[0].datos.categorizacion",
+        "sigb.historial_subsidios": "campos_analista.S03"
+      },
+      "hallazgo": "El Acta N° 121 del 04/11/2026 categoriza el trámite de la socia 99 como renovación de subsidio, y el F21 declara como motivo «Renovación de Subsidio». Al no ser una modificación no corre el plazo de 3 meses desde el otorgamiento. Resta confirmar en SIGB que registre subsidio previo."
+    },
+    "S04": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.96,
+      "evaluado_en": {
+        "documento": "f21",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "f21.encabezado": "documentos.f21.versiones[0].datos.encabezado"
+      },
+      "hallazgo": "Encabezado completo: [B], 10/11/2026, Renovación de Subsidio, [F] (Reg. 1088), socio 99."
+    },
+    "S05": {
+      "estado": "pendiente_dato",
+      "efecto": "observa",
+      "decide": "regla",
+      "entradas_resueltas": {
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo",
+        "gapev.padron": "campos_analista.S05"
+      },
+      "hallazgo": "El F21 declara 2 integrantes: la titular (1.234.567-0) y una hija menor (2.234.567-1), que figura como estudiante sin [Z]. Las dos cédulas están en el paquete. Falta contrastar la composición contra el padrón [I] de GAPEV. El F21 no tiene columna de parentesco: el [A] se infiere de los apellidos de las cédulas y del recibo de asignación familiar, que liquida a nombre de la menor bajo la cédula de la madre."
+    },
+    "S06": {
+      "estado": "revision_humana",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.91,
+      "evaluado_en": {
+        "documento": "f21",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "f21.ingresos": "documentos.f21.versiones[0].datos.[Z]",
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo"
+      },
+      "hallazgo": "Cada ingreso va en renglón separado y bajo la cédula de quien lo percibe: la asignación familiar de la menor se declara bajo la cédula de la madre, como corresponde. Un punto a verificar: la asignación familiar se declara con frecuencia «Bimensual» por $3.838, pero los recibos del [E] de setiembre y octubre de 2026 acreditan $3.838 por mes cada uno ([L] [J] 18.227, rubro 756), y el propio total del F21 ($36.365) computa los $3.838 como mensuales. El único recibo bimensual del paquete es el de emisión 06/2026, de $2.694 por los períodos de mayo y junio, del régimen [D]."
+    },
+    "S07": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.94,
+      "evaluado_en": {
+        "documento": "f21",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "f21.egresos": "documentos.f21.versiones[0].datos.egresos"
+      },
+      "hallazgo": "Alimentación $18.000, UTE $3.346 y OSE $1.291 están completos. No se invocó la excepción de gastos comunes para OSE: el rubro G. Comunes se declara aparte por $500."
+    },
+    "S08": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.91,
+      "evaluado_en": {
+        "documento": "f21",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "f21.egresos": "documentos.f21.versiones[0].datos.egresos",
+        "f21.ingresos": "documentos.f21.versiones[0].datos.[Z]"
+      },
+      "hallazgo": "Egresos $28.356 contra [Z] nominales $36.365: no los superan. Las dos sumas cierran exactamente con los renglones declarados."
+    },
+    "S09": {
+      "estado": "pendiente_dato",
+      "efecto": "observa",
+      "decide": "regla",
+      "entradas_resueltas": {
+        "f21.firmas": "documentos.f21.versiones[0].datos.firmas",
+        "gapev.titular": "campos_analista.S09"
+      },
+      "hallazgo": "El F21 está firmado por la socia titular (aclaración [C] [E]), la Presidenta ([M] [L] [K]) y la Secretaria (E. [N]), las mismas autoridades que firman el F20 y el Acta 121. Falta verificar en GAPEV que la titular que firmó sea la registrada."
+    },
+    "S10": {
+      "estado": "pendiente_dato",
+      "efecto": "detiene",
+      "decide": "regla",
+      "entradas_resueltas": {
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo",
+        "gapev.padron": "campos_analista.S10"
+      },
+      "hallazgo": "Núcleo declarado: 2 integrantes (1.234.567-0 y 2.234.567-1). Falta el cruce integrante por integrante contra el padrón [I] de GAPEV."
+    },
+    "S11": {
+      "estado": "no_exigible",
+      "efecto": "observa",
+      "decide": "regla",
+      "hallazgo": "Ronda 1: no hay un F21 [D] contra el cual verificar si se retiró algún integrante."
+    },
+    "S12": {
+      "estado": "no_exigible",
+      "efecto": "observa",
+      "decide": "regla",
+      "hallazgo": "Ronda 1: no hay versión previa de ningún documento contra la cual comparar."
+    },
+    "S13": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.94,
+      "evaluado_en": {
+        "documento": "cedulas",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "cedulas.listado": "documentos.cedulas.versiones[0].datos.listado",
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo"
+      },
+      "hallazgo": "Llegaron las cédulas de los 2 integrantes declarados, incluida la de la hija menor. Las cuatro caras son legibles y están completas."
+    },
+    "S14": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.94,
+      "evaluado_en": {
+        "documento": "cedulas",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "cedulas.listado": "documentos.cedulas.versiones[0].datos.listado",
+        "paquete.fecha_solicitud": "identificacion.fecha_solicitud"
+      },
+      "hallazgo": "Las dos cédulas están vigentes a la fecha de la solicitud: vencen el 07/03/2029 y el 14/04/2032. El resultado no cambia en ningún día de la ventana del 10 al 20 de noviembre."
+    },
+    "S15": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.9,
+      "evaluado_en": {
+        "documento": "cedulas",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "cedulas.listado": "documentos.cedulas.versiones[0].datos.listado"
+      },
+      "hallazgo": "La cédula de la titular tiene chip —se ve el símbolo bajo la foto y el módulo en el reverso— y llegó con anverso y reverso. La de la hija no tiene chip, pero lleva la figura del ñandú debajo de la foto: la tramitó el 14/04/2026, siendo menor de edad, y corre la excepción. También llegó con las dos caras, que confirman el vencimiento 14/04/2032."
+    },
+    "S16": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.93,
+      "evaluado_en": {
+        "documento": "[E]",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "bps.documentos": "documentos.[E].versiones[0].datos.documentos",
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo",
+        "paquete.fecha_solicitud": "identificacion.fecha_solicitud"
+      },
+      "hallazgo": "La única mayor de 18 a la fecha de la solicitud es la titular (41 años), y presentó Historia Laboral Nominada. La hija tiene 15 años —cumple 16 el 27/11/2026—, por lo que no le corresponde respaldo de [E]. El resultado no cambia dentro de la ventana del 10 al 20 de noviembre."
+    },
+    "S17": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.95,
+      "evaluado_en": {
+        "documento": "[E]_[W]",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "bps_hln.emision": "documentos.[E]_[W].versiones[0].datos.emision",
+        "paquete.fecha_solicitud": "identificacion.fecha_solicitud"
+      },
+      "hallazgo": "[W] emitida el 07/11/2026, período 08/2025 a 10/2026, con las dos hojas numeradas (1/2 y 2/2, incluida la de códigos) y código verificador 3.234.567-2 7678. Cubre entero el último año contado desde la solicitud y llega hasta el mes [D]. Permite leer [F]s, egresos, [A] [Z] y aportes mes a mes."
+    },
+    "S18": {
+      "estado": "no_exigible",
+      "efecto": "observa",
+      "decide": "regla",
+      "hallazgo": "No corresponde Negativo de Actividad: la titular registra actividad laboral en el período y presenta Historia Laboral, y la hija es menor de 18."
+    },
+    "S19": {
+      "estado": "observado",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.92,
+      "evaluado_en": {
+        "documento": "[E]_[W]",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "bps_consulta.consulta": "documentos.[E]_consulta_actividad",
+        "bps_hln.vinculos": "documentos.[E]_[W].versiones[0].datos.vinculos",
+        "f21.ingresos": "documentos.f21.versiones[0].datos.[Z]"
+      },
+      "hallazgo": "La [W] mantiene abierto el [A] con el [C] [D] ([B] [R], [F] 07/10/2019) sin fecha de egreso: el último mes con haberes es agosto de 2026 y en setiembre y octubre figura en $0 con [X] de salud código 6, empleado en subsidio. No se presentó Consulta de Actividad por Persona que acredite el egreso, y el F21 no declara [Z] de esa empresa.",
+      "observacion": {
+        "texto": "La Historia Laboral de [C] mantiene abierto el [A] con su [C] [D], sin fecha de egreso: setiembre y octubre de 2026 figuran en cero, con [X] de salud de empleada en subsidio. Deben presentar Consulta de Actividad por Persona del [E] con la fecha de egreso, o documentación que acredite que ya no trabaja en esa empresa."
+      }
+    },
+    "S20": {
+      "estado": "observado",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.91,
+      "evaluado_en": {
+        "documento": "[E]_[W]",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "bps_hln.aportes": "documentos.[E]_[W].versiones[0].datos.aportes",
+        "f21.ingresos": "documentos.f21.versiones[0].datos.[Z]",
+        "recibos.meses": "documentos.recibos.versiones[0].datos.meses"
+      },
+      "hallazgo": "En el último año contado desde la solicitud, la [W] registra en setiembre de 2026 un [X] por [W] del [E] ([A] [Z] 25, 3 [Y]) por $2.912,59 que el F21 no declara y que no tiene comprobante en el paquete. El resto de la actividad del período sí está respaldada: los $45.332 de agosto del [C] [D] tienen recibo, y los $26.023,04 de setiembre y el sueldo de octubre corresponden al [T] [S], que el F21 declara.",
+      "observacion": {
+        "texto": "La Historia Laboral de [C] registra en setiembre de 2026 un subsidio por [W] del [E] por $2.912,59 que el Formulario F21 no declara. Deben [S]izar la [X] [A] incluyendo ese ingreso y remitir el comprobante correspondiente."
+      }
+    },
+    "S21": {
+      "estado": "revision_humana",
+      "efecto": "observa",
+      "decide": "analista",
+      "confianza": 0.92,
+      "evaluado_en": {
+        "documento": "[E]_[W]",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "bps_hln.aportes": "documentos.[E]_[W].versiones[0].datos.aportes",
+        "recibos.nominal": "documentos.recibos.versiones[0].datos.nominal",
+        "recibos.actividad": "documentos.recibos.versiones[0].datos.actividad"
+      },
+      "hallazgo": "Cruce por RUC: agosto de 2026, [W] $45.332,00 contra recibo $45.332,00, idénticos (RUT 21xxxxxxxxxx). Setiembre de 2026, [W] $26.023,04 contra recibo $26.022,86 del RUT 21xxxxxxxxxx: la [W] supera al recibo en $0,18, que es el redondeo del propio recibo, muy por debajo del orden de $150 que queda a criterio. Octubre de 2026 todavía no está declarado en la [W] del [C] [S]. Queda sin contraste el importe de $2.912,59 del [E] de setiembre, que no tiene recibo (ver S20)."
+    },
+    "S22": {
+      "estado": "no_exigible",
+      "efecto": "observa",
+      "decide": "regla",
+      "hallazgo": "La [W] no registra calidad de socia cooperativista ni colaboradora ni empresa abierta: los cuatro [A]s son en relación de dependencia o prestaciones del [E]. No corresponde exigir certificado de contador."
+    },
+    "S23": {
+      "estado": "observado",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.91,
+      "evaluado_en": {
+        "documento": "recibos",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "recibos.meses": "documentos.recibos.versiones[0].datos.meses",
+        "recibos.actividad": "documentos.recibos.versiones[0].datos.actividad"
+      },
+      "hallazgo": "El sueldo es mensual fijo y llegan los 3 meses consecutivos del período: agosto de 2026 del [C] [D] y setiembre y octubre del [S]. Faltan comprobantes de los otros dos [Z] del período: la asignación familiar sólo trae setiembre y octubre de 2026 —el recibo de emisión 06/2026, por $2.694 de mayo y junio, no cubre agosto— y el [X] por [W] de setiembre de 2026 que figura en la [W] no tiene ningún comprobante ni Liquidación Presuntiva.",
+      "observacion": {
+        "texto": "Faltan comprobantes de [Z] del período de estudio de [C]: el recibo de asignación familiar de agosto de 2026 y el comprobante del subsidio por [W] de setiembre de 2026. Deben presentar los últimos 3 comprobantes de meses completos de cada ingreso declarado, contados desde la fecha de la solicitud. La Liquidación Presuntiva no reemplaza a los recibos del período."
+      }
+    },
+    "S24": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.93,
+      "evaluado_en": {
+        "documento": "recibos",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "recibos.comprobante": "documentos.recibos.versiones[0].datos.comprobante"
+      },
+      "hallazgo": "Los tres recibos de sueldo discriminan básico, partidas habituales (presentismo, horas extras) y descuentos legales: montepío/aporte jubilatorio, FONASA o [X] por enfermedad más adicional SNIS, FRL e IRPF. Los tres comprobantes del [E] son Detalle del Recibo del Sistema de Pagos, con los rubros abiertos; son prestaciones y no llevan descuentos legales. No hay tickets de Abitab o Redpagos ni capturas de transferencia presentados como comprobante de ingreso: el ticket de Redpagos de la página 21 es un pago de [E] de la cooperativa a la ANV."
+    },
+    "S25": {
+      "estado": "observado",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.9,
+      "evaluado_en": {
+        "documento": "recibos",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "recibos.conceptos": "documentos.recibos.versiones[0].datos.conceptos",
+        "bps_hln.aportes": "documentos.[E]_[W].versiones[0].datos.aportes"
+      },
+      "hallazgo": "Ninguno de los tres recibos de sueldo trae aguinaldo, salario vacacional ni licencia: las partidas de aguinaldo y salario vacacional que registra la [W] son de 12/2025, 01/2026 y 06/2026, fuera del período. Pero el recibo de setiembre de 2026 no es de mes completo: el ingreso al [T] [S] fue el 04/09/2026 y la [W] registra 27 [Y] trabajados, por lo que ese recibo no se promedia. En el [T] [S] queda un solo mes completo, octubre, y el recibo de agosto es del [C] [D].",
+      "observacion": {
+        "texto": "El recibo de setiembre de 2026 de [C] corresponde a un mes incompleto: el ingreso al nuevo [T] fue el 04/09/2026, por lo que ese recibo no se computa en el promedio. Deben presentar un recibo adicional de mes completo trabajado o, en su defecto, carta de Recursos Humanos o contrato donde conste el sueldo a percibir."
+      }
+    },
+    "S26": {
+      "estado": "no_exigible",
+      "efecto": "observa",
+      "decide": "regla",
+      "hallazgo": "Ningún integrante es titular de empresa unipersonal, sociedad, socio colaborador ni cooperativista: no corresponde certificado de contador."
+    },
+    "S27": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.92,
+      "evaluado_en": {
+        "documento": "declaracion_[Y]",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "declaracion_informales.ingreso_declarado": "documentos.declaracion_[Y].versiones[0].datos.ingreso_declarado",
+        "f21.ingresos": "documentos.f21.versiones[0].datos.[Z]",
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo",
+        "bps_negativo.negativo": "no corresponde: la pensión alimenticia no genera registro de actividad en [E]"
+      },
+      "hallazgo": "[X] [A] del 09/11/2026 en formulario oficial de la ANV, sin alteraciones y con el texto del Art. 239. La firma es de quien percibe el ingreso, que además es la socia titular e integra el núcleo. El importe y el concepto coinciden con el F21: $5.000 mensuales por [E] [C] sin [D]. El casillero «Relación de parentesco con el Socio Titular» quedó con un guion porque la declarante es la propia titular."
+    },
+    "S28": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.94,
+      "evaluado_en": {
+        "documento": "servicios",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "servicios.facturas": "documentos.servicios.versiones[0].datos.facturas",
+        "f21.egresos": "documentos.f21.versiones[0].datos.egresos"
+      },
+      "hallazgo": "Tres facturas consecutivas de UTE (emisiones 27/08, 24/09 y 23/10 de 2026) y tres de OSE (20/08, 21/09 y 22/10). Son facturas, no detalles de consumo. Los promedios cierran con el F21: UTE $3.346 contra $3.346,33 de cargos del mes, OSE $1.291 contra $1.291,33. También llegan tres facturas de ANTEL (julio a setiembre), que no son obligatorias, por $2.219 cada una, el importe que el F21 declara en Telefonía."
+    },
+    "S29": {
+      "estado": "cumple",
+      "efecto": "observa",
+      "decide": "regla",
+      "confianza": 0.93,
+      "evaluado_en": {
+        "documento": "servicios",
+        "version": 1
+      },
+      "entradas_resueltas": {
+        "servicios.titularidad": "documentos.servicios.versiones[0].datos.titularidad",
+        "f21.nucleo": "documentos.f21.versiones[0].datos.nucleo"
+      },
+      "hallazgo": "Los tres servicios están a nombre de la socia titular, que integra el núcleo: UTE cuenta 4.234.567-3, OSE cuenta 5.234.567-4 con su C.I. en el campo de consumidor final, y ANTEL cuenta 04128240000317. Las tres direcciones corresponden a la misma unidad de [F]."
+    },
+    "S30": {
+      "estado": "pendiente_dato",
+      "efecto": "observa",
+      "decide": "regla",
+      "entradas_resueltas": {
+        "sigb.posicion_garantia": "campos_analista.S30"
+      },
+      "hallazgo": "Falta la consulta de SIGB 7.26. En la carpeta llegó un ticket de Redpagos del 09/11/2026 por un pago de [E] a la ANV, pero está emitido a nombre de la cooperativa (cliente CCVIDECO), no de la socia, y no acredita su posición por garantía."
+    }
+  },
+  "campos_analista": {
+    "S03": {
+      "etiqueta": "Tipo de trámite verificado en SIGB (Nueva / Renovación / Modificación)",
+      "sistema": "SIGB",
+      "tipo": "texto",
+      "valor": null,
+      "cargado": false
+    },
+    "S05": {
+      "etiqueta": "Integrantes registrados en el padrón [I] de GAPEV (es el mismo dato que pide S10)",
+      "sistema": "GAPEV",
+      "tipo": "numero",
+      "valor": null,
+      "cargado": false
+    },
+    "S09": {
+      "etiqueta": "¿El socio titular que firmó el F21 coincide con el que figura en GAPEV?",
+      "sistema": "GAPEV",
+      "tipo": "valido",
+      "valor": null,
+      "cargado": false
+    },
+    "S10": {
+      "etiqueta": "¿El padrón [I] de GAPEV coincide con el núcleo declarado?",
+      "sistema": "GAPEV",
+      "tipo": "valido",
+      "valor": null,
+      "cargado": false
+    },
+    "S30": {
+      "etiqueta": "[E] vencidas impagas consecutivas (SIGB 7.26) y si mantiene convenio de pago vigente",
+      "sistema": "SIGB",
+      "tipo": "texto",
+      "valor": null,
+      "cargado": false
+    }
+  },
+  "derivados": {
+    "regenerable": true,
+    "generado_de": [
+      "f21:v1",
+      "recibos:v1",
+      "[E]_[W]:v1",
+      "declaracion_[Y]:v1"
+    ],
+    "ingresos": [
+      {
+        "ci": "1.234.567-0",
+        "persona": "[C] [H] [E] [G]",
+        "actividad": "[G] — [N] de [O], [Q] en [R] / [P] ([T] [S], [F] 04/09/2026)",
+        "ruc": "21xxxxxxxxxx",
+        "concepto": "dependiente",
+        "confianza": 0.95,
+        "meses": [
+          {
+            "mes": "2026-09",
+            "nominal": 26022.86,
+            "descuentos": {
+              "jubilatorios": -3903.46,
+              "irpf": 0,
+              "salud": -1561.38,
+              "frl": -26.02
+            }
+          },
+          {
+            "mes": "2026-10",
+            "nominal": 27527.26,
+            "descuentos": {
+              "jubilatorios": -4129.09,
+              "irpf": 0,
+              "salud": -1651.64,
+              "frl": -27.53
+            }
+          }
+        ],
+        "nota": "Setiembre es mes incompleto ([F] el 04/09/2026, 27 [Y] según la [W]) y no se promedia: ver S25. El nominal incluye horas extras ($451,27 en octubre, $1.654,64 en setiembre) y el redondeo del recibo. Además de los haberes, los recibos liquidan $67 de Beneficio de [X] de Vida, que la [W] registra como concepto 7."
+      },
+      {
+        "ci": "1.234.567-0",
+        "persona": "[C] [H] [E] [G]",
+        "actividad": "[C] [D] ([B] [R]) — [J] 1[V] [U], [F] 07/10/2019",
+        "ruc": "21xxxxxxxxxx",
+        "concepto": "dependiente",
+        "confianza": 0.94,
+        "meses": [
+          {
+            "mes": "2026-08",
+            "nominal": 45332.0,
+            "descuentos": {
+              "jubilatorios": -6799.8,
+              "irpf": 0,
+              "salud": -2719.92,
+              "frl": -45.33
+            }
+          }
+        ],
+        "nota": "Último mes con haberes de este [T]; coincide exactamente con la [W]. Salud = [X] por enfermedad 3% ($1.359,96) más adicional SNIS 3% ($1.359,96). El nominal incluye presentismo por $2.520. El [A] sigue abierto en [E], en $0 y con [X] de salud 6 en 09/2026 y 10/2026: ver S19."
+      },
+      {
+        "ci": "1.234.567-0",
+        "persona": "[C] [H] [E] [G]",
+        "actividad": "[E] — [H] [I] [J] 18.227 ([L]-PE [K] y [J] [M])",
+        "ruc": null,
+        "concepto": "asignacion_familiar",
+        "confianza": 0.95,
+        "meses": [
+          {
+            "mes": "2026-09",
+            "nominal": 3838.0,
+            "descuentos": {
+              "jubilatorios": 0,
+              "irpf": 0,
+              "salud": 0,
+              "frl": 0
+            }
+          },
+          {
+            "mes": "2026-10",
+            "nominal": 3838.0,
+            "descuentos": {
+              "jubilatorios": 0,
+              "irpf": 0,
+              "salud": 0,
+              "frl": 0
+            }
+          }
+        ],
+        "nota": "Prestación del [E] sin descuentos legales, liquidada por la menor del núcleo y cobrada por la titular. Falta el mes de agosto de 2026 (S23). El paquete trae además un recibo de emisión 06/2026 por $2.694 del régimen [D] (rubro 755), que cubre mayo y junio a $1.347 cada uno. El F21 declara $3.838 con frecuencia «Bimensual», pero el importe es mensual: ver S06."
+      },
+      {
+        "ci": "1.234.567-0",
+        "persona": "[C] [H] [E] [G]",
+        "actividad": "[E] — [X] por [W] ([W], [A] [Z] 25, 3 [Y])",
+        "ruc": null,
+        "concepto": "[X]_[W]",
+        "confianza": 0.9,
+        "meses": [
+          {
+            "mes": "2026-09",
+            "nominal": 2912.59,
+            "descuentos": {
+              "jubilatorios": 0,
+              "irpf": 0,
+              "salud": 0,
+              "frl": 0
+            }
+          }
+        ],
+        "nota": "Surge únicamente de la Historia Laboral: no hay comprobante ni Liquidación Presuntiva en el paquete y el F21 no lo declara. Ver S20 y S23."
+      },
+      {
+        "ci": "1.234.567-0",
+        "persona": "[C] [H] [E] [G]",
+        "actividad": "[X] [A] de [Z] [Y] del 09/11/2026 — [E] [C] sin [D]",
+        "ruc": null,
+        "concepto": "pension_alimenticia",
+        "confianza": 0.92,
+        "meses": [
+          {
+            "mes": "2026-11",
+            "nominal": 5000.0,
+            "descuentos": {
+              "jubilatorios": 0,
+              "irpf": 0,
+              "salud": 0,
+              "frl": 0
+            }
+          }
+        ],
+        "nota": "Importe declarado, no comprobado: $5.000 mensuales aproximados. Coincide con el renglón del F21 y con los totales declarados ($36.365 nominal y $30.557 líquido)."
+      }
+    ]
+  },
+  "bitacora": [
+    {
+      "fecha": "2026-12-01T00:00:00Z",
+      "evento": "analisis_inicial",
+      "documentos": [
+        "f21",
+        "cedulas",
+        "[E]",
+        "[E]_[W]",
+        "recibos",
+        "declaracion_[Y]",
+        "servicios"
+      ],
+      "por": "automatico"
+    }
+  ],
+  "archivos_sin_ubicar": []
+}

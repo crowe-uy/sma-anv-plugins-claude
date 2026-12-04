@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""Genera el visor de fichas (index.html) para la carpeta de un paquete.
+
+Uso:
+  python visor/generar-ficha.py "casos/<AÑO-MES>/<COOPERATIVA>"
+  python visor/generar-ficha.py "<paquete>" --anonimizar --salida ejemplo.html
+
+Lee cooperativa.json y socio-*.json de la carpeta y escribe index.html ahí mismo,
+con los datos y el catálogo embebidos. El visor es el MISMO archivo para cualquier
+paquete: lo que cambia son los datos. Por eso no se copia dentro de cada paquete —
+se regenera.
+"""
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+import yaml
+
+RAIZ = pathlib.Path(__file__).parent.parent
+
+# Nombre legible de cada tipo de documento. Es el respaldo: el nombre bueno sale
+# de catalogo/documentos.yml, que es la autoridad. Acá quedan los tipos que el
+# catálogo todavía no declara (p. ej. "otro", que usan algunas fichas).
+DOC_LABEL = {
+    "correo": "Correo electrónico",
+    "certificado_autoridades": "Certificado de Autoridades",
+    "certificado_regularidad": "Certificado de Regularidad",
+    "cert_notarial_autoridades": "Certificado Notarial de Autoridades",
+    "acta_asamblea": "Acta de Asamblea",
+    "f20": "Formulario F20",
+    "cuadro_division": "Cuadro de División de Cuotas",
+    "planilla_casa_socio": "Planilla casa-socio",
+    "todos": "Transversales",
+    "ninguno": "Dato de sistema externo",
+    "f21": "Formulario F21",
+    "cedulas": "Cédulas de Identidad",
+    "bps": "BPS — respaldo general",
+    "bps_hln": "Historia Laboral Nominada",
+    "bps_negativo": "Negativo de Actividad",
+    "bps_consulta_actividad": "Consulta de Actividad",
+    "recibos": "Recibos de ingresos",
+    "certificado_contador": "Certificado de Contador",
+    "declaracion_informales": "DJ de Ingresos Informales",
+    "servicios": "Recibos de servicios",
+    "otro": "Otros comprobantes",
+}
+
+# Documentos que existen para subsanar la observación de otro: no son sección
+# propia, se muestran dentro del documento que vinieron a remediar. Sale entero
+# del `subsana:` de documentos.yml; queda vacío a propósito. Lo que había
+# cableado acá decía que el comprobante de trámite ante el MVOT subsanaba el
+# Certificado de Regularidad, y son dos trámites distintos: el del socio subsana
+# el F21 y el de la cooperativa es `constancia_regularizacion_mvot`.
+DOC_PADRE = {}
+
+# Orden en que se analiza. Es el respaldo: el orden bueno es el `orden:` de
+# documentos.yml. Gobierna las secciones y el índice lateral.
+DOC_ORDER = [
+    "todos", "correo", "certificado_autoridades", "certificado_regularidad",
+    "acta_asamblea", "cert_notarial_autoridades", "f20", "cuadro_division",
+    "planilla_casa_socio",
+    "f21", "cedulas", "bps", "bps_hln", "bps_negativo", "bps_consulta_actividad",
+    "recibos", "certificado_contador", "declaracion_informales", "servicios",
+    "otro", "ninguno",
+]
+
+# Documentos que la analista lee en conjunto: no se entienden de a uno.
+# Cada grupo es un panel que contiene una vista cruzada y, adentro, los paneles
+# de sus documentos. El resto de los documentos siguen teniendo sección propia.
+GRUPOS = [
+    {
+        "id": "solicitantes",
+        "nombre": "Socios solicitantes",
+        "nivel": "cooperativa",
+        "orden": 19,
+        "vista": "solicitantes",
+        "documentos": ["acta_asamblea", "f20", "cuadro_division"],
+        "porque": "El Acta aprueba, el F20 solicita y el Cuadro reparte la cuota. "
+                  "C15 exige que listen los mismos socios: puestos uno al lado del "
+                  "otro, la diferencia se ve sin saltar de sección.",
+    },
+    {
+        "id": "ingresos",
+        "nombre": "Ingresos del núcleo",
+        "nivel": "socio",
+        "orden": 30,
+        "vista": "ingresos",
+        "documentos": ["f21", "bps_hln", "recibos", "certificado_contador",
+                       "declaracion_informales"],
+        "porque": "Lo que el F21 declara se contrasta contra lo que BPS registra en "
+                  "la Historia Laboral y contra lo que el socio prueba con los "
+                  "recibos. Es el cruce que hacen S20 y S21.",
+    },
+    {
+        "id": "respaldo_bps",
+        "nombre": "Respaldo de BPS por integrante",
+        "nivel": "socio",
+        "orden": 40,
+        "vista": "respaldo",
+        "documentos": ["bps", "bps_negativo", "bps_consulta_actividad"],
+        "porque": "S16 pide un respaldo de BPS por cada mayor de 18. Qué presentó "
+                  "cada integrante se lee en una sola grilla, no documento por "
+                  "documento.",
+    },
+]
+
+
+def cargar_controles():
+    """El catálogo es la autoridad: el visor sólo lo lee."""
+    cat = {}
+    datos = yaml.safe_load((RAIZ / "catalogo/controles.yml").read_text(encoding="utf-8"))
+    for c in datos["controles"]:
+        cat[c["id"]] = {
+            "nombre": c["nombre"],
+            "documento": c["documento"],
+            "campo": c.get("campo"),
+            "entradas": c.get("entradas", []),
+            "criterio": " ".join(str(c["criterio"]).split()),
+            "ayuda": " ".join(str(c.get("ayuda", "")).split()),
+            "umbral": " ".join(str(c.get("umbral", "")).split()),
+            "efecto": c["efecto"],
+            "decide": c.get("decide", "regla"),
+            "fuente": c["fuente"],
+            "sistema": c.get("sistema"),
+            "remedia_con": c.get("remedia_con"),
+            # Texto de observación del catálogo. Lo usa el flujo "el analista
+            # verificó y NO cumple": ahí no hay texto propuesto por la skill.
+            "observacion": " ".join(str(c.get("observacion", "")).split()),
+            "campo_analista": " ".join(str(c.get("campo_analista", "")).split()),
+            "campo_tipo": c.get("campo_analista_tipo"),
+        }
+    return cat
+
+
+def cargar_documentos():
+    """documentos.yml: qué campos trae cada documento y de qué tipo es cada
+    columna. El visor lo usa para titular, ordenar y formatear; cuando un campo
+    no está declarado cae a inferir la forma del valor, como antes."""
+    datos = yaml.safe_load((RAIZ / "catalogo/documentos.yml").read_text(encoding="utf-8"))
+    docs = {}
+    for clave, d in (datos.get("documentos") or {}).items():
+        campos = {}
+        for ck, cv in (d.get("campos") or {}).items():
+            cv = cv or {}
+            campos[ck] = {
+                "etiqueta": cv.get("etiqueta", ck.replace("_", " ")),
+                "forma": cv.get("forma", "pares"),
+                # columnas: {nombre: {tipo: ...}} -> {nombre: "tipo"}
+                "columnas": {k: (v or {}).get("tipo", "texto")
+                             for k, v in (cv.get("columnas") or {}).items()},
+            }
+        docs[clave] = {
+            "nombre": d.get("nombre", DOC_LABEL.get(clave, clave)),
+            "nivel": d.get("nivel"),
+            "orden": d.get("orden", 99),
+            "aporta": d.get("aporta"),
+            "nota": " ".join(str(d.get("nota", "")).split()),
+            "instancias": d.get("instancias"),
+            "subsana": d.get("subsana"),
+            "aplica_a": d.get("aplica_a"),
+            "campos": campos,
+        }
+    return docs
+
+
+# ---------------------------------------------------------------- anonimizado
+
+CI_RE = re.compile(r"\b\d{1,3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d\b")
+RUC_RE = re.compile(r"\b\d{12}\b")
+MAIL_RE = re.compile(r"\b[\w.+-]+@[\w.-]+\.\w{2,}\b")
+
+CAMPOS_NOMBRE = {"nombre", "nombres", "apellidos", "aclaracion", "titular",
+                 "socio_titular", "razon_social", "declarante", "actividad",
+                 "escribano", "presidente", "secretario", "perceptor", "firmante",
+                 "jefe_nucleo", "beneficiario",
+                 # El empleador va pegado al historial laboral de una persona:
+                 # con el sueldo y los meses a la vista, identifica aunque la
+                 # cédula esté enmascarada. `razon_social` ya estaba, pero los
+                 # empleadores se guardan en estas otras.
+                 "empleador", "empresa", "contribuyente"}
+
+NO_NOMBRE = {"cooperativa", "covidusa", "presidente", "presidenta", "secretario",
+             "secretaria", "socio", "socia", "titular", "sin", "datos", "ninguno",
+             "anv", "bps", "ute", "ose", "antel", "mvot", "gapev", "sigb", "del",
+             "las", "los", "por", "con", "para", "que", "una", "sus"}
+
+
+def recolectar_nombres(obj, tokens):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in CAMPOS_NOMBRE and isinstance(v, str):
+                for t in re.findall(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}", v):
+                    if t.lower() not in NO_NOMBRE:
+                        tokens.add(t)
+            recolectar_nombres(v, tokens)
+    elif isinstance(obj, list):
+        for x in obj:
+            recolectar_nombres(x, tokens)
+
+
+def anonimizar(obj, ctx):
+    """Enmascara cédulas, RUC, mails y nombres, también dentro de texto libre."""
+    if isinstance(obj, dict):
+        return {k: anonimizar(v, ctx) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [anonimizar(x, ctx) for x in obj]
+    if isinstance(obj, str):
+        def rep_ci(m):
+            k = re.sub(r"\D", "", m.group(0))
+            if k not in ctx["ci"]:
+                ctx["ci"][k] = "%d.234.567-%d" % (len(ctx["ci"]) + 1, len(ctx["ci"]) % 10)
+            return ctx["ci"][k]
+        s = MAIL_RE.sub("correo@ejemplo.uy",
+                        RUC_RE.sub("21xxxxxxxxxx", CI_RE.sub(rep_ci, obj)))
+        bajo = s.lower()
+        for t in ctx["orden"]:
+            if t.lower() not in bajo:
+                continue
+            seudo = ctx["nom"].setdefault(t.lower(), "[%s]" % chr(65 + len(ctx["nom"]) % 26))
+            # Ni `\b` adelante ni atrás. Atrás, para alcanzar fragmentos pegados
+            # (un nombre dentro de un mail). Adelante, porque `_` es carácter de
+            # palabra para `\b`: contra "Socia_N__99_Nombre_Apellido.jpg" —que
+            # es como vienen las rutas— `\bNombre` no matcheaba y el nombre
+            # viajaba intacto en los archivos de evidencia.
+            s = re.sub(r"(?<![A-Za-zÁÉÍÓÚÑáéíóúñ])" + re.escape(t), seudo, s,
+                       flags=re.IGNORECASE)
+            bajo = s.lower()
+        return s
+    return obj
+
+
+# ---------------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paquete")
+    ap.add_argument("--anonimizar", action="store_true",
+                    help="enmascara datos personales, para compartir la vista")
+    ap.add_argument("--salida", default=None)
+    args = ap.parse_args()
+
+    carpeta = pathlib.Path(args.paquete)
+    if not carpeta.is_absolute():
+        carpeta = pathlib.Path.cwd() / carpeta
+    if not carpeta.is_dir():
+        sys.exit(f"No existe: {carpeta}")
+
+    # Las fichas viven en <paquete>/db/, separadas de los documentos que mandó
+    # la cooperativa. Se aceptan los paquetes viejos, con las fichas sueltas.
+    db = carpeta / "db"
+    base = db if db.is_dir() else carpeta
+    fichas = []
+    def cargar(f):
+        """La ficha, con el nombre de SU archivo adentro.
+
+        El visor guarda cada ficha en su propio archivo y hasta ahora derivaba
+        el nombre de `identificacion.socio`, que pierde el relleno con cero:
+        COVICELAM tiene `socio-01.json` en disco y el número vale 1. Guardar
+        creaba un `socio-1.json` al lado del original. `_archivo` es clave de
+        trabajo del visor y no se guarda.
+        """
+        d = json.loads(f.read_text(encoding="utf-8"))
+        d["_archivo"] = f.name
+        return d
+
+    coop = base / "cooperativa.json"
+    if coop.exists():
+        fichas.append(cargar(coop))
+    # `db/` tiene subcarpetas de ANDAMIAJE que no son fichas: `manifiesto/` son
+    # los trozos del clasificador y `extraido/` los fragmentos de los
+    # extractores, y los dos usan el mismo nombre `socio-NN.json`. Sin esta
+    # exclusión el visor los levantaba como fichas y reventaba con KeyError,
+    # porque un trozo no tiene `tipo`. El `*/` sigue ahí para los paquetes
+    # viejos que guardaban la ficha dentro de la carpeta del socio.
+    ANDAMIAJE = {"manifiesto", "extraido"}
+    sueltas = sorted(base.glob("socio-*.json"))
+    anidadas = [f for f in sorted(base.glob("*/socio-*.json"))
+                if f.parent.name not in ANDAMIAJE]
+    for f in sueltas + anidadas:
+        fichas.append(cargar(f))
+    if not fichas:
+        sys.exit(f"No se encontraron fichas (db/cooperativa.json, db/socio-*.json) en {carpeta}")
+
+    if args.anonimizar:
+        tokens = set()
+        for f in fichas:
+            recolectar_nombres(f, tokens)
+        ctx = {"ci": {}, "nom": {}, "orden": sorted(tokens, key=len, reverse=True)}
+        fichas = [anonimizar(f, ctx) for f in fichas]
+        print(f"  enmascarados: {len(tokens)} nombres, {len(ctx['ci'])} cédulas")
+
+    documentos = cargar_documentos()
+
+    # El catálogo manda sobre el orden y los nombres; lo cableado es el respaldo
+    # para los tipos que documentos.yml todavía no declara.
+    doc_label = dict(DOC_LABEL)
+    for k, d in documentos.items():
+        doc_label[k] = d["nombre"]
+    doc_padre = dict(DOC_PADRE)
+    for k, d in documentos.items():
+        if d.get("subsana"):
+            doc_padre[k] = d["subsana"]
+    doc_order = sorted(
+        set(DOC_ORDER) | set(documentos),
+        # Un tipo que el catálogo no declara va al final, en el orden cableado.
+        key=lambda k: (documentos[k]["orden"] if k in documentos
+                       else 95 + (DOC_ORDER.index(k) if k in DOC_ORDER else 50) / 100.0, k),
+    )
+
+    datos = {
+        "paquete": carpeta.name,
+        "anonimizado": args.anonimizar,
+        "fichas": fichas,
+        "catalogo": cargar_controles(),
+        "documentos": documentos,
+        "grupos": GRUPOS,
+        "docLabel": doc_label,
+        "docPadre": doc_padre,
+        "docOrder": doc_order,
+    }
+    # El < se escapa para no cerrar el <script> que contiene el JSON.
+    blob = json.dumps(datos, ensure_ascii=False).replace("<", "\\u003c")
+
+    html = (RAIZ / "herramientas/plantilla.html").read_text(encoding="utf-8")
+    html = html.replace("/*__DATOS__*/", blob)
+
+    salida = pathlib.Path(args.salida) if args.salida else carpeta / "index.html"
+    if not salida.is_absolute():
+        salida = pathlib.Path.cwd() / salida
+    salida.write_text(html, encoding="utf-8")
+
+    socios = [f for f in fichas if f["tipo"] == "socio"]
+    print(f"escrito: {salida}")
+    print(f"  {carpeta.name} · {len(socios)} socio(s)"
+          f"{' · anonimizado' if args.anonimizar else ''}")
+
+
+if __name__ == "__main__":
+    main()
