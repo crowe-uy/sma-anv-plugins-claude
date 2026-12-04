@@ -1,0 +1,26 @@
+# Lo que las herramientas del plugin importan y Python no trae.
+#
+# Son tres. Ninguna es opcional: la primera que falte corta el flujo en la
+# primera corrida, con un ModuleNotFoundError que no dice qué hacer.
+#
+#   powershell -ExecutionPolicy Bypass -File instalar.ps1
+#   python -m pip install -r requirements.txt     (si ya hay Python)
+
+# El catálogo son dos .yml —`documentos.yml` y `controles.yml`— y es la
+# autoridad: el diccionario de documentos y los 55 controles. Lo leen
+# `validar.py`, `generar-ficha.py` y `normalizar-vocabulario.py`.
+PyYAML>=6.0
+
+# `validar.py` contrasta cada ficha contra `esquema/ficha.schema.json`. Es la
+# compuerta que con `--estricto` exige el vocabulario del diccionario, y toda
+# ficha nueva tiene que pasarla.
+jsonschema>=4.20
+
+# `render-pdfs.py` y `preparar-paquete.py` convierten a .jpg los paquetes que
+# llegan sólo en PDF, que es la única forma de leer un escaneo. Va PyMuPDF y no
+# poppler porque en las máquinas donde corre esto no hay `pdftoppm`.
+pymupdf>=1.24
+
+# Probado con PyYAML 6.0.3, jsonschema 4.26.0, PyMuPDF 1.28.2 sobre Python
+# 3.14.6. El piso real es Python 3.9: lo fijan las dependencias, no el código
+# —las herramientas no usan nada posterior a 3.8.
