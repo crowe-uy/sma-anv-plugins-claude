@@ -61,7 +61,7 @@
           },
           "excepcion": {
             "type": ["string", "null"],
-            "description": "Por que este archivo no se dirifio aunque la tabla lo manda a opus: vino impreso en vez de manuscrito. Null es el caso normal. Es el unico insumo para calibrar la tabla, y en el esquema anterior quedo poblado 5 veces en 1.866 archivos."
+            "description": "Por que este archivo no se difirio aunque la tabla lo manda a opus: vino impreso en vez de manuscrito. Null es el caso normal. Es el unico insumo para calibrar la tabla, y en el esquema anterior quedo poblado 5 veces en 1.866 archivos."
           },
           "legible": {
             "type": "boolean",

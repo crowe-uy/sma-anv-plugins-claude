@@ -275,10 +275,37 @@ def main():
     # levantaba como fichas y reventaba con KeyError, porque un fragmento no
     # tiene `tipo`. El `*/` sigue ahí para los paquetes viejos que guardaban la
     # ficha dentro de la carpeta del socio.
-    ANDAMIAJE = {"manifiesto", "extraido"}
+    # Qué NO es una ficha viva, aunque se llame `socio-NN.json` y esté en `db/`.
+    # Dos clases distintas, y la segunda es la que mordió:
+    #
+    #   - ANDAMIAJE: `extraido/` son los fragmentos del lector y `evaluado/` los
+    #     juicios; `manifiesto/` eran los trozos del clasificador, que ya no
+    #     existe pero puede quedar en paquetes viejos. No tienen `tipo`, así
+    #     que el visor reventaba con KeyError al levantarlos.
+    #   - ARCHIVO: `preparar-paquete.py --rehacer` guarda la corrida anterior
+    #     entera en `db/anterior-<sello>/`, por diseño, para poder comparar las
+    #     dos. Esas SÍ son fichas válidas —`tipo`, `schema_version` y todo— así
+    #     que mirarles el contenido no alcanza: lo que las descalifica es que
+    #     son de otra corrida. Medido: un paquete de 2 socios re-analizado una
+    #     vez salió con «6 socio(s)» en el visor, los mismos dos repetidos.
+    #
+    # El `*/` sigue ahí para los paquetes viejos que guardaban la ficha dentro
+    # de la carpeta del socio, que es el único anidamiento legítimo.
+    ANDAMIAJE = {"manifiesto", "extraido", "evaluado", "gapev-fuente", "gapev"}
+
+    def es_de_esta_corrida(f):
+        d = f.parent.name
+        if d in ANDAMIAJE or d.startswith("anterior-") or d.startswith("corrida-"):
+            return False
+        try:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return isinstance(doc, dict) and "tipo" in doc
+
     sueltas = sorted(base.glob("socio-*.json"))
     anidadas = [f for f in sorted(base.glob("*/socio-*.json"))
-                if f.parent.name not in ANDAMIAJE]
+                if es_de_esta_corrida(f)]
     for f in sueltas + anidadas:
         fichas.append(cargar(f))
     if not fichas:

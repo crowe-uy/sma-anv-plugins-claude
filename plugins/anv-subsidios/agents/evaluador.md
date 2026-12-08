@@ -2,6 +2,31 @@
 name: evaluador
 description: Resuelve los controles de una unidad leyendo los datos que ya extrajo otro agente, sin volver a abrir un documento. Escribe db/evaluado/<unidad>/juicio.json. Delegá acá después de extraer y de que `cobertura-datos.py` diga que los datos alcanzan.
 model: sonnet
+# El 83% de la salida de este agente es razonamiento: 27k a 35k tokens cada
+# uno, 5 a 6 minutos de los 7 que tarda. El peor turno medido del pipeline
+# entero es de aca: 33.664 tokens de razonamiento —6,1 minutos— para despues
+# emitir UN comando de bash de 117 caracteres.
+#
+# Se declara aca y no se hereda. Antes este frontmatter traia `model` y no
+# `effort`, asi que el evaluador corria con el del orquestador, que nadie
+# habia elegido para el.
+#
+# `high` por ahora, y la razon es honesta: `medium` NO esta probado en este
+# agente. Se probo en el lector —mismo paquete, corrida entera— y ahi costo
+# datos: la cobertura cayo de 80,6% a 70,6% y los huecos reales pasaron de 2 a
+# 7. Eso no dice nada sobre este agente, que no extrae nada: lee una ficha y
+# aplica un criterio que el catalogo le da verbatim. Puede que aguante
+# `medium` perfectamente.
+#
+# Como probarlo bien, cuando se haga: hay que dejar la extraccion FIJA —las
+# mismas fichas para las dos corridas— y comparar con `comparar-fichas.py`,
+# que compara por veredicto y no por texto. Si se cambia el effort del lector
+# en la misma corrida, la comparacion no dice nada, porque los dos evaluadores
+# estarian leyendo datos distintos.
+#
+# Y el error que esto arriesga no es simetrico: una observacion de mas le
+# cuesta a la cooperativa una ronda, que es un mes de cuota sin subsidio.
+effort: high
 tools:
   - Read
   - Write
@@ -130,6 +155,17 @@ cree. Un `cumple` sin hallazgo no se distingue de un `cumple` puesto para cerrar
 Pasó en la primera corrida de este agente: **16 de 30 controles salieron con el hallazgo
 vacío**, todos los que cumplían. `validar.py` ahora lo marca.
 
+**Una frase quiere decir una frase**: hasta unos 200 caracteres, dos si el control es de
+verdad complicado. Medido sobre un paquete: 113 hallazgos, 202 caracteres de promedio y el
+peor de 797 — y los tres `juicio.json` salieron entre el 56% y el 61% de prosa de estos
+campos, contra un 20-24% del dato. Un hallazgo de 800 caracteres no se escribió: se
+deliberó, y deliberar es el 83% del reloj de este agente.
+
+Lo que sobra, concretamente: **no repitas el criterio** —la analista lo tiene al lado en el
+visor—, **no narres el procedimiento** («revisé los tres recibos, luego comparé…»), y **no
+enumeres lo que está bien**. Un `cumple` dice qué miraste y que cerró. Lo que el hallazgo
+tiene que traer es lo específico de ESTE caso: cuál integrante, qué mes, qué importe.
+
 ### `decide: analista` no quiere decir «siempre derivá»
 
 Son tres controles —S01, S02 y S21— y lo que el catálogo reserva para la analista es **la
@@ -252,6 +288,15 @@ por su cuenta C06 (los 60 días del Acta), C17 (la suma de porcentajes) y S08 (e
 contra nominales), y canta si concluiste distinto. Si canta, mirá quién tiene razón antes
 de entregar.
 
-Y un informe corto: cuántos controles observaste y por qué, cuáles derivaste a la analista
-y qué la va a hacer falta mirar, qué datos encontraste flojos, y **qué control no pudiste
-resolver por falta de un campo** — eso último es lo que arregla la etapa de extracción.
+Y después **la línea**, nada más. Acá estuvo escrito «y un informe corto: cuántos controles
+observaste y por qué, cuáles derivaste y qué va a hacer falta mirar, qué datos encontraste
+flojos» — que es exactamente lo que la sección de arriba prohíbe. Quedó de antes de esa
+regla y se contradecían, así que el agente hacía las dos cosas: escribía el juicio y
+después lo resumía.
+
+Las cuatro cosas que ese informe pedía ya están escritas y con mejor dirección: los
+observados y sus razones en el `hallazgo` y la `observacion` de cada control, los derivados
+en `revision_humana` con su `hallazgo`, los datos flojos en la `confianza` y el
+`motivo_baja` que escribió el lector, y **el control que no pudiste resolver por falta de
+un campo** en su propio `hallazgo`, diciendo qué campo es. `informe-paquete.py` los lee del
+disco. Repetirlos en la respuesta los duplica donde más cuesta.

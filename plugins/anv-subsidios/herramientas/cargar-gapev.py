@@ -52,13 +52,27 @@ def main():
     # el PDF aparte) porque nunca se dijo cual era.
     ap.add_argument("gapev", nargs="?",
                     help="el JSON que escribio parsear-gapev.py "
-                         "(default: <paquete>/db/gapev.json)")
+                         "(default: <paquete>/db/gapev-fuente/gapev.json)")
     ap.add_argument("--aplicar", action="store_true")
     args = ap.parse_args()
 
     raiz = pathlib.Path(args.paquete).resolve()
     db = raiz / "db"
-    ruta_g = pathlib.Path(args.gapev) if args.gapev else db / "gapev.json"
+    # Va al lado de su PDF y NO en `db/`, porque en `db/` viven las fichas y hay
+    # dieciseis `db.glob("*.json")` que listan fichas: con el padron ahi, tres
+    # herramientas lo trataron como una —le escribieron `identificacion`, lo
+    # contaron como ficha, y le inventaron una unidad con 23 controles para un
+    # agente—. El fallback es por los paquetes del corpus que ya lo tienen en el
+    # lugar viejo; no hay que migrarlos a mano.
+    if args.gapev:
+        ruta_g = pathlib.Path(args.gapev)
+    else:
+        ruta_g = db / "gapev-fuente" / "gapev.json"
+        if not ruta_g.exists() and (db / "gapev.json").exists():
+            ruta_g = db / "gapev.json"
+            print(f"  nota  el padrón está en db/gapev.json, que es el lugar viejo. "
+                  f"Ahí lo ven los globs que listan fichas; moverlo a "
+                  f"db/gapev-fuente/ lo saca del camino.")
     if not ruta_g.exists():
         sys.exit(f"No hay {ruta_g}. Corré primero parsear-gapev.py sobre el PDF del "
                  f"padrón, que preparar-paquete.py deja en db/gapev-fuente/.")

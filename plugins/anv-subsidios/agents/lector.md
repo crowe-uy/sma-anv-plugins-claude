@@ -34,6 +34,38 @@ description: >-
 # Así que el ruteo dejó de ser una precondición y pasó a ser un DIFERIMIENTO: nombrás
 # mientras leés, y lo que no te toca lo pasás con su nombre puesto.
 model: sonnet
+# El reloj de un agente es `tokens de salida / ~5.500 por minuto`, y el 72% de
+# esos tokens es razonamiento: 265k de 368k en un paquete de tres unidades,
+# 48 de los 67 minutos de agente. Por eso `effort` se declara ACA y no se
+# hereda: antes este frontmatter traia `model` y no `effort`, asi que un lector
+# tomaba el del orquestador —`high` por casualidad— y la pasada de diferidos,
+# que se lanza con `model: opus`, corria en `xhigh` sin que nadie lo eligiera.
+#
+# `high` y no `medium`, y esto es MEDIDO, no estimado. Se corrio el mismo
+# paquete entero con `medium` y se comparo con `cobertura-datos.py`, que es la
+# compuerta entre extraer y evaluar:
+#
+#                              high      medium
+#   controles con sus datos    80,6%     70,6%
+#   huecos reales (el documento esta
+#   y le falta el campo)           2         7
+#   veredicto           «se puede    «conviene rehacer
+#                        evaluar»     la extraccion de socio-2»
+#
+# Lo que se perdio no fue prosa: `recibos.meses` de un socio desaparecio entero
+# —lo miran S18, S20 y S23—, `bps_hln.aportes` paso de 6 filas a 3, y
+# `bps_hln.situacion` del otro socio se perdio. A cambio ahorraba 20% de reloj
+# (13,2 -> 10,5 min en la unidad mas lenta). No se paga: un campo que no se
+# extrajo manda el control a la analista, y eso cuesta mas que dos minutos.
+#
+# Lo que SI gano, y es el arreglo de verdad: la pasada de diferidos dejo de
+# correr en `xhigh` por herencia. De 14,1 a 4,6 minutos en una unidad y de 13,2
+# a 5,0 en la otra, sin perdida visible en lo que extrajo —son 2 a 4 paginas
+# manuscritas, ya nombradas—. Queda pendiente separarla en su propio contrato
+# para poder bajarla a `medium` sin tocar esta: son dos trabajos distintos
+# —leer 30 paginas impresas y ser exhaustivo, contra leer 3 manuscritas y ser
+# cuidadoso— y hoy comparten frontmatter.
+effort: high
 tools:
   - Read
   - Write
@@ -415,7 +447,7 @@ modalidad—. Un **fragmento**, no una ficha: el andamiaje —identificación, e
 }
 ```
 
-Dos cosas del formato que el validador te va a reclamar si las erras:
+Cuatro cosas del formato que el validador te va a reclamar si las erras:
 
 - **`diferidos` va SIEMPRE**, aunque esté vacío (`[]`). De eso depende que un script sepa
   si falta la pasada cara sin preguntarle a nadie: si está vacío, no se lanza. Si te lo
@@ -423,11 +455,44 @@ Dos cosas del formato que el validador te va a reclamar si las erras:
 - **`modelo_usado`** es con qué modelo leíste de hecho, no con cuál había que leer. Es lo
   que permite medir el reparto real contra la tabla del diccionario — que antes quedaba
   escrita y sin auditar.
+- **`avisos[].tipo` es una lista cerrada de seis**, y no hay `otro`: `duplicado`,
+  `nivel_cruzado`, `socio_cruzado`, `numero_dudoso`, `ilegible`,
+  `documento_desconocido`. **Si lo que viste no es ninguno de esos, no es un aviso**: una
+  salvedad sobre un archivo va en la `nota` del archivo, y un archivo que no reconociste
+  va en `sin_clasificar` con su `motivo`. (Un lector escribió `tipo: "otro"`, el esquema
+  lo rechazó, y la ronda de corregir costó un turno — por eso la lista está acá.)
+- **`motivo_baja` es obligatorio cuando la confianza baja de 0,85** y el `origen` es
+  `extraido`. No es una disculpa: es qué tendría que verificar la analista. Si no se te
+  ocurre qué escribir ahí, probablemente el dato es más firme de lo que pusiste.
 
 Y un campo que **no** va en el archivo: `confianza`. Esa es la confianza del *dato*, y va
 en cada dato. La de «qué documento es» se llama `confianza_tipo`, y se llama distinto a
 propósito, para que no se confundan. Que diga la verdad: un documento que reconociste de
 reojo entre otros veinte va con confianza baja y su motivo.
+
+### Los textos van cortos, y es una medida
+
+`hallazgo`, `nota`, `corroborado`, `motivo_baja` y `motivo` son **una oración cada uno**.
+De referencia: hasta unos 160 caracteres; el `detalle` de un aviso, hasta 240.
+
+No es estética. Medido sobre un paquete de tres unidades: el **48%** de todo lo que
+escribieron los agentes fue prosa de estos campos —56.263 de 117.338 caracteres, contra
+28.466 del dato en sí—. Los fragmentos de la pasada de diferidos llegaron al **67%**: más
+prosa sobre los documentos que contenido de los documentos. Las `nota` promediaron 366
+caracteres y la peor llegó a 1.336.
+
+Lo que paga la demora no es el archivo: es decidir cómo redactarlo. Una `nota` de 1.300
+caracteres se deliberó, y deliberar es el 72% del reloj de un agente.
+
+Qué cortar, concretamente:
+
+- **No expliques el formulario.** La analista lo conoce mejor que vos.
+- **No repitas el valor en la prosa.** El valor ya está en `valor`; la `nota` dice la
+  salvedad, no el dato.
+- **No justifiques lo normal.** Un escaneado legible leído con confianza 0,97 no necesita
+  nota. La ausencia de nota ya dice eso.
+- **Una salvedad, una oración.** Si tenés dos cosas distintas que decir sobre un dato, son
+  dos oraciones, no dos párrafos.
 
 ## Lo que NO hacés
 
@@ -510,6 +575,12 @@ lo tuyo.
 
 Y ojo con el modo: **`--extraccion`, no `--estricto`**. En esta etapa los controles de la
 ficha están vacíos a propósito, y `--estricto` te los va a reclamar.
+
+Las banderas son tres y no hay más: **`--extraccion`**, **`--estricto`** y **`--avisos`**
+(que imprime los avisos y las notas, no sólo el veredicto; `-v` es su alias). Cualquier
+otra corta con un renglón que las lista. **No leas el fuente del validador para deducir
+cómo se llama una bandera**: pasó, y costó tres turnos — el script moría con un traceback
+de doce renglones porque un agente probó `-v` cuando `-v` no existía todavía.
 
 Qué te puede marcar, y qué significa cada cosa:
 

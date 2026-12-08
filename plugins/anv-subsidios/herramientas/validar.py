@@ -1050,7 +1050,7 @@ def paginas_sin_cubrir(fragmento, p_ruta):
         faltan = sorted(pedidas - rutas_reclamadas(fragmento))
         if not faltan:
             return []
-        return [f"perdidas  la pasada de lectura te dirifio {len(faltan)} archivo(s) "
+        return [f"perdidas  la pasada de lectura te difirió {len(faltan)} archivo(s) "
                 f"que este fragmento no reclama: {', '.join(faltan[:4])}"
                 + (f" y {len(faltan) - 4} mas" if len(faltan) > 4 else "")
                 + ". Si alguno no era para vos, decilo en `archivos_sin_ubicar`; "
@@ -1092,6 +1092,25 @@ def identificacion_del_paquete(p_ruta):
     if unidad.startswith("socio-"):
         ident["socio"] = int(unidad.split("-", 1)[1])
     return ident
+
+
+def mensaje_esquema(e):
+    """El mensaje de jsonschema, y para el caso frecuente, POR QUE.
+
+    `'motivo_baja' is a required property` no dice de donde sale la exigencia:
+    el esquema la pone en un `allOf/if` —sólo cuando `origen: extraido` y
+    `confianza < 0.85`— y eso no lo lee nadie. Un lector recibio ese mensaje,
+    no tenia con que deducir la condicion, y costo una ronda entera de
+    escribir, validar y corregir. El dato para explicarlo esta ahi, en la
+    instancia que fallo.
+    """
+    if e.validator == "required" and "'motivo_baja'" in e.message:
+        c = e.instance.get("confianza") if isinstance(e.instance, dict) else None
+        return (f"falta `motivo_baja`, y lo exige la confianza {c}: por debajo "
+                f"de 0,85 con `origen: extraido` hay que decir QUE tendria que "
+                f"verificar la analista. Si el dato es firme, subi la confianza; "
+                f"si no, explica la duda.")
+    return e.message
 
 
 def validar(ruta, solo_extraccion=False):
@@ -1221,7 +1240,8 @@ def validar(ruta, solo_extraccion=False):
             f"nuevos se llaman `lectura.json` y `diferidos.json`.")
 
     for e in sorted(Draft202012Validator(ESQUEMA).iter_errors(ficha), key=lambda x: list(x.path)):
-        problemas.append(f"esquema  {'/'.join(map(str, e.path)) or '(raíz)'}: {e.message}")
+        problemas.append(
+            f"esquema  {'/'.join(map(str, e.path)) or '(raíz)'}: {mensaje_esquema(e)}")
 
     # Coherencia con el catálogo
     for cid, ctrl in ficha.get("controles", {}).items():
@@ -1255,7 +1275,15 @@ def validar(ruta, solo_extraccion=False):
     # y `--estricto` promueve avisos. Invalidar fichas correctas escritas antes
     # de que existiera el chequeo seria castigar el historial, que es la misma
     # razon por la que las notas existen.
-    notas = manuscrito_sin_corroborar(ficha) + archivos_sin_hash(ficha)
+    notas = manuscrito_sin_corroborar(ficha)
+    # El hash no se le muestra a quien esta extrayendo: lo rellena
+    # `fusionar-extraido.py --rellenar-hash` —lo dice el texto de la nota
+    # misma— y el lector no tiene con que calcularlo ni donde ponerlo.
+    # Medido: un agente lo vio al validar su fragmento, no pudo hacer nada con
+    # el, y volvio a correr el validador para ver si se iba. Una nota dirigida
+    # a otra etapa no es informacion para esta: es un turno.
+    if not solo_extraccion:
+        notas += archivos_sin_hash(ficha)
     problemas += claves_desconocidas(ficha)
 
     # El campo que declara el control tiene que existir en el documento
@@ -1341,10 +1369,38 @@ def validar(ruta, solo_extraccion=False):
     return problemas, avisos, notas
 
 
+BANDERAS = {
+    "--estricto": "exige el vocabulario del diccionario y promueve los avisos a problemas",
+    "--extraccion": "una ficha o un fragmento a MITAD de camino: los controles todavía vacíos",
+    "--avisos": "imprime los avisos y las notas, no sólo el veredicto (alias: -v)",
+    "-v": None,     # alias de --avisos
+}
+
+
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # Las banderas se reconocen por lista, y lo que no esta en la lista corta
+    # con un uso de un renglon. Antes el filtro era `not a.startswith("--")`,
+    # asi que una bandera de UN guion caia entre las rutas y se le hacia
+    # `read_text()`: `validar.py --extraccion -v <fragmento>` moria con
+    # `FileNotFoundError: '-v'` y doce renglones de traceback.
+    #
+    # Le paso a un agente de verdad, y costo tres turnos: el traceback no decia
+    # ni que `-v` no existe ni como se llama la que buscaba, asi que se puso a
+    # leer el fuente de este script —`sed -n '1350,1375p'`, `grep -n verbose`—
+    # para deducirlo. Un mensaje que nombra las banderas que hay cuesta cero.
+    desconocidas = [a for a in sys.argv[1:]
+                    if a.startswith("-") and a not in BANDERAS]
+    if desconocidas:
+        print(f"no conozco {', '.join(desconocidas)}")
+        print("uso: validar.py [bandera ...] [ficha.json | fragmento.json ...]")
+        for b, para_que in sorted(BANDERAS.items()):
+            if para_que:
+                print(f"  {b:14} {para_que}")
+        print(f"  {'(sin nada)':14} corre sólo el guardia de catálogo")
+        return 2
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
     estricto = "--estricto" in sys.argv
-    verbose = "--avisos" in sys.argv
+    verbose = "--avisos" in sys.argv or "-v" in sys.argv
     # El extractor escribe documentos y deja `controles: {}`. Exigirle cobertura
     # seria pedirle que haga el trabajo de la etapa siguiente.
     extraccion = "--extraccion" in sys.argv

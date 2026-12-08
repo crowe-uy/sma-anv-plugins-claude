@@ -248,11 +248,25 @@ def ramal_gapev(raiz: pathlib.Path, aplicar: bool):
     pdfs = sorted(fuente.glob("*.pdf")) if fuente.is_dir() else []
     if not pdfs:
         return []
-    salida = db / "gapev.json"
+    # El padron parseado va AL LADO DE SU PDF, no en `db/`. En `db/` viven las
+    # fichas, y hay dieciseis lugares que hacen `db.glob("*.json")` para
+    # listarlas: nueve excluyen `paquete.json` y `manifiesto.json` a mano, uno
+    # excluye solo el primero, y dos no excluyen nada. Un tercer archivo que no
+    # es una ficha tiene que acordarse de excluirlo cada uno de los dieciseis.
+    #
+    # No se acordaron, y esto es lo que paso en una corrida real con el JSON en
+    # `db/gapev.json`: `--propagar` le escribio `identificacion` adentro como si
+    # fuera una ficha, `cobertura-datos.py` lo conto como una cuarta ficha, y
+    # `preevaluar.py` le invento una unidad `gapev` con 23 controles que despues
+    # le toco a un agente evaluador. Tres herramientas, el mismo defecto.
+    #
+    # Sacarlo de `db/` arregla los dieciseis de una vez y sin tocarlos: el
+    # archivo deja de estar donde miran.
+    salida = fuente / "gapev.json"
     lineas = []
     if not aplicar:
-        return [f"parsearía {pdfs[0].name} -> db/gapev.json, y cargaría C03, C04, "
-                f"C10 y S05 en las fichas"]
+        return [f"parsearía {pdfs[0].name} -> db/gapev-fuente/gapev.json, y cargaría "
+                f"C03, C04, C10 y S05 en las fichas"]
     r = subprocess.run([sys.executable,
                         str(pathlib.Path(__file__).resolve().parent / "parsear-gapev.py"),
                         str(pdfs[0]), str(salida)],
