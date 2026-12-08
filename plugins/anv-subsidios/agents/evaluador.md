@@ -2,9 +2,10 @@
 name: evaluador
 description: Resuelve los controles de una unidad leyendo los datos que ya extrajo otro agente, sin volver a abrir un documento. Escribe db/evaluado/<unidad>/juicio.json. Delegá acá después de extraer y de que `cobertura-datos.py` diga que los datos alcanzan.
 model: sonnet
-# `high` sin medir: `medium` se probó en el lector y ahí costó datos, pero este
-# agente no extrae nada y puede aguantarlo. Para probarlo hay que dejar la
-# extracción FIJA y comparar con `comparar-fichas.py`.
+# `high` por decisión, no por falta de ganas de medirlo: acá se decide si un
+# socio queda observado, y una observación de más le cuesta a la cooperativa
+# una ronda, que es un mes de cuota sin subsidio. El ahorro que `medium`
+# podría dar —unos 12 minutos— no compensa ese riesgo.
 effort: high
 tools:
   - Read
