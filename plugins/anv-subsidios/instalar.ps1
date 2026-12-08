@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     El plugin no trae Python. Sus herramientas sí importan tres paquetes que
-    Python no incluye —PyYAML, jsonschema y PyMuPDF—, y la primera que falte
+    Python no incluye -PyYAML, jsonschema y PyMuPDF-, y la primera que falte
     corta el análisis en la primera corrida, con un ModuleNotFoundError que no
     dice qué hacer. Esto lo resuelve de una vez y lo verifica.
 
@@ -22,7 +22,7 @@
     revisar la máquina de un analista sin cambiarle nada.
 
 .PARAMETER Proxy
-    http://host:puerto — si la red de la oficina sale por proxy y pip no llega
+    http://host:puerto - si la red de la oficina sale por proxy y pip no llega
     a PyPI sin él.
 
 .EXAMPLE
@@ -45,8 +45,18 @@ $PISO       = [Version] '3.9'
 $WINGET_ID  = 'Python.Python.3.13'
 $REQUISITOS = Join-Path $PSScriptRoot 'requirements.txt'
 
-# Los acentos: Windows PowerShell lee un .ps1 en UTF-8 sólo si tiene BOM —este
-# lo tiene—, y la consola los muestra bien sólo si su codepage es UTF-8.
+# Los acentos: Windows PowerShell lee un .ps1 en UTF-8 sólo si tiene BOM (este
+# lo tiene), y la consola los muestra bien sólo si su codepage es UTF-8.
+#
+# Y NO se usa el guión largo en este archivo, ni acá ni en un string. En UTF-8
+# son los bytes E2 80 94; leídos como CP1252 -que es lo que hace PS 5.1 si el
+# BOM se pierde- el 94 queda convertido en comilla tipográfica derecha, y
+# PowerShell acepta esas comillas como delimitador de string. Un solo guión
+# largo dentro de un string abre un string fantasma y el parseo se desarma:
+# pasó, y el error salía 70 renglones más abajo del carácter culpable.
+# Las vocales acentuadas no tienen ese problema: mal decodificadas quedan feas,
+# pero no rompen nada. El BOM se pierde con sólo abrir el archivo en un editor
+# que guarde en UTF-8 pelado, así que el script no puede depender de él.
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 function Titulo($t) { Write-Host ""; Write-Host $t -ForegroundColor Cyan }
@@ -132,7 +142,7 @@ function Instalar-Python {
 # ---------------------------------------------------------------------------
 
 Write-Host ""
-Write-Host "ANV — subsidio a la cuota · dependencias del plugin" -ForegroundColor White
+Write-Host "ANV - subsidio a la cuota - dependencias del plugin" -ForegroundColor White
 if ($Verificar) { Dato "modo verificación: no se instala nada" }
 
 if (-not (Test-Path $REQUISITOS)) {
@@ -212,8 +222,11 @@ Titulo "4 · Claude Code"
 if (Get-Command claude -ErrorAction SilentlyContinue) {
     Bien "el comando «claude» está en el PATH"
     Write-Host ""
-    Write-Host "  Falta instalar el plugin. Son dos comandos:" -ForegroundColor White
-    Dato "claude plugin marketplace add crowe-uy/sma-anv-plugins-claude"
+    Write-Host "  Si todavía no está instalado el plugin, son dos comandos:" -ForegroundColor White
+    # El atajo `owner/repo` lo clona por SSH y en una máquina sin clave ni
+    # known_hosts falla con «Host key verification failed». Probado: con la
+    # URL HTTPS clona sin credenciales, porque el repo es público.
+    Dato "claude plugin marketplace add https://github.com/crowe-uy/sma-anv-plugins-claude.git"
     Dato "claude plugin install anv-subsidios@anv"
     Write-Host ""
     Dato "y después, cada vez que haya criterios nuevos:"
