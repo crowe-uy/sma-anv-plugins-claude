@@ -2,30 +2,9 @@
 name: evaluador
 description: Resuelve los controles de una unidad leyendo los datos que ya extrajo otro agente, sin volver a abrir un documento. Escribe db/evaluado/<unidad>/juicio.json. Delegá acá después de extraer y de que `cobertura-datos.py` diga que los datos alcanzan.
 model: sonnet
-# El 83% de la salida de este agente es razonamiento: 27k a 35k tokens cada
-# uno, 5 a 6 minutos de los 7 que tarda. El peor turno medido del pipeline
-# entero es de aca: 33.664 tokens de razonamiento —6,1 minutos— para despues
-# emitir UN comando de bash de 117 caracteres.
-#
-# Se declara aca y no se hereda. Antes este frontmatter traia `model` y no
-# `effort`, asi que el evaluador corria con el del orquestador, que nadie
-# habia elegido para el.
-#
-# `high` por ahora, y la razon es honesta: `medium` NO esta probado en este
-# agente. Se probo en el lector —mismo paquete, corrida entera— y ahi costo
-# datos: la cobertura cayo de 80,6% a 70,6% y los huecos reales pasaron de 2 a
-# 7. Eso no dice nada sobre este agente, que no extrae nada: lee una ficha y
-# aplica un criterio que el catalogo le da verbatim. Puede que aguante
-# `medium` perfectamente.
-#
-# Como probarlo bien, cuando se haga: hay que dejar la extraccion FIJA —las
-# mismas fichas para las dos corridas— y comparar con `comparar-fichas.py`,
-# que compara por veredicto y no por texto. Si se cambia el effort del lector
-# en la misma corrida, la comparacion no dice nada, porque los dos evaluadores
-# estarian leyendo datos distintos.
-#
-# Y el error que esto arriesga no es simetrico: una observacion de mas le
-# cuesta a la cooperativa una ronda, que es un mes de cuota sin subsidio.
+# `high` sin medir: `medium` se probó en el lector y ahí costó datos, pero este
+# agente no extrae nada y puede aguantarlo. Para probarlo hay que dejar la
+# extracción FIJA y comparar con `comparar-fichas.py`.
 effort: high
 tools:
   - Read

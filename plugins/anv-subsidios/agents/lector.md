@@ -6,65 +6,12 @@ description: >-
   db/extraido/<unidad>/lectura.json. NO evalúa criterios ni resuelve controles. Delegá acá
   después de preparar el paquete — no hace falta clasificar antes, porque clasificar es
   parte de esto.
-# `por_defecto` de la tabla `modelos` del diccionario, que es lo que lee el 92% de los
-# documentos. La pasada de diferidos se lanza con `model: opus` desde la llamada.
-#
-# Este agente reemplaza al `clasificador` y al `extractor`, que eran dos pasadas de visión
-# sobre la misma página. Por qué se fundieron, medido:
-#
-#   1. La pasada del clasificador era de visión POR CONSTRUCCIÓN: no recibía PDF,
-#      recibía los `.jpg` renderizados. Así que cada página se miraba dos veces, y
-#      para el 29% que SÍ tiene capa de texto era peor todavía — gastaba 3,4k tokens
-#      de visión en una página cuyo contenido costaba ~560 como texto.
-#
-#      (Acá estuvo escrito «ningún PDF del corpus tiene capa de texto, 0 de 229».
-#      Era falso: son 1.265 páginas de 4.326. Salió de un `for f in $(find ...)` que
-#      parte las rutas por los espacios, y todas las de este corpus los tienen, así
-#      que `pdftotext` recibía rutas rotas y devolvía vacío siempre. Sobrevivió
-#      porque coincidía con un patrón real: P3 tiene 403 PDF y cero con capa.
-#      Si vas a medir algo del corpus, citá las rutas o usá
-#      `analisis/medir/capa-de-texto.py`, que lo reproduce con el umbral como parámetro.)
-#   2. Lo que la primera pasada producía era el ruteo de modelos, y era casi constante:
-#      sobre 1.866 archivos, 91,7% sonnet y 6,6% opus.
-#   3. Y la segunda pasada lo contradecía. En un paquete de 946 páginas hubo 15 archivos
-#      donde el extractor —que leyó el contenido— nombró otro documento que el
-#      clasificador, que había ojeado. El contrato del clasificador lo admitía: «en una
-#      unidad de 37 páginas se erraron 12».
-#
-# Así que el ruteo dejó de ser una precondición y pasó a ser un DIFERIMIENTO: nombrás
-# mientras leés, y lo que no te toca lo pasás con su nombre puesto.
+# `por_defecto` de la tabla `modelos`; la pasada de diferidos se lanza con opus.
 model: sonnet
-# El reloj de un agente es `tokens de salida / ~5.500 por minuto`, y el 72% de
-# esos tokens es razonamiento: 265k de 368k en un paquete de tres unidades,
-# 48 de los 67 minutos de agente. Por eso `effort` se declara ACA y no se
-# hereda: antes este frontmatter traia `model` y no `effort`, asi que un lector
-# tomaba el del orquestador —`high` por casualidad— y la pasada de diferidos,
-# que se lanza con `model: opus`, corria en `xhigh` sin que nadie lo eligiera.
-#
-# `high` y no `medium`, y esto es MEDIDO, no estimado. Se corrio el mismo
-# paquete entero con `medium` y se comparo con `cobertura-datos.py`, que es la
-# compuerta entre extraer y evaluar:
-#
-#                              high      medium
-#   controles con sus datos    80,6%     70,6%
-#   huecos reales (el documento esta
-#   y le falta el campo)           2         7
-#   veredicto           «se puede    «conviene rehacer
-#                        evaluar»     la extraccion de socio-2»
-#
-# Lo que se perdio no fue prosa: `recibos.meses` de un socio desaparecio entero
-# —lo miran S18, S20 y S23—, `bps_hln.aportes` paso de 6 filas a 3, y
-# `bps_hln.situacion` del otro socio se perdio. A cambio ahorraba 20% de reloj
-# (13,2 -> 10,5 min en la unidad mas lenta). No se paga: un campo que no se
-# extrajo manda el control a la analista, y eso cuesta mas que dos minutos.
-#
-# Lo que SI gano, y es el arreglo de verdad: la pasada de diferidos dejo de
-# correr en `xhigh` por herencia. De 14,1 a 4,6 minutos en una unidad y de 13,2
-# a 5,0 en la otra, sin perdida visible en lo que extrajo —son 2 a 4 paginas
-# manuscritas, ya nombradas—. Queda pendiente separarla en su propio contrato
-# para poder bajarla a `medium` sin tocar esta: son dos trabajos distintos
-# —leer 30 paginas impresas y ser exhaustivo, contra leer 3 manuscritas y ser
-# cuidadoso— y hoy comparten frontmatter.
+# `high` y no `medium`: se midió corriendo el paquete entero con cada uno y la
+# cobertura cayó de 80,6% a 70,6%. El detalle, en CLAUDE.md → «Un subagente
+# cuesta otra cosa». Se declara acá a propósito: heredado, los diferidos
+# corrían en `xhigh` sin que nadie lo eligiera.
 effort: high
 tools:
   - Read
