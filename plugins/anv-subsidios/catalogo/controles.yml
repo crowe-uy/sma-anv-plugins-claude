@@ -1,6 +1,6 @@
 # Catálogo de controles del análisis documental de subsidios — ANV
 #
-# 55 controles: C01-C25 (cooperativa) y S01-S30 (socio).
+# 56 controles: C01-C25 (cooperativa) y S01-S31 (socio).
 # Validados con analista el 27/11/2026 y corregidos el 30/11/2026 sobre la
 # salida real de P1. Ver catalogo/registro-validacion-2026-11-27.md.
 #
@@ -33,6 +33,7 @@
 #   - C21-C25 nunca pasaron por validación con la analista.
 #   - C10: el umbral es sobre los presentes en la votación y el padrón de
 #     GAPEV da el total de socios.
+#   - S31 es nuevo y NO pasó por validación con la analista.
 
 version: 2.0
 
@@ -1058,7 +1059,7 @@ controles:
     nombre: Historia Laboral Nominada completa
     documento: bps_hln
     campo: emision
-    entradas: [bps_hln.emision, paquete.fecha_solicitud]
+    entradas: [bps_hln.emision, bps_hln.vinculos, paquete.fecha_solicitud]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1068,20 +1069,42 @@ controles:
     umbral: el último año contado desde la fecha de solicitud
     estado: validado
     criterio: >
-      Se revisa ÚNICAMENTE el último año contado desde la fecha de solicitud: no
-      hace falta analizar el historial entero. Debe llegar con todas sus hojas
-      numeradas, incluida la hoja de resumen final, y permitir verificar fecha de
-      alta, fecha de egreso si la hay, código de vínculo funcional y montos de
-      aportes mensuales del período. Excepción: en historias laborales de
+      **«Completa» no quiere decir el historial entero.** Lo que el socio tiene
+      que adjuntar son dos cosas, y se observa si falta cualquiera:
+
+        - las hojas que cubren el **último año contado desde la fecha de
+          solicitud** —si la solicitud es del 20/11/2026, desde el 20/11/2025—,
+          numeradas y sin saltos entre ellas;
+        - la **última hoja**, la del resumen, que es donde figuran los códigos de
+          vínculo funcional.
+
+      No hay que pedirle la historia laboral desde el inicio de su vida laboral.
+      Una HLN que arranca en 1990 y una que arranca en el último año cumplen
+      igual, siempre que llegue la última hoja.
+
+      Con esas hojas tiene que poder verificarse fecha de alta, fecha de egreso
+      si la hay, código de vínculo funcional y montos de aportes mensuales del
+      período. Excepción: en historias laborales de
       trabajadores rurales los aportes no figuran mes a mes, y se acepta un faltante
       de los últimos dos meses.
     observacion: >
-      La Historia Laboral presentada está incompleta. Deben enviarla con todas sus
-      hojas hasta el mes anterior a la solicitud, incluida la hoja de resumen.
+      La Historia Laboral presentada está incompleta. Deben enviar las hojas que
+      cubren el último año contado desde la fecha de la solicitud, hasta el mes
+      anterior a ella, y la última hoja de resumen donde figuran los vínculos
+      funcionales. No es necesario enviar el historial completo.
     nota: >
       Corregido con analista (30/11): el período de revisión es el último año desde
       la fecha de solicitud, no el historial completo. La excepción rural pasó de
       nota a criterio: en nota una skill no la leía.
+
+      **Precisado con analistas (09/12).** El criterio decía «todas sus hojas
+      numeradas», que contradecía su propia primera frase y pedía de hecho el
+      historial entero; el texto de observación lo pedía explícitamente. Lo que
+      corresponde son las hojas del último año **más la última**, que es la que
+      trae los vínculos funcionales — y los vínculos son lo que rutea S23 y S31,
+      así que esa hoja no es un formalismo. Medido: de 17 socios con HLN, 3 no
+      traen ningún vínculo funcional, y el socio 5 de P11 mandó la hoja
+      1 de 12.
 
   - id: S18
     nombre: Negativo de Actividad vigente y sin leyenda
@@ -1203,37 +1226,99 @@ controles:
   - id: S23
     nombre: Cantidad y consecutividad de los recibos
     documento: recibos
-    entradas: [recibos.meses, recibos.actividad]
+    entradas: [recibos.meses, recibos.actividad, recibos.nominal, recibos.comprobante, bps_hln.vinculos, bps_hln.aportes, certificado_contador.certificado, declaracion_informales.ingreso_declarado]
     tipo: regla
     fuente: documento
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
-    umbral: 3 recibos consecutivos; 6 si el ingreso es variable, contados desde la fecha de solicitud
+    umbral: 3 comprobantes de ingreso consecutivos; 6 si el ingreso es variable, contados desde la fecha de solicitud
     estado: validado
     criterio: >
-      Mensuales fijos, jubilados y pensionistas: últimos 3 recibos consecutivos de
-      meses completos. Ingreso variable, jornaleros o zafrales: últimos 6.
-      Determinar si el ingreso es variable puede requerir criterio del analista; la
-      ausencia de los recibos del período, no: eso se observa. Cobro quincenal con
-      liquidación acumulada: se cargan ambos recibos y se computa el total de la
-      segunda. Seguro por Desempleo: Liquidación Presuntiva de BPS, que NO sustituye
-      a los recibos del período: igual deben presentarse los comprobantes de
-      ingresos de los meses que cubre el estudio. Enfermedad, maternidad o
-      asignación familiar: últimos 3 recibos; si se presenta recibo de BPS por
-      subsidio de enfermedad, hay que corroborar a qué mes corresponde y adicionarlo
-      al recibo de ese mes.
+      Se cuentan **comprobantes de ingreso**, no recibos de empresa. Los 3 —o los
+      6— se completan con cualquier mezcla: un mes con comprobante de pago del
+      BPS y dos con recibo del empleador valen los 3; para un ingreso variable
+      pueden ser 1 del BPS y 5 de la empresa. Lo que se exige es que el perceptor
+      tenga cubierto cada mes del período, no que todos los meses vengan del
+      mismo emisor.
+
+      Mensuales fijos, jubilados y pensionistas: últimos 3 consecutivos de meses
+      completos. Ingreso variable, jornaleros o zafrales: últimos 6. **La
+      variabilidad se verifica en el HLN**, sobre los últimos 6 meses contados
+      desde la fecha de solicitud: si los imponibles de esos meses varían, van 6.
+      Sólo queda a criterio del analista cuando el HLN no alcanza para decidirlo;
+      la ausencia de los comprobantes del período no es criterio: eso se observa.
+
+      **Qué comprobante corresponde lo dice el vínculo funcional del BPS**, que
+      está en la última hoja del HLN:
+
+        - VF 25, seguro por desempleo: **Liquidación Presuntiva**. La exige S31 y
+          sustituye a los comprobantes de ese integrante. El comprobante de pago
+          del BPS NO sirve acá. Tampoco se le piden los sueldos anteriores a
+          entrar al seguro: no hay que ir a buscarlos.
+        - VF 23 enfermedad, 24 maternidad/paternidad, 113 cuidados parentales,
+          21/22 cesante, 31 incapacidad parcial: **comprobante de pago del BPS**
+          por los meses que pagó el BPS, más recibo de la empresa por los meses
+          restantes, hasta completar los 3 o 6.
+        - Sin subsidio: recibos de la empresa por los 3 o 6 meses.
+
+      **No todo comprobante es un recibo, y a quien no tiene empleador no se le
+      piden.** Cubren el período, cada uno para su tipo de ingreso:
+
+        - Ingreso independiente o societario —unipersonal, sociedad, socio
+          colaborador o cooperativista, VF 04—: **Certificado de Contador
+          Público** por el último trimestre. Lo exige S26 y hace de comprobante
+          de esos meses; no se le piden además recibos de sueldo.
+        - Ingreso informal: **Declaración Jurada de Ingresos Informales**. La
+          exige S27 y cubre ese ingreso.
+
+      Un perceptor cuyo único ingreso está cubierto por un certificado o una
+      declaración jurada no genera observación de S23.
+
+      Cobro quincenal con liquidación acumulada: se cargan ambos recibos y se
+      computa el total de la segunda. Si se presenta comprobante de BPS por
+      subsidio de enfermedad, hay que corroborar a qué mes corresponde y
+      adicionarlo al recibo de ese mes.
+
+      **Todo esto es por integrante, no por ficha.** En un núcleo donde uno está
+      en seguro de paro y otro trabaja, al amparado lo cubre la Presuntiva y al
+      otro se le siguen exigiendo sus 3 o 6. Por eso se cuenta por cédula
+      —`recibos.nominal` trae `ci` y `mes`— y no con la lista plana de
+      `recibos.meses`, que no dice de quién es cada mes.
     observacion: >
-      Faltan los comprobantes de ingresos de [meses]. Deben presentar los últimos
-      [3/6] recibos de meses completos trabajados, contados desde la fecha de la
-      solicitud. La Liquidación Presuntiva no reemplaza a los recibos del período.
+      Faltan los comprobantes de ingresos de [meses] correspondientes a [Nombre].
+      Deben presentar los últimos [3/6] comprobantes de meses completos, contados
+      desde la fecha de la solicitud.
     nota: >
-      Corregido con analista (30/11) sobre el socio 43 de P1: había
-      presentado sólo la Liquidación Presuntiva y faltaban los recibos. El
-      criterio anterior no lo detectaba. En ese caso corresponden 6 recibos, no 3:
-      está en seguro de desempleo y es jornalero, así que su ingreso es variable
-      por partida doble.
+      **Corregido con analista (09/12), y esto REVIERTE la corrección del 30/11.**
+      Quien presenta la Liquidación Presuntiva no tiene que adjuntar además
+      recibos de sueldo, ni los anteriores al desempleo. El 30/11 se había
+      escrito lo contrario —«NO sustituye a los recibos del período»— a partir
+      del socio 43 de P1, que había presentado sólo la Presuntiva; se
+      leyó como recibos faltantes lo que en realidad era el documento correcto.
+
+      Lo que vale es el relevamiento, que trae las dos ramas en paralelo: «Para
+      Seguro por Desempleo se exige la Liquidación Presuntiva emitida por BPS;
+      para enfermedad, maternidad o asignación familiar, los últimos 3 recibos».
+      El «NO sustituye» nunca estuvo ahí.
+
+      Queda la parte del 30/11 que sigue en pie: para un ingreso variable o
+      jornalero corresponden 6 y no 3. Lo que ya no corresponde es pedírselos a
+      quien está amparado por el seguro de paro.
+
+      **Ampliado con analistas el 09/12**, en dos puntos que el criterio no
+      tenía. Primero: lo que se cuenta son comprobantes de ingreso, y los 3 o 6
+      admiten mezcla de comprobante del BPS y recibo de empresa —antes el texto
+      decía «recibos» y se leía como que todos debían venir del empleador—.
+      Segundo: la variabilidad se verifica en el HLN sobre los últimos 6 meses
+      desde la solicitud; antes figuraba como criterio del analista, y es un
+      dato que está en el documento.
+
+      El ruteo por vínculo funcional se agregó acá porque es donde se decide qué
+      papel pedir, y el corpus muestra por qué conviene mirar el código y no la
+      prosa: el mismo vínculo llega como «25 - Personal en seguro por desempleo»
+      y como «Personal en seguro por desempleo», sin número.
 
   - id: S24
     nombre: Validez del comprobante de ingreso
@@ -1407,3 +1492,120 @@ controles:
     observacion: >
       El socio [N] registra más de 3 cuotas vencidas impagas consecutivas. Debe
       regularizar su situación antes de poder otorgarse el subsidio.
+  - id: S31
+    nombre: Liquidación Presuntiva por Seguro de Desempleo
+    documento: liquidacion_presuntiva
+    entradas: [f21.ingresos, recibos.actividad, recibos.nominal, bps_hln.vinculos, bps_hln.aportes, liquidacion_presuntiva.solicitud, liquidacion_presuntiva.nominal]
+    tipo: regla
+    fuente: documento
+    aplica_a: todos
+    efecto: observa
+    decide: regla
+    alcance: skill
+    remedia_con: liquidacion_presuntiva
+    umbral: la situación de desempleo vigente, o dentro de los 3 o 6 meses de comprobantes contados desde la fecha de solicitud
+    estado: validado
+    criterio: >
+      Si la Historia Laboral de BPS dice que un integrante está en seguro por
+      desempleo, debe presentar la Liquidación Presuntiva emitida por BPS. El
+      vínculo funcional que lo dice es el **25 — Personal en seguro por
+      desempleo**, en la última hoja del HLN.
+
+      **La que importa es la situación de desempleo actual.** Un seguro de paro
+      que el socio tuvo en 2021 y cerró no se controla, ni se analiza el HLN de
+      años anteriores. El amparo cuenta si está vigente, o si cae dentro de los
+      **3 o 6 meses de comprobantes** contados desde la fecha de solicitud —la
+      misma ventana de S23, porque la Presuntiva es un comprobante de ingreso y
+      sustituye a los de esos meses—. **No** es la ventana de un año: ésa es la
+      de los controles que se hacen sobre el HLN (S17, S20, S21), y son otra
+      cosa. Las dos ventanas conviven a propósito y no se mezclan.
+
+      **Ningún otro vínculo dispara este control.** Los demás subsidios del BPS
+      —23 enfermedad, 24 maternidad/paternidad, 113 cuidados parentales, 21/22
+      cesante, 31 incapacidad parcial— se cubren con el comprobante de pago del
+      BPS, y eso lo cuenta S23. BPS agrupa 23, 24 y 25 con la misma marca en su
+      codificador, así que son fáciles de confundir: el único que lleva
+      Presuntiva es el 25.
+
+      La Presuntiva **sustituye** a los recibos de ese integrante: presentada la
+      Presuntiva no se le piden además comprobantes de sueldo (S23), ni siquiera
+      los anteriores a entrar al seguro. A la inversa **no vale**: el «Detalle
+      del Recibo» del sistema de pagos del BPS no es la Liquidación Presuntiva, y
+      si llegó el Detalle pero no la Presuntiva, se observa igual.
+
+      **Cómo se reconoce que llegó.** El papel que emite BPS se titula «Detalle
+      de alta de subsidio por desempleo» y la Liquidación Presuntiva es una
+      sección adentro, así que por el título no se la reconoce. Cuenta como
+      presentada si está el documento `liquidacion_presuntiva`, o si entre los
+      comprobantes hay uno con `tipo` igual a `liquidacion_presuntiva` — pasa,
+      porque antes de que el diccionario tuviera la clave se archivaba como un
+      recibo más.
+
+      El amparo se reconoce por cualquiera de estas señales, y alcanza con una:
+      `condicion_actividad` igual a `seguro_paro`, o concepto de seguro de
+      desempleo, en los ingresos del F21; prestación o concepto «Subsidio por
+      Desempleo» en un recibo de un mes del período; un aporte de la Historia
+      Laboral con concepto de seguro de desempleo en un mes del período; o un
+      vínculo «Personal en seguro por desempleo» (VF 25) cuyo tramo `alta`
+      a `egreso` se superponga con el período.
+
+      **El vínculo de la HLN por sí solo no alcanza**, y por dos motivos. Uno:
+      el vínculo funcional está en la **última hoja** del HLN, que es la que más
+      falta — medido, 3 de 17 socios con HLN no traen vínculo funcional en
+      ningún vínculo, y entre ellos está el socio 5 de P11, que mandó 1 de
+      12 hojas. Si este control dependiera sólo del VF perdería justamente el
+      caso que la analista dijo que hay que observar; lo salvan el F21 y el
+      concepto de los recibos. Dos: cuando el vínculo sí llega, con frecuencia
+      trae `alta` y `egreso` vacíos —las fechas quedan en la prosa de
+      `vinculo_funcional`— y entonces no se puede ubicar en el tiempo. Cuando no trae fechas, el tramo se ubica cruzándolo con los
+      aportes: un vínculo VF 25 de una empresa, **más un aporte de esa misma
+      empresa en un mes del período**, pone el amparo dentro de la ventana y
+      se observa. Un vínculo VF 25 sin fechas, sin aporte que lo sitúe y sin
+      ninguna otra señal NO se observa: va a revisión humana.
+    observacion: >
+      [Nombre] se encuentra amparado por el Seguro por Desempleo. Deben presentar
+      la Liquidación Presuntiva emitida por BPS. El comprobante de pago del
+      subsidio no la sustituye.
+    nota: >
+      Falta detectada el 08/12/2026 sobre el socio 5 de P11. El
+      relevamiento la exige dos veces —«Para Seguro por Desempleo se exige la
+      Liquidación Presuntiva emitida por BPS» y, en el criterio de observación,
+      «Si falta la Liquidación Presuntiva en caso de seguro de paro»— y el
+      catálogo sólo la nombraba en S23, en la dirección contraria: que no
+      sustituye a los recibos. Nadie pedía la Presuntiva.
+
+      Medido sobre los 20 socios del corpus: dispara en 4 —ninguno presentó la
+      Presuntiva y S23 dijo `cumple` o `revision_humana` en los cuatro—, manda 1
+      a revisión humana (vínculo VF 25 sin fechas, ingreso informal) y calla en
+      los 15 restantes. Dos de los que callan tienen seguro de paro en la HLN
+      cerrado en 2021 y en 2020: por eso el criterio exige el período y no la
+      mera existencia del vínculo.
+
+      Dos veces el lector vio la falta y la escribió en prosa, donde ningún
+      evaluador la puede leer: en el socio 5 de P11, que el período de
+      amparo y la remuneración de referencia «corresponden a una Liquidación
+      Presuntiva»; y en el socio 99 de P4, que hay seguro de desempleo
+      en 09/2026 y que «no encontré un recibo o Liquidación Presuntiva». Las dos
+      observaciones se perdieron.
+
+      Por qué se exige aunque estén los recibos de pago: el calculador carga el
+      80% del nominal **de la liquidación**, no del comprobante. En ese mismo
+      socio los tres recibos daban 19.964, 37.432 y 32.441 —agosto parcial, con
+      egreso el 15/08— así que sin la Presuntiva no hay base de cálculo.
+
+      **Validado con analista el 09/12** en lo sustantivo: que el disparador es
+      que la HLN diga seguro por desempleo, que el documento a pedir es la
+      Presuntiva, que sustituye a los recibos, y que el socio 5 de P11
+      corresponde observarlo aunque haya mandado los tres Detalle del Recibo.
+
+      **La ventana quedó resuelta el 09/12**: cuenta la situación de desempleo
+      actual, no el historial. La pregunta era si un seguro de paro que figura en
+      el HLN cerrado en 2021 y en 2020 —dos socios de P2— también se
+      observaba. No: no interesa controlar si estuvo en seguro de paro hace años,
+      ni analizar el HLN de años anteriores.
+
+      De ahí la distinción que el criterio deja escrita, porque es la que se
+      presta a confundir: **hay controles que miran el HLN un año para atrás
+      desde la solicitud (S17, S20, S21) y hay controles que miran el período de
+      estudio de los comprobantes, de 3 a 6 meses según la variabilidad del
+      ingreso (S23, y éste).** Este es de los segundos.

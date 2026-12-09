@@ -115,6 +115,49 @@ VARIANTES = {
         "peso uruguayo": "pesos", "Peso uruguayo": "pesos",
         "uruguayos": "pesos", "Pesos": "pesos", "pesos": "pesos", "$": "pesos",
     },
+    # El tipo de comprobante. Separar el recibo del empleador del comprobante de
+    # pago del BPS NO es cosmetica: S23 cuenta 3 o 6 comprobantes que pueden
+    # venir mezclados de los dos emisores, y S31 exige que para el seguro por
+    # desempleo sea la Liquidacion Presuntiva y no el comprobante de pago. El
+    # corpus traia 12 grafias para tres cosas, «Detalle del Recibo» entre ellas
+    # escrito de cuatro formas, con dos guiones, con parentesis y con raya.
+    ("recibo_sueldo", "comprobante_bps", "liquidacion_presuntiva", "otro"): {
+        "Recibo de sueldo": "recibo_sueldo", "recibo de sueldo": "recibo_sueldo",
+        "Recibo de Sueldo": "recibo_sueldo", "recibo_sueldo": "recibo_sueldo",
+        "Recibo de sueldo (electrónico, no requiere firma)": "recibo_sueldo",
+        "Liquidación de sueldo": "recibo_sueldo",
+        "liquidación de sueldo": "recibo_sueldo",
+        "Liquidacion de sueldo": "recibo_sueldo",
+        "comprobante_bps": "comprobante_bps",
+        "Detalle del Recibo — Sistema de Pagos": "comprobante_bps",
+        "Detalle del Recibo -- Sistema de Pagos": "comprobante_bps",
+        "Detalle del Recibo - Sistema de Pagos": "comprobante_bps",
+        "Detalle del Recibo (Sistema de Pagos)": "comprobante_bps",
+        "Detalle del Recibo (Sistema de Pagos BPS)": "comprobante_bps",
+        "Detalle del Recibo (Subsidio por Desempleo Legal) - Sistema de Pagos BPS": "comprobante_bps",
+        "Detalle del Recibo - Asignacion Familiar": "comprobante_bps",
+        "Detalle del Recibo - Asignación Familiar": "comprobante_bps",
+        "Detalle del Recibo (AFAM) - Sistema de Pagos BPS": "comprobante_bps",
+        "Detalle del Recibo": "comprobante_bps",
+        "Detalle del Recibo (Pension)": "comprobante_bps",
+        "Detalle del Recibo (Pensión)": "comprobante_bps",
+        "Detalle del Recibo (Asignaciones Familiares)": "comprobante_bps",
+        # Es un recibo de sueldo en su forma; que sea preliminar o no esté
+        # firmado lo juzga S24 con `firmado`, no el tipo.
+        "Recibo preliminar de sueldo (a solos efectos de revisión por el trabajador)": "recibo_sueldo",
+        # Un alquiler cobrado no es un comprobante de ingreso de trabajo. Va a
+        # `otro` para que no cuente como uno de los 3 o 6 de S23.
+        "Recibo privado manuscrito de alquiler": "otro",
+        "liquidacion_presuntiva": "liquidacion_presuntiva",
+        # El titulo REAL del papel que emite BPS. La Liquidacion Presuntiva es
+        # una seccion adentro, asi que por el titulo no se la reconoce. Visto
+        # en el socio 95 de P6, clasificado como un recibo mas.
+        "Detalle de alta de subsidio por desempleo": "liquidacion_presuntiva",
+        "Detalle de alta de subsidio por desempleo - BPS": "liquidacion_presuntiva",
+        "Liquidación Presuntiva": "liquidacion_presuntiva",
+        "Liquidacion Presuntiva": "liquidacion_presuntiva",
+        "Liquidación Presuntiva BPS": "liquidacion_presuntiva",
+    },
 }
 
 

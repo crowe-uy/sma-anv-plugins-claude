@@ -364,6 +364,62 @@ documentos:
       armarlo.
     campos: {}
 
+  gapev:
+    nombre: GAPEV — padrón social
+    nivel: ambos
+    orden: 9
+    aporta: analista
+    versionable: false
+    nota: >
+      Lo que dice GAPEV (MVOT). No lo manda la cooperativa: lo consulta la analista y
+      PUEDE adjuntar la impresión al paquete —por eso, a diferencia de
+      `certificado_autoridades`, NO lleva `sin_paginas`—. Cuando la adjunta,
+      `parsear-gapev.py` lee el PDF y `cargar-gapev.py` reparte el padrón por unidad:
+      el cabezal va a la ficha de la cooperativa y el núcleo de cada socio a la suya.
+      Los campos son los que el PDF realmente trae, no los que seria lindo tener.
+    campos:
+      cabezal:
+        etiqueta: Situación de la cooperativa en GAPEV
+        forma: pares
+        columnas:
+          acta_constitucion:         {tipo: fecha}
+          estatutos_mvotma:          {tipo: fecha}
+          balance_spfc:              {tipo: fecha}
+          validez_spfc:              {tipo: fecha}
+          cierre_balance:            {tipo: fecha}
+          ultima_auditoria:          {tipo: fecha}
+          regularidad_emitido:       {tipo: fecha}
+          # C06 compara esta fecha contra `paquete.fecha_solicitud`. Es el dato
+          # valido: el que declara el F20 puede estar vencido.
+          regularidad_valido_hasta:  {tipo: fecha}
+          ultimo_acto_eleccionario:  {tipo: fecha}
+          proximo_acto_eleccionario: {tipo: fecha}
+          vigencia_representantes:   {tipo: fecha}
+          inicio_autoridades:        {tipo: fecha}
+          # C04: las autoridades que firman tienen que estar vigentes a la fecha
+          # de solicitud.
+          fin_autoridades:           {tipo: fecha}
+          socios_activos:            {tipo: numero, unidad: socios}
+          socios_inactivos:          {tipo: numero, unidad: socios}
+          # C13 cruza este total contra la votacion del Acta.
+          total_socios:              {tipo: numero, unidad: socios}
+      padron:
+        etiqueta: Padrón social
+        forma: tabla
+        columnas:
+          socio:      {tipo: numero}
+          familia:    {tipo: texto}
+          ingreso:    {tipo: fecha}
+          egreso:     {tipo: fecha}
+          orden:      {tipo: numero}
+          ci:         {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          nombre:     {tipo: texto}
+          nacimiento: {tipo: fecha}
+          edad:       {tipo: numero, unidad: años}
+          parentesco: {tipo: texto}
+          # S09: el F21 lo firma el titular, y quien es titular lo dice GAPEV.
+          titular:    {tipo: booleano}
+
   certificado_autoridades:
     nombre: Certificado de Autoridades
     nivel: cooperativa
@@ -959,6 +1015,13 @@ documentos:
           periodo_desde:      {tipo: fecha}
           periodo_hasta:      {tipo: fecha}
           hojas:              {tipo: texto}
+          # Si llegó la ÚLTIMA hoja, que es la del resumen y la que trae los
+          # códigos de vínculo funcional. S17 la exige aparte de la cobertura
+          # del último año, y S23/S31 rutean con lo que hay en ella. De `hojas`
+          # no se puede deducir: «3 de 12» no dice CUÁLES, y un socio puede
+          # mandar las tres primeras. Medido: 3 de 17 socios con HLN no traen
+          # ningún vínculo funcional.
+          hoja_resumen:       {tipo: booleano}
           codigo_verificador: {tipo: texto}
           # Sin esto, el dato decia "12 de 12, todas numeradas" mientras el
           # hallazgo decia que la 12/12 vino movida e ilegible: un evaluador
@@ -977,6 +1040,14 @@ documentos:
           # **Se comparan por los últimos 12 dígitos**, no por igualdad.
           contribuyente:     {tipo: texto, formato: "14 dígitos: el RUC con el prefijo 00 del BPS; se compara con `ruc` por los últimos 12"}
           vinculo_funcional: {tipo: texto}
+          # El NUMERO del vínculo funcional, aparte de la etiqueta. Es lo que
+          # rutea S23 y S31 —25 es seguro por desempleo y lleva Liquidación
+          # Presuntiva; 23, 24, 113, 21, 22 y 31 llevan comprobante de pago del
+          # BPS— y de la prosa no se puede leer: el corpus trae el mismo vínculo
+          # como «25 - Personal en seguro por desempleo» y como «Personal en
+          # seguro por desempleo», sin número, y a veces con el período pegado
+          # entre paréntesis. Tabla 3 del Codificador para Contribuyentes.
+          vinculo_funcional_codigo: {tipo: numero, regla: "el código de la tabla 3 del BPS: 12 empleado, 13 temporario/zafral, 15 obrero, 04 socio cooperativista, 21/22 cesante, 23 enfermedad, 24 maternidad/paternidad, 25 seguro por desempleo, 31 incapacidad parcial, 113 cuidados parentales"}
           alta:              {tipo: fecha}
           egreso:            {tipo: fecha}
           # El N° de Empresa del BPS, distinto del contribuyente. El cruce util
@@ -1143,7 +1214,15 @@ documentos:
           ci:                            {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
           mes:                           {tipo: texto, formato: "AAAA-MM"}
           emisor:                        {tipo: texto}
-          tipo:                          {tipo: texto}
+          # Vocabulario CERRADO, y la razón es un riesgo de clasificación real:
+          # el comprobante de pago del BPS no es un recibo de sueldo, y los dos
+          # se cuentan distinto. El corpus traía 12 redacciones para tres cosas
+          # —«Detalle del Recibo» escrito de cuatro formas— y con texto libre
+          # ningún evaluador puede decidir si un mes quedó cubierto por el
+          # emisor correcto. `liquidacion_presuntiva` se declara acá para
+          # reconocerla si llega mezclada entre los recibos; sus datos van al
+          # documento `liquidacion_presuntiva`.
+          tipo:                          {tipo: texto, valores: [recibo_sueldo, comprobante_bps, liquidacion_presuntiva, otro]}
           discrimina_descuentos_legales: {tipo: booleano}
           discrimina_haberes:            {tipo: booleano}
           discrimina_basico:             {tipo: booleano}
@@ -1164,6 +1243,71 @@ documentos:
           consecutivos. Medido: los 117 ítems del corpus ya usan `AAAA-MM`, pero
           la lista no declaraba ni el tipo de ítem; sin eso, contar meses
           consecutivos depende de que todos hayan elegido la misma convención.
+
+  liquidacion_presuntiva:
+    nombre: Liquidación Presuntiva de BPS
+    nivel: socio
+    orden: 50.5
+    aporta: socio
+    versionable: true
+    nota: >
+      El ingreso de referencia que el BPS liquida para el Seguro por Desempleo.
+      **No es el recibo de pago**: el «Detalle del Recibo» del sistema de pagos
+      del BPS es un comprobante de ingreso y va en `recibos`. Para el integrante
+      amparado, **este documento reemplaza a los recibos**: lo exige S31 y S23
+      deja de contarle comprobantes. El Detalle del Recibo no sustituye a la
+      Presuntiva en el otro sentido.
+
+      Está dicho porque pasó: en el socio 5 de P11 el lector escribió en
+      la nota de `recibos.actividad` que el período de amparo y la remuneración
+      de referencia «corresponden a una Liquidación Presuntiva» —que no estaba
+      en la carpeta—. Sin clave propia no tenía dónde registrarlo, el dato
+      murió en la prosa y S23 concluyó `cumple`.
+    # OJO AL NOMBRE: el papel que emite BPS se titula **«Detalle de alta de
+    # subsidio por desempleo»**, y la Liquidación Presuntiva es una SECCIÓN
+    # adentro («Detalle de la Liquidación Presuntiva»). Un lector que busque un
+    # documento titulado «Liquidación Presuntiva» no lo encuentra. Visto en el
+    # socio 95 de P6, el único del corpus que la presentó: estaba
+    # clasificado como un recibo más.
+    campos:
+      solicitud:
+        etiqueta: Alta del subsidio
+        forma: tabla
+        columnas:
+          ci:                   {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          nombre:               {tipo: texto}
+          # El documento imprime la cédula SIN puntos ni guión, rotulada «DO».
+          # Se guarda como la imprime y `ci` lleva la forma canónica.
+          documento_origen:     {tipo: texto}
+          nro_solicitud:        {tipo: texto}
+          estado_solicitud:     {tipo: texto, valores: [otorgada, en_tramite, denegada, otro]}
+          fecha_solicitud:      {tipo: fecha}
+          # Rotulada «Causal» en el documento. El corpus trae «Despido»; las
+          # otras causales legales son suspensión y reducción.
+          causal:               {tipo: texto}
+          # «Desde» y «Hasta» del amparo. Es lo que S23 y S31 necesitan para
+          # ubicar el seguro en el tiempo, y lo que el «Detalle del Recibo» del
+          # sistema de pagos NO imprime.
+          periodo_amparo_desde: {tipo: fecha}
+          periodo_amparo_hasta: {tipo: fecha}
+      nominal:
+        etiqueta: Detalle de la Liquidación Presuntiva
+        forma: tabla
+        ayuda: >
+          La base del calculador: se carga el 80% del nominal. **Es una serie
+          por mes, no un importe único** — en el socio 95 de P6 el primer
+          mes y el último son parciales (2.709,36 y 7.450,74 contra 10.160,10
+          de los cinco del medio), porque el amparo empieza el 23/09 y termina
+          el 22/03. Promediar los siete daría un nominal deprimido.
+
+          El documento **no** imprime los descuentos legales: dice que «el monto
+          nominal se verá afectado por los descuentos legales». Por eso no hay
+          columna para ellos — declararla crearía un hueco permanente en
+          `cobertura-datos.py` para un dato que el papel nunca trae.
+        columnas:
+          ci:      {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          mes:     {tipo: texto, formato: "AAAA-MM"}
+          nominal: {tipo: moneda}
 
   certificado_contador:
     nombre: Certificado de Contador

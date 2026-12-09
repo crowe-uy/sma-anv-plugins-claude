@@ -66,47 +66,7 @@ Y debajo, cinco contadores:
 Los cuatro primeros son **trabajo pendiente**: cuando están los cuatro en cero,
 la unidad está terminada.
 
-## 2 · «Observaciones para copiar»: el producto
-
-Es la primera sección de la pantalla, y es a lo que vino todo el resto: **el
-texto que se pega en el Gestor.**
-
-Qué hacés acá:
-
-1. **Leé cada observación.** El texto es editable: si no te gusta cómo quedó
-   redactado, cambialo ahí mismo antes de copiar.
-2. **Verificá la evidencia.** Cada tarjeta tiene «ver el dato ↑», que te lleva al
-   documento donde se detectó.
-3. **Copiá.** El botón dice **Copiar las 3 pendientes** —con el número que
-   corresponda, o **«Copiar la pendiente»** si hay una sola— y se las lleva juntas
-   al portapapeles, listas para pegar. También podés copiar una sola.
-4. Al copiar quedan marcadas como **enviadas**, y se agrupan abajo bajo «Ya
-   enviadas a la cooperativa». Es para que en la ronda siguiente sepas qué se
-   pidió.
-
-Dos cosas más:
-
-- **«+ Observación propia»** — para lo que ningún control previó. Escribís el
-  texto y el motivo, y sale junto con las demás.
-- **«Descartar»** — cuando el control marcó algo que mirándolo no corresponde
-  observar. El control queda registrado con tu decisión, pero la observación
-  **no sale**. Aparece como «Descartada: no se envía».
-
-## 3 · «Para mirar vos misma»
-
-Una línea por cada cosa que la regla **no pudo resolver**. No repite la
-explicación: te dice qué es, de qué documento salió, y te lleva ahí con **«ir ↓»**.
-
-Hay dos tipos de línea:
-
-- **un control marcado «Revisar»** — el criterio admite juicio, o faltó algo para
-  concluir;
-- **una «lectura dudosa»** — un dato que se leyó con poca seguridad. Trae el
-  número de confianza y el enlace directo al escaneo, con la página.
-
-Si esta sección está vacía, no hay nada que necesite tus ojos en esta unidad.
-
-## 4 · «Para cargar de GAPEV y SIGB»
+## 2 · «GAPEV» y «SIGB»: lo que no está en ningún papel
 
 Acá está lo único que la herramienta **no puede averiguar sola**: los datos que
 no están en ningún documento del paquete y hay que mirarlos en GAPEV o en SIGB.
@@ -116,13 +76,17 @@ Cargás el dato, decís si coincide o no, y el control se resuelve. **Cuando lo
 cargás, la tarjeta se va a la sección de su documento**, que es donde queda el
 resultado: esta sección es una lista de pendientes, no un archivo.
 
+Hay **una sección por sistema, con el nombre del sistema**: «GAPEV», «SIGB», y
+«Otros sistemas» para lo que no sale de ninguno de los dos —si los adjuntos del
+correo vinieron como archivo o como enlace a una nube, por ejemplo—. Antes era
+una sola, titulada por el mecanismo —cargar de otro sistema— en vez de por la
+cosa: con GAPEV abierto en otra ventana, lo que querés es la lista de GAPEV.
+
 Son pocos y siempre los mismos: en el cabezal, el correo oficial, las autoridades
 vigentes y el tipo de trámite; en cada socio, el trámite en SIGB, el titular y el
-padrón social en GAPEV, y la morosidad. Alguno no sale de un sistema sino del
-propio correo —si los adjuntos vinieron como archivo o como enlace a una nube—,
-y por eso el título de la sección cambia según lo que haya que mirar.
+padrón social en GAPEV, y la morosidad.
 
-## 5 · Las secciones de cada documento
+## 3 · Las secciones de cada documento
 
 Una por documento recibido, en el orden en que se analizan. Cada una trae:
 
@@ -156,7 +120,7 @@ Y al pie de la pantalla, dos líneas:
 - **«No aplican a este paquete»** — controles que el régimen o el tipo de trámite
   excluyen. No son trabajo pendiente.
 
-## 6 · Las barras de confianza
+## 4 · Las barras de confianza
 
 Al lado de cada dato leído hay una barra con un número de 0 a 1: **qué tan segura
 quedó la lectura.**
@@ -164,7 +128,7 @@ quedó la lectura.**
 | | |
 |---|---|
 | **0,85 o más** | se da por buena |
-| **menos de 0,85** | se marca para que la revises — aparece en «Para mirar vos misma» |
+| **menos de 0,85** | se marca para que la revises, en la sección de su documento |
 | **menos de 0,60** | el control no concluye y pasa a vos |
 
 Un dato cargado por vos queda en 1 y dice **«Verificado por el analista»**. No se
@@ -179,7 +143,7 @@ Debajo del dato pueden aparecer dos líneas:
 Los textos largos vienen **recortados a dos o tres líneas**, con **«ver todo»**
 para desplegarlos. Al imprimir se despliegan solos: en papel no se pierde nada.
 
-## 7 · Cumple / No cumple: cómo se decide
+## 5 · Cumple / No cumple: cómo se decide
 
 Cuando un control no se resuelve con una regla, la tarjeta trae una barra que
 dice **«La regla no concluye — decidís vos»**, con dos botones:
@@ -203,7 +167,34 @@ En un dato suelto, **«Marcar como verificado»** hace lo mismo a menor escala: 
 pasa a confianza 1 y queda a tu nombre. También tiene «Deshacer», que vuelve al
 valor que se leyó del documento.
 
-## 8 · Guardar: cómo sabés que quedó
+## 6 · «Observaciones para copiar»: el producto
+
+Es la **última** sección de la pantalla, y es a lo que vino todo el resto: **el
+texto que se pega en el Gestor.** Va al final porque se escribe al final: primero
+mirás el papel, después redactás lo que se le pide a la cooperativa.
+
+Qué hacés acá:
+
+1. **Leé cada observación.** El texto es editable: si no te gusta cómo quedó
+   redactado, cambialo ahí mismo antes de copiar.
+2. **Verificá la evidencia.** Cada tarjeta tiene «ver el dato ↑», que te lleva al
+   documento donde se detectó.
+3. **Copiá.** El botón dice **Copiar las 3 pendientes** —con el número que
+   corresponda, o **«Copiar la pendiente»** si hay una sola— y se las lleva juntas
+   al portapapeles, listas para pegar. También podés copiar una sola.
+4. Al copiar quedan marcadas como **enviadas**, y se agrupan abajo bajo «Ya
+   enviadas a la cooperativa». Es para que en la ronda siguiente sepas qué se
+   pidió.
+
+Dos cosas más:
+
+- **«+ Observación propia»** — para lo que ningún control previó. Escribís el
+  texto y el motivo, y sale junto con las demás.
+- **«Descartar»** — cuando el control marcó algo que mirándolo no corresponde
+  observar. El control queda registrado con tu decisión, pero la observación
+  **no sale**. Aparece como «Descartada: no se envía».
+
+## 7 · Guardar: cómo sabés que quedó
 
 Abajo, fija en la pantalla, está la barra con **«Guardar ficha»**.
 

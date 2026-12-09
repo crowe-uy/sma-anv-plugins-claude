@@ -103,6 +103,7 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
   letter-spacing:.04em;padding:2px 8px;border-radius:9px}
 .idx .sep{margin-top:6px;padding-top:6px;border-top:1px solid var(--rule)}
 .idx .sep-abajo{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.idx .sep-arriba{margin-top:6px;padding-top:6px;border-top:1px solid var(--rule)}
 
 /* Sin tope de ancho: la columna ocupa la celda entera de la grilla. El tope de
    1010px dejaba una franja vacia a la derecha en cualquier monitor ancho, y lo
@@ -110,7 +111,7 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
    en `ch`: 62 el subtitulo, 74 el hallazgo, 80 las notas y el criterio, 84 los
    cruces— sino que las 13 tablas de un paquete tuvieran que scrollear a lo
    ancho dentro de su `.tabla-wrap`. Es lo que `@media print` ya hacia. */
-.main{padding:30px 34px 90px;min-width:0}
+.main{padding:30px 34px 34px;min-width:0}
 
 /* ---------------- cabezal ---------------- */
 .head{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;
@@ -155,14 +156,6 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
   text-transform:none}
 .sec-h .hint{font-size:12.5px;color:var(--dim);font-family:Archivo,sans-serif;
   letter-spacing:0;text-transform:none;font-weight:400;margin-left:auto;text-align:right}
-/* Las dos colas de trabajo: una línea por ítem, sin repetir el hallazgo. */
-.mirar-l{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;
-  padding:7px 0;border-top:1px solid var(--rule-s);font-size:13px}
-.mirar-l:first-of-type{border-top:0;padding-top:0}
-.mirar-l .lbl{flex:1 1 50%;min-width:0;color:var(--ink-2)}
-.mirar-l .enl,.mirar-l .salto{flex:none;font-size:12px;margin-top:0}
-.mirar-d{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);flex:none}
-
 /* Las observaciones son la salida, no un documento: se distinguen. */
 #observaciones{margin-top:46px;border-color:var(--accent);background:var(--accent-s)}
 #observaciones .sec-h{background:var(--accent);border-bottom-color:var(--accent)}
@@ -413,6 +406,9 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
 .cruce .tabla td.dif-alta{color:var(--stop);font-weight:600}
 .cruce .tabla td.dif-ok{color:var(--dim)}
 .cruce .tabla tr.falta td{background:var(--stop-s)}
+.cruce .tabla tr.fuera td{opacity:.55}
+.cruce .tabla td .tipo-compr{display:block;font-size:10px;color:var(--dim);
+  font-family:Archivo,sans-serif;letter-spacing:.02em}
 .cruce-pie{margin:10px 0 0;font-size:12px;color:var(--dim);max-width:84ch}
 .cruce-pie b{font-family:Archivo,sans-serif;font-size:10px;font-weight:700;
   letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-right:7px}
@@ -482,7 +478,7 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
 .aviso{margin:0 0 20px;padding:11px 15px;background:var(--warn-s);color:var(--warn);
   border-radius:6px;font-size:13px;font-family:Archivo,sans-serif}
 
-.barra{position:sticky;bottom:0;margin:30px -34px -90px;padding:13px 34px;
+.barra{position:sticky;bottom:0;margin:30px -34px 0;padding:13px 34px;
   background:var(--surface);border-top:1px solid var(--rule);display:flex;gap:12px;
   align-items:center;flex-wrap:wrap}
 .sin-disco{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--stop);
@@ -510,8 +506,8 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
      pagina. Arriba del quiebre hay lugar y el `nowrap` se queda. */
   .tag{white-space:normal}
   .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
-  .main{padding:22px 18px 80px}
-  .barra{margin:24px -18px -80px;padding:12px 18px}
+  .main{padding:22px 18px 22px}
+  .barra{margin:24px -18px 0;padding:12px 18px}
   .lin{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -1520,6 +1516,18 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
       (porDoc[doc]=porDoc[doc]||[]).push(id);
     });
     Object.keys(f.documentos||{}).forEach(function(t){ porDoc[t]=porDoc[t]||[]; });
+    /* Un documento cuyo SUBSANADOR tiene controles necesita su grupo aunque el
+       propio no tenga ninguno visible. Si no lo tiene, el hijo —que el filtro de
+       `PADRE`, abajo, saca de los grupos de primer nivel para que cuelgue del
+       padre— no cuelga de ningun lado y sus controles no se dibujan en NINGUNA
+       parte. Asi se volvieron invisibles C22-C25 (Certificado Notarial de
+       Autoridades) al sacar la lista «Para mirar vos misma», que era lo unico
+       que los nombraba: su padre, el Certificado de Autoridades, no llego y sus
+       dos controles —C03 y C05— se habian ido a la cola de GAPEV en el `return`
+       de mas arriba, asi que no quedaba quien lo creara. */
+    Object.keys(PADRE).forEach(function(h){
+      if((porDoc[h]||[]).length) porDoc[PADRE[h]]=porDoc[PADRE[h]]||[];
+    });
     return Object.keys(porDoc).filter(function(doc){
       return !PADRE[doc];
     }).sort(function(a,b){
@@ -1979,6 +1987,43 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
     return (d && Array.isArray(d.valor)) ? d.valor : [];
   }
 
+  /* Los N meses completos anteriores a la fecha de solicitud. S23 cuenta 3 o 6
+     desde ahí, así que es el eje contra el que mira la analista — y no los
+     meses que casualmente traen dato. */
+  function ultimosMeses(fecha, n){
+    if(!fecha) return [];
+    var y=+String(fecha).slice(0,4), m=+String(fecha).slice(5,7), out=[];
+    if(!y||!m) return [];
+    for(var i=1;i<=n;i++){
+      var mm=m-i, yy=y;
+      while(mm<=0){ mm+=12; yy--; }
+      out.push(yy+'-'+(mm<10?'0':'')+mm);
+    }
+    return out.sort();
+  }
+
+  var LBL_COMPR={recibo_sueldo:'recibo de empresa', comprobante_bps:'comprobante BPS',
+                 liquidacion_presuntiva:'Liq. Presuntiva', otro:'otro'};
+
+  /* El tipo de comprobante por mes. No sale de `filasPorMes`, que sólo emite
+     filas con importe, y el comprobante no lo tiene. Importa desde que S23
+     cuenta comprobantes de dos emisores: un «Detalle del Recibo» del BPS y un
+     recibo de empresa cubren el mes igual, pero para el seguro de paro sólo
+     vale la Liquidación Presuntiva (S31). */
+  function tiposComprobante(f, ci){
+    var d=campoDoc(f,'recibos','comprobante');
+    var arr=(d&&Array.isArray(d.valor))?d.valor:[], out={};
+    arr.forEach(function(x){
+      if(!x||!x.mes) return;
+      if(ci && x.ci && x.ci!==ci) return;
+      var t=LBL_COMPR[x.tipo]||x.tipo||'';
+      if(!t) return;
+      out[x.mes]=out[x.mes]||[];
+      if(out[x.mes].indexOf(t)<0) out[x.mes].push(t);
+    });
+    return out;
+  }
+
   /* --- la tabla por persona y por mes: F21 / HLN / recibo --- */
   function vistaIngresos(f){
     var w=el('div','cruce');
@@ -2089,9 +2134,17 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
       return w;
     }
 
-    var meses=[];
+    /* El eje son SIEMPRE los últimos 6 meses desde la fecha de solicitud,
+       haya o no dato. Antes se dibujaban sólo los meses con aporte o con
+       comprobante, y entonces el mes que no trajo NADA no tenía fila: el hueco
+       —que es justo lo que la analista necesita ver para decidir— quedaba
+       invisible. Los meses con dato fuera de esa ventana se agregan igual,
+       atenuados, para no esconder nada. */
+    var ventana=ultimosMeses(f.identificacion&&f.identificacion.fecha_solicitud, 6);
+    var meses=ventana.slice();
     mh.concat(mr).forEach(function(r){ if(meses.indexOf(r.mes)<0) meses.push(r.mes); });
     meses.sort();
+    var compr=tiposComprobante(f, ci);
 
     /* La HLN se revisa por el último año (S17); los recibos cubren 3 o 6 meses
        (S23). Marcar como «falta el recibo» los doce meses de la HLN sería ruido:
@@ -2131,6 +2184,7 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
 
       var r=el('tr');
       if(hayH && vh>0 && !hayR && enVentana) r.className='falta';
+      else if(ventana.length && ventana.indexOf(m)<0) r.className='fuera';
       r.appendChild(el('td',null, fmtMes(m)||m));
       var tdh=el('td','num', hayH?('$ '+fmtPlata(vh)):'—');
       if(fh.length>1) tdh.title=detalle(fh);
@@ -2140,8 +2194,11 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
       var tdr=el('td','num', hayR?('$ '+fmtPlata(vr)):'—');
       if(fr.length>1) tdr.title=detalle(fr);
       r.appendChild(tdr);
-      r.appendChild(el('td',null, fr.map(function(x){return x.concepto||x.empresa;})
-        .filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(' · ')||'—'));
+      var tdq=el('td',null, fr.map(function(x){return x.concepto||x.empresa;})
+        .filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(' · ')||'—');
+      if(compr[m]&&compr[m].length)
+        tdq.appendChild(el('span','tipo-compr', compr[m].join(' · ')));
+      r.appendChild(tdq);
 
       var td=el('td','num');
       if(hayH && hayR){
@@ -2610,69 +2667,12 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
     });
   }
 
-  /* ---------- las dos colas de trabajo ---------- */
-  /* Lo que la regla NO resolvió, en una línea por ítem: los controles que no
-     concluyeron y los datos que se leyeron con poca confianza. No repite el
-     hallazgo —para eso está la tarjeta, y el tooltip del chip lo lleva—; dice
-     qué es, dónde está el papel, y lleva ahí. Medido en P11: 7 líneas en
-     el socio 65 y 4 en el 5, que antes había que ir a juntar a mano. */
-  function itemsMirar(f){
-    var items=[];
-    Object.keys(f.controles||{}).sort().forEach(function(id){
-      var c=f.controles[id];
-      if(c.estado!=='revision_humana' && c.estado!=='sin_evaluar') return;
-      /* Si lo que falta es un valor de otro sistema, está en la otra cola: no
-         se cuenta dos veces. */
-      if(esperaValor(f,id)) return;
-      items.push({tipo:'ctrl', id:id, c:c});
-    });
-    cadaDato(f, function(t,v,k,d){
-      if(bajoUmbral(d)) items.push({tipo:'dato', doc:t, ver:v, clave:k, d:d});
-    });
-    return items;
-  }
-
-  function seccionMirar(f){
-    var items=itemsMirar(f);
-    if(!items.length) return null;
-    var s=el('div','sec'); s.id='mirar';
-    var h=el('div','sec-h'), top=el('div','sec-h-top');
-    top.appendChild(el('h3','ui','Para mirar vos misma'));
-    top.appendChild(el('span','hint', items.length===1
-      ? 'Un ítem que la regla no resolvió.'
-      : items.length+' ítems que la regla no resolvió.'));
-    h.appendChild(top); s.appendChild(h);
-
-    items.forEach(function(x){
-      var l=el('p','mirar-l');
-      if(x.tipo==='ctrl'){
-        var cat=CAT[x.id]||{};
-        l.appendChild(chipControl(f, x.id, false));
-        l.appendChild(el('span','lbl', cat.nombre||x.id));
-        var doc=cat.documento;
-        if(doc && doc!=='todos' && doc!=='ninguno')
-          l.appendChild(el('span','mirar-d', nomDoc(doc)));
-        if(tieneDondeIr(x.c, cat, x.id))
-          l.appendChild(saltoAlDato(x.c, cat, 'ir ↓', x.id));
-      }else{
-        var v=x.ver, def=campoCat(x.doc, x.clave, (v&&v.datos)?Object.keys(v.datos):null);
-        l.appendChild(el('span','ui','lectura dudosa'));
-        l.appendChild(el('span','lbl',
-          (def?def.etiqueta:x.clave.replace(/_/g,' '))+' — '+nomDoc(x.doc)));
-        l.appendChild(el('span','mirar-d', (x.d.confianza==null?1:x.d.confianza).toFixed(2)));
-        if(x.d.evidencia&&x.d.evidencia.archivo)
-          l.appendChild(enlaceArchivo(x.d.evidencia.archivo,
-            x.d.evidencia.archivo.split('/').pop()+
-            (x.d.evidencia.pagina?(' · p.'+x.d.evidencia.pagina):''),'enl'));
-        var ir=el('a','salto','ir ↓'); ir.href='#';
-        ir.onclick=function(e){ e.preventDefault();
-          var a=anclaDocVisible(x.doc); if(a) destacar(a); };
-        l.appendChild(ir);
-      }
-      s.appendChild(l);
-    });
-    return s;
-  }
+  /* ---------- la cola de trabajo ---------- */
+  /* Era «las dos colas». «Para mirar vos misma» juntaba en una lista los
+     controles sin resolver y los datos de poca confianza, que YA estan cada uno
+     en la seccion de su documento: agregaba una copia, no un dato. La analista
+     pidio sacarla — el principio es uno solo, una seccion por documento, y todo
+     lo que se sabe de un documento vive ahi. */
 
   /* Los controles que no se resuelven mirando un papel sino cargando un dato de
      otro sistema. Estaban repartidos por la sección del documento que les toca
@@ -2698,25 +2698,43 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
     }).sort();
   }
 
-  function seccionCargar(f){
-    var ids=idsParaCargar(f);
-    if(!ids.length) return null;
-    var s=el('div','sec'); s.id='cargar';
-    var h=el('div','sec-h'), top=el('div','sec-h-top');
-    var sis=[];
-    ids.forEach(function(id){
-      var x=(campoDe(f,id)||{}).sistema;
-      if(x && x!=='otro' && sis.indexOf(x)<0) sis.push(x);
+  /* Una seccion POR SISTEMA, no una sola «Para cargar de otro sistema». Lo que
+     junta estos controles sigue siendo de donde sale el dato —la analista tiene
+     GAPEV abierto en otra ventana y los quiere todos juntos, que es el porque
+     del bloque de arriba—, pero «otro sistema» nombra un mecanismo y no una
+     cosa. GAPEV es un documento que ella puede adjuntar al paquete: le
+     corresponde su seccion, con su nombre. */
+  var NOMBRE_SISTEMA={GAPEV:'GAPEV', SIGB:'SIGB', otro:'Otros sistemas'};
+  function sistemasACargar(f){
+    var por={};
+    idsParaCargar(f).forEach(function(id){
+      var sis=(campoDe(f,id)||{}).sistema||'otro';
+      (por[sis]=por[sis]||[]).push(id);
     });
-    top.appendChild(el('h3','ui', sis.length
-      ? ('Para cargar de '+sis.sort().join(' y '))
-      : 'Para cargar de otro sistema'));
-    top.appendChild(el('span','marca m-pend', String(ids.length)));
-    top.appendChild(el('span','hint',
-      'Lo único que falta es el valor: no está en ningún documento del paquete.'));
-    h.appendChild(top); s.appendChild(h);
-    ids.forEach(function(id){ s.appendChild(bloqueControl(f,id,f.controles[id])); });
-    return s;
+    /* «otro» ultimo: el orden es cuanto resuelve cada ventana abierta. */
+    var nombres=Object.keys(por).sort(function(a,b){
+      if(a==='otro') return 1;
+      if(b==='otro') return -1;
+      return a<b?-1:1;
+    });
+    return {nombres:nombres, por:por};
+  }
+
+  function seccionesCargar(f){
+    var g=sistemasACargar(f);
+    return g.nombres.map(function(sis){
+      var ids=g.por[sis], nom=NOMBRE_SISTEMA[sis]||sis;
+      var s=el('div','sec'); s.id='cargar-'+sis;
+      var h=el('div','sec-h'), top=el('div','sec-h-top');
+      top.appendChild(el('h3','ui', nom));
+      top.appendChild(el('span','marca m-pend', String(ids.length)));
+      top.appendChild(el('span','hint', sis==='otro'
+        ? 'Lo unico que falta es el valor: no esta en ningun documento del paquete.'
+        : 'Lo unico que falta es el valor: sale de '+nom+', no de un documento del paquete.'));
+      h.appendChild(top); s.appendChild(h);
+      ids.forEach(function(id){ s.appendChild(bloqueControl(f,id,f.controles[id])); });
+      return s;
+    });
   }
 
   function seccionObservaciones(f){
@@ -2825,22 +2843,14 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
 
   function indiceDe(f){
     var idx=el('div','idx');
-    /* El índice sigue el orden de la página: primero el producto, después las
-       dos colas de trabajo, al final los documentos. */
-    var obs0=paraCopiar(f), pend0=obs0.filter(function(x){ return !x.desc; });
-    if(obs0.length)
-      entradaIndice(idx, 'observaciones', 'Observaciones para copiar',
-        {obs:pend0.length, rev:0, bajo:0, pend:0});
-    var mirar=itemsMirar(f);
-    if(mirar.length)
-      entradaIndice(idx, 'mirar', 'Para mirar vos misma',
-        {obs:0, rev:mirar.length, bajo:0, pend:0});
-    var ext=idsParaCargar(f);
-    if(ext.length)
-      entradaIndice(idx, 'cargar', 'Para cargar de otro sistema',
-        {obs:0, rev:0, bajo:0, pend:ext.length});
-    if(obs0.length||mirar.length||ext.length)
-      idx.lastChild.className+=' sep-abajo';
+    /* El indice sigue el orden de la pagina: primero lo que se carga de otro
+       sistema, despues los documentos, y el producto al final. */
+    var g=sistemasACargar(f);
+    g.nombres.forEach(function(sis){
+      entradaIndice(idx, 'cargar-'+sis, NOMBRE_SISTEMA[sis]||sis,
+        {obs:0, rev:0, bajo:0, pend:g.por[sis].length});
+    });
+    if(g.nombres.length) idx.lastChild.className+=' sep-abajo';
 
     var vis=gruposDocumento(f).filter(function(g){
       return (g.ids.length||g.doc_obj) && !g.inerte; });
@@ -2860,6 +2870,11 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
         h.querySelector('.lbl').style.opacity='.82';
       });
     });
+    /* El producto, al final, igual que en la pagina. */
+    var obs0=paraCopiar(f), pend0=obs0.filter(function(x){ return !x.desc; });
+    if(obs0.length)
+      entradaIndice(idx, 'observaciones', 'Observaciones para copiar',
+        {obs:pend0.length, rev:0, bajo:0, pend:0}).className+=' sep-arriba';
     return idx;
   }
 
@@ -2964,7 +2979,7 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
     left.appendChild(el('h2',null, i.cooperativa+
       (f.tipo==='socio'?(' · socio '+i.socio+(i.vivienda?(' · vivienda '+i.vivienda):'')):'')));
     left.appendChild(el('p','sub', f.tipo==='cooperativa'
-      ? 'Documentación de la cooperativa. Se resuelve antes de estudiar a ningún socio.'
+      ? 'Documentación de la cooperativa. Se resuelve antes de estudiar a los socios.'
       : 'Núcleo familiar del socio.'));
     var dl=el('dl');
     [['Departamento',i.departamento],['Régimen',i.regimen],
@@ -3002,16 +3017,10 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
       if(g.inerte){ inertes.push(g); return; }
       vis.push(g);
     });
-    /* Las observaciones PRIMERO. Son el producto: el texto que la analista copia
-       al Gestor, y es lo único que la cooperativa va a recibir. Arrancaban
-       después del 98% de la página, debajo de todo el papel de trabajo, para un
-       paquete cuyo producto entero eran 64 palabras. */
-    m.appendChild(seccionObservaciones(f));
-    /* Después del producto y antes del papel de trabajo: primero lo que se
-       manda, después lo que falta hacer, y al final el detalle de cada
-       documento. */
-    var sm=seccionMirar(f); if(sm) m.appendChild(sm);
-    var sx=seccionCargar(f); if(sx) m.appendChild(sx);
+    /* Primero lo que se resuelve en OTRA ventana: GAPEV, SIGB, una seccion por
+       sistema. Es lo unico que la analista puede despachar sin abrir un papel, y
+       hasta que no lo carga hay controles que no concluyen. */
+    seccionesCargar(f).forEach(function(sx){ m.appendChild(sx); });
 
     bloquesDe(f, vis).forEach(function(b){
       m.appendChild(b.tipo==='grupo' ? seccionGrupo(f,b) : seccionDocumento(f,b.g));
@@ -3045,6 +3054,12 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
         return nomDoc(g.doc)+' ('+g.ids.join(', ')+')'; }).join(' · ')));
       m.appendChild(np);
     }
+
+    /* Las observaciones AL FINAL, en su propia seccion. Son el producto —el
+       texto que se copia al Gestor—, pero se ESCRIBEN despues de mirar el papel,
+       no antes. Estuvieron arriba por un informe de uso; la analista que las usa
+       pidio lo contrario, y entre las dos razones gana la de quien las escribe. */
+    m.appendChild(seccionObservaciones(f));
 
     var b=el('div','barra'); b.id='barra';
     var g1=el('button','btn btn-p','Guardar ficha'); g1.onclick=guardar; b.appendChild(g1);

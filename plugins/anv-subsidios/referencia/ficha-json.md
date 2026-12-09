@@ -14,7 +14,7 @@ casos/<AÑO-MES>/COOPERATIVA EJEMPLO (DEPARTAMENTO)/
 ├── index.html               visor, uno solo, regenerado desde visor/
 ├── db/                      la memoria del trámite, separada de los documentos
 │   ├── cooperativa.json     controles C01–C25
-│   ├── socio-95.json        controles S01–S30
+│   ├── socio-95.json        controles S01–S31
 │   └── socio-97.json
 ├── DOCS/                    recaudos de la cooperativa
 ├── 95/  *.jpg               páginas del socio 95
