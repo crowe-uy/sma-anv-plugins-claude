@@ -33,6 +33,26 @@
 #   regla       la convención que el formato no captura — qué mes es «el mes»,
 #               cuál de dos sumas defendibles es la que vale
 #   aporta      quién trae el documento: cooperativa | socio | analista
+#   lee         quién lo lee. Por defecto lo lee un AGENTE, página por página, con
+#               visión. `lee: script` dice que no: que sus datos los extrae un
+#               programa de la capa de texto, gratis y exacto, y que por lo tanto
+#               sus páginas NO se renderizan ni entran al área de lectura.
+#
+#               Antes esto se resolvía MOVIENDO el archivo a `db/gapev-fuente/`,
+#               porque `db/` ya estaba excluido en cinco contadores del pipeline.
+#               Funcionaba y era invisible: el PDF desaparecía de donde la analista
+#               lo había dejado. Ahora la exclusión se declara una vez, acá, y los
+#               cinco preguntan por contenido en vez de por ruta.
+#   lo_lee      qué programa, para que el que lea esto sepa dónde mirar
+#   se_reconoce_por
+#               las cadenas que ese documento imprime en su página 1. Se decide por
+#               CONTENIDO y no por nombre de archivo a propósito: un paquete del
+#               corpus trae el padrón dos veces, una como `GAPEV.pdf` y otra dentro
+#               de `DOCS/` con el nombre de otro documento del catálogo y md5
+#               distinto. Son las mismas cadenas que consume el parser, así que si
+#               GAPEV cambia su formato se rompen los dos a la vez y no hay un
+#               estado silencioso donde el detector falla y el parser anda.
+#               Medido sobre los 948 PDF del corpus: 5 de 5, cero falsos positivos.
 #   instancias  columna que distingue cuando conviven varios del mismo tipo
 #               (dos actas que aprueban socios distintos, dos F20)
 #   subsana     existe para remediar la observación de otro documento
@@ -370,55 +390,125 @@ documentos:
     orden: 9
     aporta: analista
     versionable: false
+    lee: script
+    lo_lee: analisis/parsear-gapev.py
+    se_reconoce_por:
+      - REGISTRO DE COOPERATIVAS DE VIVIENDA
+      - "Total de socios:"
+      - Etapa de Tramitaci
     nota: >
-      Lo que dice GAPEV (MVOT). No lo manda la cooperativa: lo consulta la analista y
-      PUEDE adjuntar la impresión al paquete —por eso, a diferencia de
-      `certificado_autoridades`, NO lleva `sin_paginas`—. Cuando la adjunta,
-      `parsear-gapev.py` lee el PDF y `cargar-gapev.py` reparte el padrón por unidad:
-      el cabezal va a la ficha de la cooperativa y el núcleo de cada socio a la suya.
-      Los campos son los que el PDF realmente trae, no los que seria lindo tener.
+      Lo que dice GAPEV (MVOT). No lo manda la cooperativa: lo consulta la analista y PUEDE
+      adjuntar la impresión al paquete —por eso, a diferencia de `certificado_autoridades`,
+      NO lleva `sin_paginas`—. `parsear-gapev.py` lee el PDF y `cargar-gapev.py` reparte:
+      el cabezal y las autoridades van a la ficha de la cooperativa, y el núcleo de cada
+      socio a la suya.
+
+      El PDF se queda DONDE LA ANALISTA LO DEJÓ. Antes se lo movía a
+      `db/gapev-fuente/` para que el lector no abriera sus páginas —38 de ellas, unos
+      129k tokens de visión, para escribir 38 veces «esto es GAPEV, no es un
+      recaudo»—, y el argumento que lo justificaba era que «el padrón no tiene dónde ir
+      en la estructura de documentos de una ficha». Ahora tiene dónde: es este
+      documento. Lo que sostiene la exclusión es `lee: script`, no la mudanza.
+
+      Los nombres de los campos NO son arbitrarios: son los que `controles.yml` ya usaba en
+      sus `entradas` (`gapev.padron`, `gapev.titular`, `gapev.cert_regularidad`…). Antes de
+      existir este documento esas siete entradas no resolvían contra ningún documento del
+      diccionario, y la traducción la tenía que hacer un agente a ojo.
     campos:
-      cabezal:
-        etiqueta: Situación de la cooperativa en GAPEV
+      # --------------------------------------------------- nivel cooperativa
+      institucional:
+        etiqueta: Datos institucionales
         forma: pares
         columnas:
+          cooperativa:               {tipo: texto}
+          regimen:                   {tipo: texto, valores: [usuarios, propietarios]}
+          modalidad:                 {tipo: texto}
+          etapa:                     {tipo: texto}
+          situacion_novacion:        {tipo: texto}
+          estado:                    {tipo: texto}
           acta_constitucion:         {tipo: fecha}
           estatutos_mvotma:          {tipo: fecha}
           balance_spfc:              {tipo: fecha}
           validez_spfc:              {tipo: fecha}
           cierre_balance:            {tipo: fecha}
           ultima_auditoria:          {tipo: fecha}
-          regularidad_emitido:       {tipo: fecha}
-          # C06 compara esta fecha contra `paquete.fecha_solicitud`. Es el dato
-          # valido: el que declara el F20 puede estar vencido.
-          regularidad_valido_hasta:  {tipo: fecha}
           ultimo_acto_eleccionario:  {tipo: fecha}
           proximo_acto_eleccionario: {tipo: fecha}
-          vigencia_representantes:   {tipo: fecha}
-          inicio_autoridades:        {tipo: fecha}
-          # C04: las autoridades que firman tienen que estar vigentes a la fecha
-          # de solicitud.
-          fin_autoridades:           {tipo: fecha}
-          socios_activos:            {tipo: numero, unidad: socios}
-          socios_inactivos:          {tipo: numero, unidad: socios}
-          # C13 cruza este total contra la votacion del Acta.
-          total_socios:              {tipo: numero, unidad: socios}
+      correo_oficial:
+        etiqueta: Casilla oficial registrada
+        forma: pares
+        columnas:
+          correo: {tipo: texto}
+        ayuda: >
+          C01. Es la casilla REGISTRADA; de qué casilla llegó el correo vive en Outlook y no
+          en el paquete, así que C01 conserva su `campo_analista` para esa mitad.
+      cert_autoridades:
+        etiqueta: Vigencia de las autoridades
+        forma: pares
+        columnas:
+          # C03 compara `fin` contra `paquete.fecha_solicitud`.
+          inicio:                  {tipo: fecha}
+          fin:                     {tipo: fecha}
+          vigencia_representantes: {tipo: fecha}
+      cert_regularidad:
+        etiqueta: Certificado de Regularidad
+        forma: pares
+        columnas:
+          emitido: {tipo: fecha}
+          # C04: el F20 declara una fecha, pero el dato válido es éste.
+          valido_hasta: {tipo: fecha}
+      autoridades:
+        etiqueta: Autoridades vigentes
+        forma: tabla
+        columnas:
+          # Las cuatro listas del PDF en una tabla: `organo` dice de cuál salió cada fila.
+          organo: {tipo: texto, valores: [representantes, consejo_directivo, comision_fiscal, comision_fomento]}
+          cargo:  {tipo: texto}
+          nombre: {tipo: texto}
+          ci:     {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+        ayuda: >
+          C05 las compara contra `acta.firmas`, `f20.firmas_autoridades` y `f21.firmas`.
+      cantidad_socios:
+        etiqueta: Socios registrados
+        forma: pares
+        columnas:
+          activos:   {tipo: numero, unidad: socios}
+          inactivos: {tipo: numero, unidad: socios}
+          # C10 cruza este total contra la votación del Acta; C18 contra el Cuadro.
+          total:     {tipo: numero, unidad: socios}
+      # --------------------------------------------------------- nivel socio
+      nucleo:
+        etiqueta: El núcleo en el padrón
+        forma: pares
+        columnas:
+          socio:   {tipo: numero}
+          familia: {tipo: texto}
+          ingreso: {tipo: fecha}
+          egreso:  {tipo: fecha}
       padron:
         etiqueta: Padrón social
         forma: tabla
         columnas:
-          socio:      {tipo: numero}
-          familia:    {tipo: texto}
-          ingreso:    {tipo: fecha}
-          egreso:     {tipo: fecha}
-          orden:      {tipo: numero}
-          ci:         {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
-          nombre:     {tipo: texto}
-          nacimiento: {tipo: fecha}
-          edad:       {tipo: numero, unidad: años}
-          parentesco: {tipo: texto}
-          # S09: el F21 lo firma el titular, y quien es titular lo dice GAPEV.
-          titular:    {tipo: booleano}
+          orden:        {tipo: numero}
+          ci:           {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          nombre:       {tipo: texto}
+          nacimiento:   {tipo: fecha}
+          edad:         {tipo: numero, unidad: años}
+          estado_civil: {tipo: texto}
+          sexo:         {tipo: texto}
+          parentesco:   {tipo: texto}
+          titular:      {tipo: booleano}
+        ayuda: >
+          S05 y S10 lo cruzan integrante por integrante contra `f21.nucleo`: cantidad,
+          nombres, cédulas y parentesco. S10 `detiene` ante cualquier diferencia.
+      titular:
+        etiqueta: Titular del núcleo
+        forma: pares
+        columnas:
+          ci:     {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          nombre: {tipo: texto}
+        ayuda: >
+          S09: el que firma el F21 tiene que ser éste. Es el integrante con `titular: true`.
 
   certificado_autoridades:
     nombre: Certificado de Autoridades

@@ -26,13 +26,18 @@ adulteración lo decide él.
 
 Es raro: 1 de los 558 PDF del corpus. Por eso vale, nadie lo iba a mirar a mano.
 
-### `N impresión(es) del padrón de GAPEV`
+### `N archivo(s) que lee un script, no el agente`
 
 **No hay nada que hacer: ya está resuelto.** El padrón social es la impresión de un
-sistema externo, no un recaudo, y entra al análisis por su propio ramal: el script le saca
-la tabla entera de la capa de texto —gratis y exacto— y la carga en `campos_analista`,
-donde desbloquea C03, C04, C10 y S05. Las páginas se van a `db/gapev-fuente/`, fuera del
-área de lectura.
+sistema externo y entra al análisis por su propio ramal: el script le saca la tabla entera
+de la capa de texto —gratis y exacto— y escribe `documentos.gapev` en la ficha de la
+cooperativa y en la de cada socio. Con eso, ocho controles que antes le preguntaban algo a
+la analista —C03, C04, C05, C10, C18, S05, S09, S10— pasan a resolverse contra datos.
+
+**El archivo se queda donde vos lo dejaste.** Antes se lo movía a `db/gapev-fuente/` para
+sacarlo del área de lectura, y desaparecía de donde lo habías puesto. Ahora lo que lo
+excluye es lo que declara: `lee: script` en `catalogo/documentos.yml`. No se renderiza y
+el lector no lo abre.
 
 Está acá porque la señal es informativa y conviene entender qué dice: **el padrón sí se
 lee, con la herramienta que lo lee bien.** Mientras estuvo en el área de lectura, un lector
@@ -48,12 +53,14 @@ Llegó el padrón y nada más: los recaudos todavía no están. **No lances ning
 hay nada que leer— y decíselo al analista. Pasó: un paquete del corpus tiene 17 páginas en
 disco y las 17 son el padrón.
 
-### `⚠ en db/gapev-fuente/ ya hay OTRO archivo con ese nombre`
+### `nota  hay N impresiones del padrón; uso la primera`
 
-El apartador **nunca sobreescribe**. Dos padrones con el mismo nombre de archivo y
-contenido distinto: mirá cuál vale y renombrá el otro a mano. Si el aviso dice «ya hay una
-copia idéntica», no hay nada que decidir: es el mismo archivo y se puede borrar el que
-quedó afuera.
+Dos o más PDF del paquete son el padrón de GAPEV, con contenido distinto. Se usa el
+primero por orden alfabético y se avisa. **Mirá cuál vale**: si el bueno no es el primero,
+pasale la ruta a mano con `cargar-gapev.py "<paquete>" "<el PDF que vale>" --aplicar`.
+
+Ya no existe el aviso de que «en `db/gapev-fuente/` ya hay otro archivo con ese nombre»:
+nada se mueve ahí, así que no hay dos archivos peleando por un nombre.
 
 ### `N documento(s) repetido(s)` · `N recaudo(s) de cooperativa dentro de la carpeta de un socio`
 

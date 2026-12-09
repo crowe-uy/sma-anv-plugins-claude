@@ -68,6 +68,26 @@ def tiene_anotaciones(pdf: pathlib.Path) -> bool:
     return False
 
 
+_DET = None
+
+
+def _lee_un_script(pdf):
+    """¿El catalogo dice que a este PDF lo lee un script? (None si no se sabe)"""
+    global _DET
+    if _DET is None:
+        import importlib.util
+        ruta = pathlib.Path(__file__).resolve().parent / "lee-un-script.py"
+        if not ruta.exists():
+            _DET = False
+        else:
+            spec = importlib.util.spec_from_file_location("lee_un_script", ruta)
+            _DET = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_DET)
+    if _DET is False:
+        return None
+    return _DET.que_documento_es(pdf)
+
+
 def main(raiz):
     raiz = pathlib.Path(raiz)
     total_pdf = total_jpg = total_limpios = 0
@@ -80,6 +100,14 @@ def main(raiz):
         # del padron.
         rel = pdf.relative_to(raiz).as_posix()
         if rel.startswith("db/") or "/db/" in rel:
+            continue
+        # Y un documento que el catalogo declara `lee: script` tampoco se
+        # renderiza: sus datos los saca un parser de la capa de texto, asi que
+        # sus paginas no tienen que existir como `.jpg` ni entrar al area de
+        # lectura. Antes esto se lograba MOVIENDO el archivo adentro de `db/`
+        # —la exclusion de arriba— y el PDF desaparecia de donde la analista lo
+        # habia dejado. Ahora se queda, y lo que lo excluye es lo que declara.
+        if _lee_un_script(pdf):
             continue
         # Un PDF dentro de PDFsORI ya tiene sus jpg en la carpeta de arriba.
         destino = pdf.parent.parent if pdf.parent.name == "PDFsORI" else pdf.parent

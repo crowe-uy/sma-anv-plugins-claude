@@ -25,7 +25,9 @@ import hashlib
 import json
 import pathlib
 import re
+import shutil
 import sys
+import tempfile
 
 DOCUMENTOS = {".pdf", ".xlsx", ".xls", ".doc", ".docx"}
 IMAGENES = {".jpg", ".jpeg", ".png"}
@@ -216,13 +218,18 @@ def inventariar(raiz: pathlib.Path):
     return inv, pendientes
 
 
-def cargar_apartador():
-    """`apartar-gapev.py` lleva guion en el nombre: no se puede importar normal."""
+def cargar_detector():
+    """`lee-un-script.py` lleva guion en el nombre: no se puede importar normal.
+
+    Reemplaza a `cargar_apartador()`. El padron ya no se MUEVE a `db/gapev-fuente/`:
+    se queda donde la analista lo dejo y el catalogo lo excluye declarando
+    `lee: script`. Lo que se movia era un archivo de ella, y se movia en silencio.
+    """
     import importlib.util
-    ruta = pathlib.Path(__file__).resolve().parent / "apartar-gapev.py"
+    ruta = pathlib.Path(__file__).resolve().parent / "lee-un-script.py"
     if not ruta.exists():
         return None
-    spec = importlib.util.spec_from_file_location("apartar_gapev", ruta)
+    spec = importlib.util.spec_from_file_location("lee_un_script", ruta)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -244,8 +251,8 @@ def ramal_gapev(raiz: pathlib.Path, aplicar: bool):
     """
     import subprocess
     db = raiz / "db"
-    fuente = db / "gapev-fuente"
-    pdfs = sorted(fuente.glob("*.pdf")) if fuente.is_dir() else []
+    det = cargar_detector()
+    pdfs = [q for q, clave in (det.buscar(raiz) if det else []) if clave == "gapev"]
     if not pdfs:
         return []
     # El padron parseado va AL LADO DE SU PDF, no en `db/`. En `db/` viven las
@@ -262,11 +269,19 @@ def ramal_gapev(raiz: pathlib.Path, aplicar: bool):
     #
     # Sacarlo de `db/` arregla los dieciseis de una vez y sin tocarlos: el
     # archivo deja de estar donde miran.
-    salida = fuente / "gapev.json"
+    # El parseado NO queda en disco. Era `db/gapev-fuente/gapev.json`, un tercer
+    # archivo que no es una ficha en el directorio donde diecisiete lugares hacen
+    # `db.glob("*.json")` para listarlas — y de los 122 socios que trae el padron
+    # de un paquete real se usan los que tienen ficha, cuatro: el resto era cache
+    # de algo que el PDF vuelve a dar en 1,8 segundos. La fuente es el PDF; lo
+    # extraido vive en `documentos.gapev` de cada ficha, que es donde se lee.
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="gapev-"))
+    salida = tmp / "gapev.json"
     lineas = []
     if not aplicar:
-        return [f"parsearía {pdfs[0].name} -> db/gapev-fuente/gapev.json, y cargaría "
-                f"C03, C04, C10 y S05 en las fichas"]
+        shutil.rmtree(tmp, ignore_errors=True)
+        return [f"parsearía {pdfs[0].name} (donde está) y escribiría documentos.gapev "
+                f"en la ficha de la cooperativa y en la de cada socio"]
     r = subprocess.run([sys.executable,
                         str(pathlib.Path(__file__).resolve().parent / "parsear-gapev.py"),
                         str(pdfs[0]), str(salida)],
@@ -298,6 +313,7 @@ def ramal_gapev(raiz: pathlib.Path, aplicar: bool):
                         str(raiz), str(salida), "--aplicar"],
                        capture_output=True, text=True, encoding="utf-8")
     lineas += [x for x in (r.stdout or "").strip().splitlines() if x.strip()]
+    shutil.rmtree(tmp, ignore_errors=True)
     return lineas
 
 
@@ -381,21 +397,17 @@ def main():
 
     # El padron de GAPEV sale del area de lectura ANTES de inventariar, asi que
     # `inventario.paginas` no lo cuenta y sus paginas no se renderizan nunca.
-    ap_mod = cargar_apartador()
+    ap_mod = cargar_detector()
     if ap_mod:
-        padrones = ap_mod.detectar(raiz)
+        padrones = ap_mod.buscar(raiz)
         if padrones:
             print()
-            print(f"  {len(padrones)} impresión(es) del padrón de GAPEV — no es un "
-                  f"recaudo: su dato lo saca un script de la capa de texto")
-            for pdf, paginas in padrones:
-                print(f"      {pdf.relative_to(raiz).as_posix()}  ({paginas} página(s))")
-            movidos, problemas = ap_mod.apartar(raiz, args.aplicar)
-            verbo = "movidos" if args.aplicar else "se moverían"
-            print(f"    {len(movidos)} archivo(s) {verbo} a "
-                  f"{ap_mod.DESTINO}/, fuera del área de lectura")
-            for x in problemas:
-                print(f"    ⚠ {x}")
+            print(f"  {len(padrones)} archivo(s) que lee un script, no el agente — "
+                  f"su dato sale de la capa de texto, gratis y exacto")
+            for pdf, clave in padrones:
+                print(f"      {pdf.relative_to(raiz).as_posix()}  ->  {clave}")
+            print("    se quedan donde están y no se renderizan: "
+                  "los excluye `lee: script` del catálogo, no su ubicación")
 
     inv, pendientes = inventariar(raiz)
 

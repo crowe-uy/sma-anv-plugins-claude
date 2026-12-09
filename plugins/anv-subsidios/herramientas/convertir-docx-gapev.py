@@ -35,7 +35,29 @@ import re
 import sys
 import zipfile
 
-DESTINO = "db/gapev-fuente"
+# Ya no hay un DESTINO unico. Cada tira va a la carpeta de SU socio, que es donde
+# el lector de ese socio la va a abrir; el cabezal y el consejo directivo van al
+# nivel de la cooperativa. Antes todo caia en `db/gapev-fuente/`, fuera del area
+# de lectura — y eso, que para el PDF del padron es lo correcto porque lo lee un
+# script, aca era justo al reves: estas tiras son CAPTURAS, el padron esta en los
+# pixeles y la unica forma de sacarlo es con vision. Guardadas donde nadie mira,
+# el trabajo quedaba hecho a medias y en silencio.
+
+
+def _carpetas_socio(raiz):
+    """{numero: carpeta} reusando el resolvedor de `preparar-paquete.py`.
+
+    El nombre de la carpeta se conserva como esta en el disco: vienen con relleno
+    de ceros (`07`) y reconstruirlas desde el entero da una ruta que no existe.
+    """
+    import importlib.util
+    ruta = pathlib.Path(__file__).resolve().parent / "preparar-paquete.py"
+    if not ruta.exists():
+        return {}
+    spec = importlib.util.spec_from_file_location("preparar_mod", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return {n: d for n, d in mod.carpetas_socio(pathlib.Path(raiz))}
 
 # Lo que el Word tipeó a mano y que no necesita visión. Son los tres datos de
 # cabezal que `cargar-gapev.py` consume: C03 (fin de actuación de las autoridades)
@@ -127,15 +149,27 @@ def convertir(raiz: pathlib.Path, aplicar: bool):
     if problemas:
         return [], problemas, {}
 
-    plan = [(imagenes[0], "padron-cabezal.png", None),
-            (imagenes[1], "padron-consejo.png", None)]
+    # El nivel de la cooperativa: `DOCS/` si existe, y si no la raiz del paquete.
+    # Las dos son area de lectura, que es lo que importa.
+    docs = raiz / "DOCS"
+    nivel_coop = docs if docs.is_dir() else raiz
+    carpetas = _carpetas_socio(raiz)
+    sin_carpeta = [n for n in socios if n not in carpetas]
+    if sin_carpeta:
+        return [], [f"no encuentro la carpeta de {len(sin_carpeta)} socio(s) del "
+                    f"inventario: {sin_carpeta[:8]}. Las tiras van adentro de la carpeta "
+                    f"de cada socio, asi que sin carpeta no hay donde ponerlas."], {}
+
+    plan = [(imagenes[0], nivel_coop / "padron-gapev-cabezal.png", None),
+            (imagenes[1], nivel_coop / "padron-gapev-consejo.png", None)]
     for i, s in enumerate(socios):
-        plan.append((imagenes[i + 2], f"padron-socio-{s}.png", s))
+        plan.append((imagenes[i + 2], carpetas[s] / f"padron-gapev-socio-{s}.png", s))
 
     indice = {
         "fuente": docx.name,
         "cabezal_del_texto": cabezal_del_texto(texto),
-        "imagenes": [{"archivo": nombre, "socio": s} for _, nombre, s in plan],
+        "imagenes": [{"archivo": destino.relative_to(raiz).as_posix(), "socio": s}
+                     for _, destino, s in plan],
         "nota": "El rótulo es POSICIONAL: las etiquetas `Socio NN:` del Word y los "
                 "socios del inventario coinciden en número y orden, y las imágenes son "
                 "2 + la cantidad de socios. Las capturas NO traen el número de socio: "
@@ -144,12 +178,23 @@ def convertir(raiz: pathlib.Path, aplicar: bool):
     }
 
     if aplicar:
-        destino = raiz / DESTINO
-        destino.mkdir(parents=True, exist_ok=True)
-        for origen, nombre, _ in plan:
-            (destino / nombre).write_bytes(z.read("word/media/" + origen))
-        (destino / "padron-indice.json").write_text(
-            json.dumps(indice, ensure_ascii=False, indent=2), encoding="utf-8")
+        for origen, destino, _ in plan:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(z.read("word/media/" + origen))
+        # NO se escribe ningun JSON. Habia un `padron-indice.json` al lado, y antes
+        # uno adentro de `db/gapev-fuente/`, y los dos sobraban:
+        #
+        #   - el mapa imagen->socio ya esta en la RUTA de cada tira: la del socio 7
+        #     esta en `07/`, se llama `padron-gapev-socio-7.png`, y el lector de esa
+        #     unidad la abre sin que nadie le explique nada;
+        #   - lo unico que no estaba en ningun lado era el cabezal tipeado en el
+        #     Word, y ese ahora lo levanta `cargar-gapev.py` leyendo el `.docx`
+        #     directo, cuando las fichas ya existen y hay donde escribirlo.
+        #
+        # Este script corre ANTES del lector —para eso deja las tiras donde las deja—
+        # y en ese momento `db/cooperativa.json` todavia no existe: la crea
+        # `fusionar-extraido.py` despues. Por eso el cabezal no puede escribirse aca.
+        pass
     z.close()
     return plan, [], indice
 
@@ -177,7 +222,8 @@ def main():
         return 0
 
     verbo = "escritas" if args.aplicar else "se escribirían"
-    print(f"  {len(plan)} captura(s) {verbo} en {DESTINO}/")
+    print(f"  {len(plan)} captura(s) {verbo}: la del cabezal y la del consejo al "
+          f"nivel de la cooperativa, y la de cada socio EN SU CARPETA")
     cab = indice.get("cabezal_del_texto") or {}
     if cab:
         print("  del texto del Word, sin gastar una lectura: "
@@ -186,10 +232,17 @@ def main():
           f"por posición y verificadas contra el inventario")
     if not args.aplicar:
         return 0
-    print(f"\n  Lo que falta es la lectura: las tiras son capturas, así que el padrón "
-          f"sale\n  con visión. Escribirlo con la forma que espera `cargar-gapev.py` "
-          f"—`padron`\n  por socio, con sus integrantes— y validar cada cédula con su "
-          f"dígito\n  verificador, que es un juez independiente de la lectura.")
+    print("")
+    print("  Lo que falta es la lectura, y ya no hay que acordarse de nada:")
+    print("  las tiras quedaron EN EL AREA DE LECTURA, cada una en la carpeta")
+    print("  de su socio, asi que el lector de esa unidad las abre como a")
+    print("  cualquier otra pagina y escribe `documentos.gapev` con el campo")
+    print("  `padron` de ese socio.")
+    print("")
+    print("  Salen con VISION, porque el padron esta en los pixeles: aca NO")
+    print("  corre el parser — para eso esta el PDF que imprime GAPEV, que si")
+    print("  trae capa de texto. Valida cada cedula con su digito verificador,")
+    print("  que es un juez independiente de la lectura.")
     return 0
 
 

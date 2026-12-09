@@ -176,24 +176,35 @@ paso 4. Pedírselo invita a que diga uno y el documento diga otro.
 
 Es el dato que descarga más controles después de la fecha de solicitud, y **ya no
 hay que pedirlo ni acordarse de correrlo**: si el PDF está en el paquete,
-`preparar-paquete.py` lo detecta por contenido, lo aparta a `db/gapev-fuente/`,
-lo parsea y lo carga. Era manual y opcional, y por eso no pasaba.
+`preparar-paquete.py` lo detecta por contenido, lo parsea y lo carga. Era manual
+y opcional, y por eso no pasaba.
+
+**El PDF se queda donde esté.** No se mueve ni se renderiza: lo excluye del área
+de lectura `lee: script`, que `gapev` declara en `catalogo/documentos.yml`, y no
+su ubicación. Antes se lo apartaba a `db/gapev-fuente/` y desaparecía de donde la
+analista lo había dejado.
 
 Si llega después —la analista lo trae a mitad de camino— alcanza con volver a
-correr el paso 1, que es idempotente. Y a mano, si hace falta:
+correr el paso 1, que es idempotente. Y a mano, si hace falta, un solo comando:
 
 ```bash
-python "<plugin>/herramientas/parsear-gapev.py" "<paquete>/db/gapev-fuente/<el PDF>" \
-                                                "<paquete>/db/gapev.json"
-python "<plugin>/herramientas/cargar-gapev.py"  "<paquete>" --aplicar
+python "<plugin>/herramientas/cargar-gapev.py" "<paquete>" --aplicar
 ```
 
-Lo primero transcribe la tabla a JSON y **canta cualquier renglón que no sepa
-leer** — no adivina; si deja problemas, la carga no corre. Lo segundo escribe los
-`campos_analista` en las fichas, y tiene que correr **entre
-`normalizar-vocabulario.py` y `preevaluar.py`**: el preevaluador lee esos campos
-y, si están cargados, deja el control para el agente en vez de mandarlo a
-`pendiente_dato`.
+Busca el PDF en el paquete **por contenido**, lo parsea y escribe
+`documentos.gapev`: el cabezal, las autoridades, el correo oficial, los
+certificados y el total de socios en la ficha de la cooperativa, y el núcleo de
+cada socio en la suya. Si hay más de un padrón, o si querés uno en particular,
+pasale la ruta como segundo argumento.
+
+El parser **canta cualquier renglón que no sepa leer** —no adivina—, y lo que
+canta queda de `nota` del documento, que el visor dibuja arriba de la sección.
+
+Tiene que correr **entre `normalizar-vocabulario.py` y `preevaluar.py`**. Con el
+documento escrito, ocho controles —C03, C04, C05, C10, C18, S05, S09, S10— dejan
+de ser preguntas para la analista y los resuelve el evaluador cruzando datos.
+**C01 sigue siendo pregunta**: necesita de qué casilla *llegó* el correo, y eso
+vive en Outlook, no en el paquete.
 
 **Un paquete puede traer el padrón más de una vez, y con otro nombre.** En uno del
 corpus llegó dos veces: como `GAPEV.pdf` y, dentro de `DOCS/`, con el nombre de un

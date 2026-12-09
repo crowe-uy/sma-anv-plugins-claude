@@ -97,14 +97,12 @@ controles:
     documento: certificado_autoridades
     entradas: [gapev.cert_autoridades, cert_notarial.autoridades, paquete.fecha_solicitud]
     tipo: regla
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todas
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: Fecha de vencimiento del Certificado de Autoridades según GAPEV
-    campo_analista_tipo: fecha
     remedia_con: cert_notarial_autoridades
     estado: validado
     ayuda: >
@@ -122,6 +120,10 @@ controles:
       extensión de las anteriores y el período de la misma; la skill de reproceso lo
       analiza y extrae de ahí las autoridades vigentes (nombre, cédula y rol). No
       detiene el análisis de los socios.
+
+      El dato ya no se le pide a la analista: `gapev.cert_autoridades` llega en el
+      documento GAPEV que ella adjunta al paquete, con `inicio`, `fin` y
+      `vigencia_representantes`. Se compara `fin` contra `paquete.fecha_solicitud`.
     observacion: >
       El Certificado de Autoridades no se encuentra vigente a la fecha de la
       solicitud. Deben remitir Certificado Notarial de Autoridades expedido por
@@ -138,14 +140,12 @@ controles:
     campo: cert_regularidad
     entradas: [gapev.cert_regularidad, constancia_regularizacion_mvot.constancia, paquete.fecha_solicitud]
     tipo: regla
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todas
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: Fecha de vigencia del Certificado de Regularidad en GAPEV (el F20 declara una fecha; el dato válido es el de GAPEV)
-    campo_analista_tipo: fecha
     remedia_con: constancia_regularizacion_mvot
     estado: validado
     criterio: >
@@ -155,6 +155,11 @@ controles:
       y avisar; puede presentar la constancia de que el trámite está en curso, y el
       analista manda mail al MVOT informando el inicio. El subsidio no se puede
       cargar hasta que la regularización se vea reflejada en GAPEV.
+
+      El dato ya no se le pide a la analista: `gapev.cert_regularidad` llega en el
+      documento GAPEV con `emitido` y `valido_hasta`. El F20 declara una fecha, pero la
+      válida es ésta: «La fecha de vencimiento del Certificado de Regularidad se
+      consulta en GAPEV».
     observacion: >
       Certificado de Regularidad vencido. Deben iniciar la gestión de regularización
       ante el MVOT y remitir la constancia del trámite en curso.
@@ -168,20 +173,24 @@ controles:
     documento: certificado_autoridades
     entradas: [gapev.autoridades, acta.firmas, f20.firmas_autoridades, f21.firmas, cert_notarial.autoridades]
     tipo: mixto
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todas
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: ¿Las autoridades vigentes registradas en GAPEV coinciden con los firmantes del Acta, del F20 y del F21?
-    campo_analista_tipo: valido
     remedia_con: cert_notarial_autoridades
     estado: validado
     criterio: >
       Se controla que las autoridades vigentes coincidan en todos los documentos que
       llevan firma de autoridades: Acta, F20 y F21. La observación es a la
       cooperativa, no a un documento puntual.
+
+      El dato ya no se le pide a la analista: `gapev.autoridades` llega en el documento
+      GAPEV como una tabla con `organo`, `cargo`, `nombre` y `ci` — las cuatro listas
+      del padrón (representantes, consejo directivo, comisión fiscal y de fomento).
+      «Las autoridades vigentes se comparan contra quienes firman el Acta de Asamblea,
+      el Formulario F20 y los Formularios F21. En caso de no coincidir, se observa».
     observacion: >
       Las autoridades firmantes no coinciden con las registradas como vigentes.
       Deben enviar Certificado Notarial de Firmas con las autoridades actuales.
@@ -272,14 +281,12 @@ controles:
     campo: votacion
     entradas: [acta.votacion, gapev.cantidad_socios]
     tipo: mixto
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todas
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: Cantidad de socios de la cooperativa según GAPEV
-    campo_analista_tipo: numero
     umbral: mitad más uno de los presentes en la votación
     estado: validado
     criterio: >
@@ -288,6 +295,11 @@ controles:
       votos negativos o abstenciones debe detallarse la cantidad. Se requiere voto
       afirmativo de al menos la mitad más uno de los presentes; la cantidad de
       socios se controla en GAPEV.
+
+      El dato ya no se le pide a la analista: `gapev.cantidad_socios` llega en el
+      documento GAPEV con `activos`, `inactivos` y `total`. Si el total del cabezal no
+      coincide con la cantidad de socios del padrón, se guardan los dos y la diferencia
+      es ella misma un hallazgo.
     observacion: >
       El Acta no permite determinar el resultado de la votación por cada socio.
     nota: >
@@ -471,19 +483,22 @@ controles:
     campo: unidades
     entradas: [cuadro.unidades, gapev.padron]
     tipo: regla
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: usuarios
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: Cantidad de unidades de la cooperativa según el padrón de GAPEV
-    campo_analista_tipo: numero
     estado: validado
     criterio: >
       Deben figurar todas las unidades de la cooperativa, soliciten o no subsidio,
       sin duplicados ni omisiones. La cantidad debe coincidir exactamente con el
       padrón de GAPEV: no se toleran unidades faltantes.
+
+      El dato ya no se le pide a la analista: `gapev.padron` llega en el documento
+      GAPEV. «La cantidad total de unidades cargadas en el Cuadro de División de Cuotas
+      debe coincidir exactamente con la cantidad total de unidades registrados en
+      GAPEV».
     observacion: >
       La cantidad de unidades del Cuadro de División de Cuotas no coincide con el
       padrón registrado. Deben incluir todas las unidades de la cooperativa.
@@ -775,20 +790,23 @@ controles:
     campo: nucleo
     entradas: [f21.nucleo, gapev.padron]
     tipo: regla
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: Integrantes registrados en el padrón social de GAPEV (es el mismo dato que pide S10)
-    campo_analista_tipo: numero
     estado: validado
     criterio: >
       Si una persona está en el padrón social, tiene que estar en el F21. Deben
       declararse todos los integrantes del hogar — adultos, menores y bebés — tengan
       o no ingresos. Si falta alguno, se avisa al socio que debe actualizar el
       padrón social.
+
+      El dato ya no se le pide a la analista: `gapev.padron` llega en el documento
+      GAPEV con el núcleo de este socio, un renglón por integrante, con cédula
+      formateada como el diccionario la declara para que el cruce contra el F21 sea
+      comparable.
     observacion: >
       El Formulario F21 no declara la totalidad de los integrantes registrados en el
       padrón social. Deben incluirlos a todos o actualizar el padrón ante el MVOT.
@@ -868,19 +886,21 @@ controles:
     campo: firmas
     entradas: [f21.firmas, gapev.titular]
     tipo: lectura
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: ¿El socio titular que firmó el F21 coincide con el que figura en GAPEV?
-    campo_analista_tipo: valido
     estado: validado
     criterio: >
       Puede estar firmado digitalmente, pero quien firma tiene que ser sí o sí el
       socio titular. El analista verifica que el titular que firmó sea el que figura
       en GAPEV. También firman Presidente y Secretario de la cooperativa.
+
+      El dato ya no se le pide a la analista: `gapev.titular` llega en el documento
+      GAPEV — es el integrante que el padrón marca como Jefe del núcleo. Si el padrón
+      no marca a ninguno, el campo no se escribe y el control no concluye solo.
     observacion: >
       El Formulario F21 debe estar firmado por el socio titular y por Presidente y
       Secretario de la cooperativa.
@@ -894,14 +914,12 @@ controles:
     campo: nucleo
     entradas: [f21.nucleo, gapev.padron, comprobante_tramite_mvot.comprobante]
     tipo: regla
-    fuente: externo
+    fuente: documento
     sistema: GAPEV
     aplica_a: todos
     efecto: detiene
     decide: regla
     alcance: skill
-    campo_analista: ¿El padrón social de GAPEV coincide con el núcleo declarado?
-    campo_analista_tipo: valido
     remedia_con: comprobante_tramite_mvot
     estado: validado
     criterio: >
@@ -910,6 +928,14 @@ controles:
       analista manda mail al MVOT solicitando confirmación de que el socio inició el
       trámite de actualización, y controla regularmente si se actualizó en GAPEV.
       Con comprobante del trámite hay plazo hasta el último día hábil del mes.
+
+      El dato ya no se le pide a la analista: `gapev.padron` llega en el documento
+      GAPEV. «Se cruza integrante por integrante (cantidad, nombres, cédulas y
+      parentesco/Jefe de hogar) contra el registro oficial del Ministerio». Y del
+      relevamiento del 8/12: «Si la cantidad de personas declaradas en el F21 es mayor
+      que la de GAPEV y vuelven a enviar el F21 quitando el socio que habían declarado,
+      no se acepta y se observa nuevamente, ya que antes habían declarado un integrante
+      más en la vivienda».
     observacion: >
       Diferencia de padrón social, deben quitar/agregar a [Nombre] del núcleo
       familiar, se aconseja comunicarse con el MVOT e informar que se encuentran

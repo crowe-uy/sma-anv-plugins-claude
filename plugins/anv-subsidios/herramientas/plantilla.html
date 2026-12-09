@@ -843,17 +843,45 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
     return wrap;
   }
 
+  /* El catalogo declara `forma` por campo —`pares`, `tabla`, `lista`— y hasta aca el
+     visor NO la leia: despachaba por la pinta del dato en runtime. Como todo el corpus
+     escribe `pares` como `[{…}]`, un array siempre caia en `tablaObjetos`, y asi los 21
+     campos `pares` del diccionario terminaban dibujados como una tabla de UN renglon.
+     Con 6 columnas se lee; el cabezal de GAPEV tiene 14 y se iba de pantalla — mientras
+     `gridObjeto`, la grilla de etiqueta/valor que ya estaba escrita y estilada, no se
+     usaba nunca. El olfateo de abajo queda de respaldo, porque un campo que la ficha
+     trajo de mas no esta en el catalogo y no tiene `forma`. */
   function valorDe(d, onCambio, doc, clave){
-    var v=d.valor;
+    var v=d.valor, def=campoCat(doc,clave), forma=def&&def.forma;
+    if(Array.isArray(v)&&!v.length) return el('p','campo-nota','(vacío)');
+    /* `pares` es UN objeto, venga pelado o envuelto en una lista de uno. Si la lista
+       trae mas de uno el dato contradice al catalogo: se cae a la tabla, que los
+       muestra todos. Perder filas en silencio seria peor que ignorar la `forma`. */
+    if(forma==='pares'){
+      var o=Array.isArray(v)?(v.length===1?v[0]:null):v;
+      if(o&&typeof o==='object') return gridObjeto(o,onCambio,doc,clave);
+    }else if(forma==='tabla'){
+      if(Array.isArray(v)){
+        /* Declarado `tabla` pero la ficha trajo una lista PLANA. No es hipotetico:
+           medidos 6 en el corpus —`f21.nucleo` de dos socios, `bps_hln.aportes` de
+           otro—. `tablaObjetos` haria `Object.keys` de un string y dibujaria una tabla
+           de basura; el parrafo al menos se lee. Que el dato discrepe del catalogo lo
+           tiene que cantar `validar.py`, no taparlo el visor. */
+        if(typeof v[0]==='object'&&v[0]!==null) return tablaObjetos(v,onCambio,doc,clave);
+        return el('p','campo-val', v.join(' · '));
+      }
+      if(v&&typeof v==='object') return tablaObjetos([v],onCambio,doc,clave);
+    }else if(forma==='lista'&&Array.isArray(v)){
+      return el('p','campo-val', v.join(' · '));
+    }
     if(Array.isArray(v)){
-      if(!v.length) return el('p','campo-nota','(vacío)');
       if(typeof v[0]==='object'&&v[0]!==null) return tablaObjetos(v,onCambio,doc,clave);
       return el('p','campo-val', v.join(' · '));
     }
     if(typeof v==='object'&&v!==null) return gridObjeto(v,onCambio,doc,clave);
     var w=el('div','lins'), row=el('div','lin');
     row.appendChild(el('label',null,'valor'));
-    editable(row,d,'valor',onCambio,campoCat(doc,clave)?'texto':null);
+    editable(row,d,'valor',onCambio,def?'texto':null);
     w.appendChild(row); return w;
   }
 
