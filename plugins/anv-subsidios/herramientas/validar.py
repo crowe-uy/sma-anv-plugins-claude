@@ -838,6 +838,47 @@ def grupos_de(raiz):
                                       x["etapa"] != "lectura"))
 
 
+def validar_gapev(doc):
+    """`db/gapev.json` tampoco es una ficha: es lo que un script sacó del padrón.
+
+    Y es un artefacto **de la convención vieja**: desde el refactor de GAPEV el
+    parseado no queda en disco —va a un `tempfile.mkdtemp()` y de ahí a
+    `documentos.gapev` de cada ficha—. Quedan cuatro en el corpus, de cuando se
+    escribía, y `validar.py db/*.json` los sigue encontrando. Por eso esto existe:
+    no para gobernar un formato vivo, sino para que un residuo no grite.
+
+    Sin esto caía en el validador de fichas y daba 12-13 errores de esquema
+    FALSOS por paquete —`schema_version` requerido, `(raiz).cabezal no declarada`,
+    «esta en la version 1.0 y la vigente es 1.2»— en P6, P7,
+    P10 y P13. `validar.py db/*.json` es como esta documentado el
+    comando, asi que el ruido lo veia cualquiera.
+
+    **No se le exige un esquema a proposito.** Los cuatro del corpus tienen
+    cuatro formas distintas —las claves opcionales `fuente`, `correccion_manual`,
+    `identificacion` y `actualizado` aparecen y desaparecen— porque los escribio
+    el parser en versiones distintas, y el parser se acaba de reescribir. Fijar
+    un esquema ahora congelaria una forma que todavia se esta acomodando. Se
+    chequea lo invariante: las tres claves que los cuatro traen.
+    """
+    problemas, avisos, notas = [], [], []
+    for clave, tipo, como in (("cabezal", dict, "un objeto"),
+                              ("padron", dict, "un objeto"),
+                              ("problemas", list, "una lista")):
+        if clave not in doc:
+            problemas.append(f"gapev  falta `{clave}`")
+        elif not isinstance(doc[clave], tipo):
+            problemas.append(f"gapev  `{clave}` tiene que ser {como}, no "
+                             f"{type(doc[clave]).__name__}")
+    if isinstance(doc.get("padron"), dict) and not doc["padron"]:
+        avisos.append("gapev  el padrón vino vacío: ocho controles —C03, C04, C05, "
+                      "C10, C18, S05, S09, S10— se resuelven contra él")
+    for p in (doc.get("problemas") or [])[:6]:
+        avisos.append(f"gapev  el parser avisó: {str(p)[:160]}")
+    notas.append("gapev  no tiene esquema: se chequean `cabezal`, `padron` y "
+                 "`problemas`, y nada más")
+    return problemas, avisos, notas
+
+
 def validar_paquete(doc):
     """`db/paquete.json` no es una ficha: tiene su propio esquema.
 
@@ -1221,6 +1262,8 @@ def validar(ruta, solo_extraccion=False):
     # escribia por unidad ahora lo escribe el lector dentro de su fragmento. Los
     # trozos de las corridas viejas siguen validando como manifiesto completo si
     # alguien los pasa a mano, por el nombre del archivo.
+    if pathlib.Path(ruta).name == "gapev.json":
+        return validar_gapev(ficha)
     if pathlib.Path(ruta).name == "paquete.json" or (
             "identificacion" in ficha and "controles" not in ficha
             and "inventario" in ficha):

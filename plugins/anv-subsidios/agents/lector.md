@@ -270,7 +270,7 @@ resuelve además le hace perder a la analista el único camino de vuelta al pape
 Escribí sólo `estado` y `hallazgo`. Si ponés `efecto` o `decide` y no coinciden con el
 catálogo, el validador lo marca — y no los necesitás.
 
-## Las tres que fallan, y por qué están acá
+## Las cuatro que fallan, y por qué están acá
 
 Medido sobre una corrida de 40 socios, estas costaron **13 unidades de retrabajo**.
 Ninguna es sutil; todas se olvidan. Las tres las atrapa ahora `validar.py` sobre tu
@@ -301,6 +301,20 @@ documento observa de más: le pide a la cooperativa algo que ya había mandado.
 
 `sin_clasificar` es para un documento que **el catálogo no declara**, no para uno que no
 sabés de quién es.
+
+**4 · La Liquidación Presuntiva no se titula así.** El papel que emite BPS dice **«Detalle
+de alta de subsidio por desempleo»**, y la Liquidación Presuntiva es una *sección adentro*.
+Si buscás un documento titulado «Liquidación Presuntiva» no lo vas a encontrar nunca.
+
+Va en `liquidacion_presuntiva`, que es clave propia. Se reconoce por el título de arriba, o
+por traer «Causal», «Desde»/«Hasta» del amparo y una tabla Año/Mes + Nominal. **No es un
+recibo**: el «Detalle del Recibo» del sistema de pagos del BPS —el comprobante de lo que
+cobró cada mes— es otra cosa y va en `recibos`.
+
+Falló en el único caso del corpus que la presentó —el socio 95 de P6—, donde quedó
+archivada como un recibo más. Importa porque S31 la exige y S23 deja de pedirle
+comprobantes a quien está en seguro de paro: si no está nombrada, se observa a un socio que
+mandó el papel correcto.
 
 ## Lo que NO se adivina
 
@@ -416,6 +430,24 @@ Y un campo que **no** va en el archivo: `confianza`. Esa es la confianza del *da
 en cada dato. La de «qué documento es» se llama `confianza_tipo`, y se llama distinto a
 propósito, para que no se confundan. Que diga la verdad: un documento que reconociste de
 reojo entre otros veinte va con confianza baja y su motivo.
+
+### Tres columnas nuevas que se olvidan
+
+Son del diccionario, así que ya las tenés que estar escribiendo — están acá porque son
+recientes y las tres deciden un control:
+
+- **`bps_hln.vinculos.vinculo_funcional_codigo`** — el **número** del vínculo funcional,
+  aparte de la etiqueta. El mismo vínculo llega como «25 - Personal en seguro por
+  desempleo» y como «Personal en seguro por desempleo», sin número, y de la prosa no se
+  puede leer. Es lo que rutea S23 y S31: 25 es seguro por desempleo y lleva Liquidación
+  Presuntiva; 23, 24, 113, 21, 22 y 31 llevan comprobante de pago del BPS.
+- **`bps_hln.emision.hoja_resumen`** — booleano: si llegó la **última** hoja, la del
+  resumen, que es donde están los vínculos funcionales. De `hojas` no se deduce: «3 de 12»
+  no dice cuáles. Medido: 3 de 17 socios con HLN no traen ningún vínculo funcional.
+- **`recibos.comprobante.tipo`** — vocabulario **cerrado**: `recibo_sueldo`,
+  `comprobante_bps`, `liquidacion_presuntiva`, `otro`. El comprobante de pago del BPS no es
+  un recibo de sueldo y S23 no los cuenta igual. Escribí el valor del diccionario, no el
+  título del papel.
 
 ### Los textos van cortos, y es una medida
 

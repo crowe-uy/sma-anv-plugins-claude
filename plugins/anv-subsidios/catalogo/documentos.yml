@@ -391,7 +391,9 @@ documentos:
     aporta: analista
     versionable: false
     lee: script
-    lo_lee: analisis/parsear-gapev.py
+    # Sin carpeta a propósito: en el repo vive en `analisis/` y en el plugin en
+    # `herramientas/`, y este archivo se copia tal cual a los dos.
+    lo_lee: parsear-gapev.py
     se_reconoce_por:
       - REGISTRO DE COOPERATIVAS DE VIVIENDA
       - "Total de socios:"

@@ -1693,6 +1693,12 @@
         "sigb.posicion_garantia": "campos_analista.S30"
       },
       "hallazgo": "Falta la consulta de SIGB 7.26. En la carpeta llegó un ticket de Redpagos del 09/11/2026 por un pago de [E] a la ANV, pero está emitido a nombre de la cooperativa (cliente CCVIDECO), no de la socia, y no acredita su posición por garantía."
+    },
+    "S31": {
+      "estado": "no_exigible",
+      "efecto": "observa",
+      "decide": "regla",
+      "hallazgo": "Ningún integrante está amparado por el seguro por desempleo: la Historia Laboral no registra el vínculo funcional 25 dentro del período. No corresponde Liquidación Presuntiva."
     }
   },
   "campos_analista": {

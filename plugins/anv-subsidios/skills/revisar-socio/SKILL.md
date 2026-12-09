@@ -2,7 +2,7 @@
 name: revisar-socio
 description: >-
   Analiza los recaudos de un socio de una cooperativa de vivienda para el subsidio a la cuota
-  de la ANV y escribe su ficha JSON con los controles S01–S30. Usala cuando pidan "revisar el
+  de la ANV y escribe su ficha JSON con los controles S01–S31. Usala cuando pidan "revisar el
   socio 43", "analizá la carpeta del socio", "hacé la ficha de este socio" o similar, sobre
   una carpeta de un paquete de subsidios.
 argument-hint: "<socio> [carpeta del paquete]"
@@ -12,7 +12,7 @@ argument-hint: "<socio> [carpeta del paquete]"
 # Revisar un socio
 
 Produce `<paquete>/db/socio-NN.json`: los datos de los recaudos extraídos al vocabulario
-del diccionario, y los 30 controles S01–S30 resueltos.
+del diccionario, y los 31 controles S01–S31 resueltos.
 
 **Es el mismo pipeline que `analizar-paquete`, acotado a una unidad.** No hay un camino
 corto distinto: leer → diferidos → evaluar, con `--unidad socio-NN` en cada script.

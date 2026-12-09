@@ -73,15 +73,15 @@ categorización del Acta entran en varios controles de socio.
 ```json
 {
   "controles": {
-    "S23": {
+    "S28": {
       "estado": "observado",
       "entradas_resueltas": {
-        "recibos.meses": "documentos.recibos.versiones[0].datos.meses",
-        "paquete.fecha_solicitud": "identificacion.fecha_solicitud"
+        "servicios.facturas": "documentos.servicios.versiones[0].datos.facturas",
+        "f21.egresos": "documentos.f21.versiones[0].datos.egresos"
       },
-      "hallazgo": "Presenta sólo la Liquidación Presuntiva. Faltan los recibos de junio, julio y agosto de 2026.",
+      "hallazgo": "Están las 3 facturas de UTE —junio, julio y agosto de 2026— y una sola de OSE, la de agosto.",
       "observacion": {
-        "texto": "Deben remitir los comprobantes de ingresos de junio, julio y agosto de 2026. La Liquidación Presuntiva no reemplaza a los recibos del período."
+        "texto": "Faltan los recibos de OSE de junio y julio de 2026. Deben remitir los últimos 3 consecutivos."
       }
     },
     "S13": {

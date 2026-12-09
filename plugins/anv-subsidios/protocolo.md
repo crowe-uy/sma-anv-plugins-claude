@@ -18,12 +18,12 @@ No las confundas, porque viven en lugares distintos:
 1. `$PLUGIN/catalogo/documentos.yml` — **el diccionario. Es la autoridad.** Define qué
    documentos existen, qué campos trae cada uno, qué columnas tiene cada campo y de
    qué tipo es cada columna.
-2. `$PLUGIN/catalogo/controles.yml` — los 55 controles. Leé entero el bloque de cada
+2. `$PLUGIN/catalogo/controles.yml` — los 56 controles. Leé entero el bloque de cada
    control de tu nivel: `criterio` es lo que juzgás, `observacion` es el texto base que
    se le manda a la cooperativa, `efecto`/`decide` definen qué podés concluir.
 3. `$PLUGIN/referencia/ficha-json.md` — la forma de la ficha y por qué es así.
 4. `$PLUGIN/referencia/ejemplo-socio.json` — una ficha real y completa, anonimizada:
-   8 documentos, los 30 controles, 4 observados. Mirala para entender la estructura y
+   8 documentos, los 31 controles, 4 observados. Mirala para entender la estructura y
    el registro en que se escribe un hallazgo. Los nombres, cédulas, domicilios y
    empleadores están enmascarados a propósito.
 
@@ -251,19 +251,19 @@ analista»*, así que una diferencia clara se resuelve sola.
 Forma de un control:
 
 ```json
-"S23": {
+"S28": {
   "estado": "observado",
   "efecto": "observa",
   "decide": "regla",
   "confianza": 0.9,
-  "evaluado_en": {"documento": "recibos", "version": 1},
+  "evaluado_en": {"documento": "servicios", "version": 1},
   "entradas_resueltas": {
-    "recibos.meses": "documentos.recibos.versiones[0].datos.meses",
-    "paquete.fecha_solicitud": "identificacion.fecha_solicitud"
+    "servicios.facturas": "documentos.servicios.versiones[0].datos.facturas",
+    "f21.egresos": "documentos.f21.versiones[0].datos.egresos"
   },
-  "hallazgo": "Presenta sólo la Liquidación Presuntiva. Faltan los recibos de junio, julio y agosto de 2026.",
+  "hallazgo": "Están las 3 facturas de UTE —junio, julio y agosto de 2026— y una sola de OSE, la de agosto.",
   "observacion": {
-    "texto": "Deben remitir los comprobantes de ingresos de junio, julio y agosto de 2026. La Liquidación Presuntiva no reemplaza a los recibos del período."
+    "texto": "Faltan los recibos de OSE de junio y julio de 2026. Deben remitir los últimos 3 consecutivos."
   }
 }
 ```

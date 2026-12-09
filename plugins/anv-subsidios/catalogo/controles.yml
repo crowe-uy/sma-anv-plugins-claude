@@ -33,7 +33,6 @@
 #   - C21-C25 nunca pasaron por validación con la analista.
 #   - C10: el umbral es sobre los presentes en la votación y el padrón de
 #     GAPEV da el total de socios.
-#   - S31 es nuevo y NO pasó por validación con la analista.
 
 version: 2.0
 
@@ -672,20 +671,25 @@ controles:
       Si sólo declara continuidad a la fecha de expedición, sin fin de ejercicio, se
       registra así: acredita hasta esa fecha y no más allá.
     observacion: >
-      El Certificado Notarial no indica hasta qué fecha se extiende el ejercicio de
-      las autoridades. Deben remitir un certificado que declare el período de
-      vigencia del mandato.
+      El Certificado Notarial no permite establecer la vigencia del mandato: [falta
+      la fecha de expedición / el período de ejercicio que declara ya venció].
+      Deben remitir un certificado vigente a la fecha de la solicitud.
     nota: >
-      **El criterio y el texto de observación se contradicen, y nadie los validó
-      todavía.** El criterio dice que un certificado que sólo declara continuidad
-      a la fecha de expedición, sin fin de ejercicio, «se registra así» — o sea
-      que eso CUMPLE—. El texto de observación describe exactamente ese escenario
-      como la falla que hay que corregir.
+      **Zanjado el 09/12 a favor del criterio**, que es el que el evaluador ya
+      venía aplicando. Un certificado que sólo declara continuidad a la fecha de
+      expedición, sin fin de ejercicio, **cumple**: acredita hasta esa fecha y no
+      más allá, y así se registra. No se observa por eso.
 
-      Tal como está, un agente que lea el criterio cierra `cumple` y uno que lea
-      la observación observa un certificado normal. Lo encontró el evaluador en
-      el cabezal de P8 y falló a favor del criterio, que es condicional
-      («si el documento lo declara»). Hay que zanjarlo al validar el control.
+      El texto de observación decía lo contrario —describía ese mismo escenario
+      como la falla— así que un agente que leyera el criterio cerraba `cumple` y
+      uno que leyera la observación observaba un certificado normal. Lo encontró
+      el evaluador en el cabezal de P8 y falló a favor del criterio, que
+      es condicional («si el documento lo declara»). Ahora la observación nombra
+      las dos fallas reales: que falte la fecha de expedición, o que el período
+      declarado esté vencido a la fecha de solicitud.
+
+      **Sigue `a_validar`**: lo que se resolvió es la contradicción interna, no el
+      control. C22-C25 nunca pasaron por la analista.
 
   - id: S01
     nombre: Pertenencia de los documentos al socio
