@@ -91,6 +91,21 @@ def lo_decidio_la_analista(control: dict | None, campo: dict | None = None) -> s
     return None
 
 
+def con_lo_del_catalogo(control: dict, cat: dict | None) -> dict:
+    """Una copia de `control` con `efecto` y `decide` tomados del catálogo.
+
+    Un control que decidió la analista se congela en lo suyo —el estado, la
+    observación, su decisión—, pero `efecto` y `decide` no son de ella ni del
+    agente: son del catálogo. Si el catálogo los cambió después, la ficha tiene
+    que decir los de hoy, o `validar.py` la da por inválida.
+    """
+    out = dict(control)
+    if cat:
+        out["efecto"] = cat.get("efecto")
+        out["decide"] = cat.get("decide")
+    return out
+
+
 def marcas_de_la_ficha(ficha: dict) -> dict:
     """Lo que la analista decidió sobre la ficha entera, y que ningún fragmento regenera.
 

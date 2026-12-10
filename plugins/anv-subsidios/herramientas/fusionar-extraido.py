@@ -44,7 +44,14 @@ import json
 import pathlib
 import sys
 
-from comun import campo_con_trabajo, cargar_herramienta, ficha_evaluada, lo_decidio_la_analista, marcas_de_la_ficha
+from comun import (
+    campo_con_trabajo,
+    cargar_herramienta,
+    con_lo_del_catalogo,
+    ficha_evaluada,
+    lo_decidio_la_analista,
+    marcas_de_la_ficha,
+)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 # Lo que el esquema admite en `identificacion`. `paquete.json` trae alguna clave
@@ -179,8 +186,12 @@ def fundir(unidad, fragmentos, paquete, raiz):
     return ficha, choques
 
 
-def conservar_lo_de_la_analista(previa: dict, ficha: dict) -> tuple[list[str], list[str]]:
+def conservar_lo_de_la_analista(previa: dict, ficha: dict,
+                                catalogo: dict | None = None) -> tuple[list[str], list[str]]:
     """Pasa a `ficha` lo que la analista hizo sobre `previa`: (conservado, sin_lugar).
+
+    Con `catalogo`, los controles que ella decidió llevan el `efecto` y el
+    `decide` de hoy: son del catálogo, no suyos.
 
     `sin_lugar` son datos que ella corrigió y que la ficha nueva no tiene dónde
     poner, porque la relectura no trae ese documento o esa versión. Con alguno
@@ -210,7 +221,7 @@ def conservar_lo_de_la_analista(previa: dict, ficha: dict) -> tuple[list[str], l
             conservado.append(f"campo {cid}")
     for cid, ctrl in sorted((previa.get("controles") or {}).items()):
         if lo_decidio_la_analista(ctrl, campos.get(cid)):
-            ficha["controles"][cid] = ctrl
+            ficha["controles"][cid] = con_lo_del_catalogo(ctrl, (catalogo or {}).get(cid))
             conservado.append(f"control {cid}")
 
     # Lo de la ficha entera: lo que escribió en «observaciones libres» —con su
@@ -356,7 +367,7 @@ def main():
                 if ((val.DOCUMENTOS.get(tipo) or {}).get("lee") == "script"
                         and tipo not in ficha["documentos"]):
                     ficha["documentos"][tipo] = doc
-            conservado, sin_lugar = conservar_lo_de_la_analista(previo, ficha)
+            conservado, sin_lugar = conservar_lo_de_la_analista(previo, ficha, val.CATALOGO)
             if sin_lugar:
                 print(f"    {d.name}: la relectura no trae dónde poner {len(sin_lugar)} "
                       f"dato(s) que corrigió la analista. No se pisa:")

@@ -131,6 +131,60 @@ def test_fundir_evaluado_no_pierde_un_control_decidido_que_no_viene(herramienta)
     assert set(controles) == {"S10", "S19", "S20", "S21"}
 
 
+def con_efecto_viejo(f: dict, cid: str) -> str:
+    """Le pone a `cid` el `efecto` que decía un catálogo anterior, y devuelve el de hoy."""
+    hoy = VAL.CATALOGO[cid]["efecto"]
+    f["controles"][cid]["efecto"] = "detiene" if hoy != "detiene" else "observa"
+    return hoy
+
+
+@pytest.mark.parametrize("cid", ["S19", "S21"])
+def test_lo_congelado_toma_efecto_y_decide_del_catalogo(herramienta, cid: str) -> None:
+    # S19 viene en el juicio y la analista lo decidió; S21 lo decidió y esta
+    # vuelta ni lo trae. Los dos se conservan, y los dos con lo del catálogo.
+    fe = herramienta("fusionar-evaluado")
+    previa = ficha_trabajada()
+    hoy = con_efecto_viejo(previa, cid)
+    juicio = juicio_nuevo() if cid == "S19" else {"controles": {}}
+    controles, *_ = fe.fundir(previa, {"controles": {}}, juicio, VAL)
+    assert controles[cid]["efecto"] == hoy
+    assert controles[cid]["decide"] == VAL.CATALOGO[cid]["decide"]
+    # Lo que ella decidió no se toca.
+    for clave in ("estado", "hallazgo", "observacion", "decision_analista", "veredicto_analista"):
+        assert controles[cid].get(clave) == previa["controles"][cid].get(clave), clave
+    # Y la ficha que estaba no se modificó por debajo.
+    assert previa["controles"][cid]["efecto"] != hoy
+
+
+def test_reextraer_toma_efecto_y_decide_del_catalogo(herramienta) -> None:
+    fx = herramienta("fusionar-extraido")
+    previa = con_dato_corregido()
+    hoy = con_efecto_viejo(previa, "S19")
+    nueva = ficha_nueva_de(previa)
+    fx.conservar_lo_de_la_analista(previa, nueva, VAL.CATALOGO)
+    assert nueva["controles"]["S19"]["efecto"] == hoy
+    assert nueva["controles"]["S19"]["decision_analista"]["texto_final"] == TEXTO_DE_ELLA
+
+
+def test_lo_congelado_deja_la_ficha_valida_de_punta_a_punta(tmp_path: pathlib.Path) -> None:
+    raiz = s.analizado(tmp_path)
+    ficha = raiz / "db/socio-99.json"
+    f = s.leer(ficha)
+    f["controles"]["S19"].update(
+        estado="observado", observacion={"texto": "Falta el comprobante."},
+        decision_analista={"accion": "aceptada", "texto_final": "Falta el comprobante.",
+                           "fecha": "2026-12-05T10:00:00Z"})
+    hoy = con_efecto_viejo(f, "S19")
+    s.escribir(ficha, f)
+    r = s.correr("fusionar-evaluado", str(raiz), "--unidad", "socio-99", "--aplicar")
+    assert r.returncode == 0, r.stdout + r.stderr
+    escrita = s.leer(ficha)
+    assert escrita["controles"]["S19"]["efecto"] == hoy
+    assert escrita["controles"]["S19"]["decision_analista"]["accion"] == "aceptada"
+    problemas, avisos, _ = VAL.validar(str(ficha))
+    assert problemas + avisos == []
+
+
 def test_derivar_sin_respaldo_no_toca_lo_decidido(herramienta, tmp_path) -> None:
     fe = herramienta("fusionar-evaluado")
     f = ficha_trabajada()

@@ -30,7 +30,8 @@ después promover controles a determinista de a uno y con evidencia.
 **Lo que decidió la analista no se pisa.** Un control con su veredicto, con la
 observación aceptada, editada, descartada o ya enviada, o con el dato de
 GAPEV/SIGB cargado y juzgado, queda como estaba —y si esta vuelta decía otra
-cosa, se canta—. Los `campos_analista` que ya existen en la ficha se conservan:
+cosa, se canta—, salvo `efecto` y `decide`, que son del catálogo y se toman
+siempre de ahí. Los `campos_analista` que ya existen en la ficha se conservan:
 de `mecanico.json` sólo se toman la etiqueta y el sistema, que son del catálogo.
 
 Simula por defecto.
@@ -42,7 +43,7 @@ import pathlib
 import re
 import sys
 
-from comun import campo_con_trabajo, cargar_herramienta, lo_decidio_la_analista
+from comun import campo_con_trabajo, cargar_herramienta, con_lo_del_catalogo, lo_decidio_la_analista
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -233,7 +234,12 @@ def fundir(ficha, mecanico, juicio, val, db=None):
                 and campo_con_trabajo(campos_previos.get(cid))):
             motivo = "la analista ya cargó el dato y `mecanico.json` es de antes"
         if motivo:
-            controles[cid] = previos[cid]
+            # Pendiente, y necesita un campo nuevo en la ficha: una observación
+            # descartada, editada o enviada queda congelada aunque esta vuelta
+            # concluya que ahora cumple, y eso hoy sólo se canta por consola.
+            # Para que la analista lo vea en el visor hace falta dejar dicho en
+            # la ficha qué proponía esta vuelta; se resuelve junto con el visor.
+            controles[cid] = con_lo_del_catalogo(previos[cid], cat)
             conservados.append(_conservado(cid, previos[cid], motivo, ctrl.get("estado")))
             continue
         derivar(ctrl, ficha, cat, db)
@@ -248,7 +254,7 @@ def fundir(ficha, mecanico, juicio, val, db=None):
             continue
         motivo = lo_decidio_la_analista(c, campos_previos.get(cid))
         if motivo:
-            controles[cid] = c
+            controles[cid] = con_lo_del_catalogo(c, val.CATALOGO.get(cid))
             conservados.append(_conservado(cid, c, motivo, None))
     campos = fundir_campos(campos_previos, (mecanico or {}).get("campos_analista") or {})
     return controles, campos, choques, discrepancias, conservados
