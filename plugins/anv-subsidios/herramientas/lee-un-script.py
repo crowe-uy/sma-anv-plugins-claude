@@ -14,7 +14,7 @@ Así que la regla se declara una vez, en `catalogo/documentos.yml`:
 
     gapev:
       lee: script
-      lo_lee: analisis/parsear-gapev.py
+      lo_lee: parsear-gapev.py
       se_reconoce_por: [...]
 
 y acá se la pregunta. Lo que se gana no es sólo no mover un archivo: la
@@ -34,6 +34,7 @@ Si no está PyMuPDF no se chequea y se contesta `None`: sin la librería no se
 puede saber, y decir «no lo es» callado sería peor que no chequear. Es el mismo
 criterio que `anotaciones_de()` de `preparar-paquete.py`.
 """
+import argparse
 import pathlib
 import sys
 
@@ -106,12 +107,10 @@ def buscar(raiz: pathlib.Path):
 
 
 def main():
-    if len(sys.argv) < 2:
-        # Con el nombre con que lo invocaron: en el repo vive en `analisis/` y en
-        # el plugin instalado en `herramientas/`, y un uso que miente de donde
-        # copiar el comando es peor que no decir nada.
-        sys.exit(f"Uso: python {pathlib.Path(sys.argv[0]).name} \"<paquete>\"")
-    raiz = pathlib.Path(sys.argv[1]).resolve()
+    ap = argparse.ArgumentParser(
+        description="Lista los PDF del paquete que lee un script y no un agente.")
+    ap.add_argument("paquete", help="la carpeta del paquete")
+    raiz = pathlib.Path(ap.parse_args().paquete).resolve()
     if not raiz.is_dir():
         sys.exit(f"No existe {raiz}")
     hallados = buscar(raiz)

@@ -10,7 +10,7 @@ from conftest import HERRAMIENTAS
 
 # Las que hoy no responden `--help` con 0. Cada una se arregla en su frente y
 # sale de esta lista; el test avisa solo cuando ya no hace falta.
-SIN_AYUDA = {"comparar-fichas", "lee-un-script", "parsear-gapev", "validar"}
+SIN_AYUDA: set[str] = set()
 
 SCRIPTS = sorted(p.stem for p in HERRAMIENTAS.glob("*.py") if p.stem != "comun")
 

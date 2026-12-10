@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Bloquea el `sleep` largo en Bash: esperar no debe consumir turnos.
+"""Bloquea el `sleep` largo en Bash y en PowerShell: esperar no debe consumir turnos.
 
-Lo instala el plugin como hook `PreToolUse` sobre Bash. Existe porque la regla
+Lo instala el plugin como hook `PreToolUse` sobre Bash y PowerShell —en Windows
+el mismo reloj se escribe `Start-Sleep 590`—. Existe porque la regla
 escrita en la skill no alcanzó: una corrida gasto **840,9 M de tokens en 1.723
 turnos** y 320 de esos turnos eran `sleep 590` usado como reloj para preguntar
 si los subagentes habian terminado. Las notificaciones despiertan la sesion
@@ -40,11 +41,19 @@ FACTOR = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 # El mismo reloj por la ventana de atras: `python -c "import time;
 # time.sleep(600)"`. No se bloquea `time.sleep` dentro de un .py —las pruebas
 # del visor lo usan y es plomeria legitima— sino en una linea de comando.
-SLEEP_PY = re.compile(r"-c\b[^\n]*?(?:time\.)?sleep\s*\(\s*(\d+(?:\.\d+)?)",
+# `::Sleep(` queda afuera: es el de .NET, que va en milisegundos (más abajo).
+SLEEP_PY = re.compile(r"-c\b[^\n]*?(?<![:\w])sleep\s*\(\s*(\d+(?:\.\d+)?)",
                       re.IGNORECASE)
 
+# PowerShell: `Start-Sleep 590`, `Start-Sleep -Seconds 590`, `sleep -s 590`,
+# `Start-Sleep -Milliseconds 600000` (o `-m`, `-ms`), y el de .NET,
+# `[Threading.Thread]::Sleep(600000)`, que cuenta en milisegundos.
+START_SLEEP = re.compile(r"(?:^|[;&|({\s])(?:start-sleep|sleep)(?:\s+-(\w+):?)?\s+(\d+(?:\.\d+)?)",
+                         re.IGNORECASE)
+THREAD_SLEEP = re.compile(r"thread\]::sleep\s*\(\s*(\d+)", re.IGNORECASE)
+
 RAZON = (
-    "`sleep {seg:.0f}s` bloqueado por el plugin anv-subsidios.\n"
+    "Un `sleep` de {seg:.0f}s bloqueado por el plugin anv-subsidios.\n"
     "\n"
     "Esperar NO debe consumir turnos. Entre lanzar una tanda de subagentes y "
     "recibir su ultima notificacion: cero llamadas de herramienta y cero "
@@ -63,23 +72,30 @@ RAZON = (
 )
 
 
+def segundos(cmd: str) -> float:
+    """El sleep más largo del comando, en segundos; 0 si no hay ninguno."""
+    peor = 0.0
+    for n, unidad in SLEEP.findall(cmd):
+        peor = max(peor, float(n) * FACTOR.get(unidad.lower(), 1))
+    for n in SLEEP_PY.findall(cmd):
+        peor = max(peor, float(n))
+    for parametro, n in START_SLEEP.findall(cmd):
+        if parametro.lower().startswith("m"):      # -Milliseconds, -m, -ms
+            peor = max(peor, float(n) / 1000)
+        elif not parametro or parametro.lower().startswith("s"):
+            peor = max(peor, float(n))
+    for n in THREAD_SLEEP.findall(cmd):
+        peor = max(peor, float(n) / 1000)
+    return peor
+
+
 def main():
     try:
         datos = json.load(sys.stdin)
     except (ValueError, OSError):
         return 0                      # sin entrada legible, no opinamos
     cmd = str(((datos.get("tool_input") or {}).get("command")) or "")
-    peor = 0.0
-    for n, unidad in SLEEP.findall(cmd):
-        try:
-            peor = max(peor, float(n) * FACTOR.get(unidad.lower(), 1))
-        except ValueError:
-            continue
-    for n in SLEEP_PY.findall(cmd):
-        try:
-            peor = max(peor, float(n))
-        except ValueError:
-            continue
+    peor = segundos(cmd)
     if peor <= TOPE_SEGUNDOS:
         return 0                      # que siga el flujo normal de permisos
     json.dump({

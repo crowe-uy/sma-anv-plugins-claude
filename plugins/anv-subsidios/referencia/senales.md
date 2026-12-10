@@ -158,16 +158,24 @@ Hasta correrlo, la ficha no validaba.
 Si después de normalizar sigue sin cerrar, ahí sí es un dato para el analista: el
 verificador descarta lecturas malas pero no dice cuál era la buena.
 
-### `✗ ... ya tiene controles evaluados`
+### `✗ ... YA ESTÁ EVALUADA`
 
-La ficha ya está hecha. Si de verdad querés rehacerla, `--forzar` — pero leé antes la
-sección de re-análisis de la skill.
+La ficha ya está hecha. Si de verdad querés rehacerla, `--forzar`: descarta lo del
+evaluador —se regenera desde `db/evaluado/`— y **conserva lo que tocó la analista**:
+los datos que corrigió, los campos de GAPEV/SIGB que cargó, los controles que decidió y
+las observaciones que aceptó, editó, descartó o ya envió. Leé antes la sección de
+re-análisis de la skill.
+
+### `la relectura no trae dónde poner N dato(s) que corrigió la analista`
+
+La lectura nueva no tiene el documento o la versión donde la analista corrigió un dato.
+La ficha no se escribe: mirá por qué la relectura lo nombró distinto antes de seguir.
 
 ---
 
 ## `estado-paquete.py`
 
-### `✗ N ficha(s) con el fragmento extraído más nuevo`
+### `✗ falta fundir: N ficha(s) con el fragmento extraído más nuevo`
 
 Alguien volvió a correr un lector **después** de fundir, y lo que corrigió no está en
 la ficha. **No se nota solo**: las dos cosas validan, cada una por su lado.
@@ -183,7 +191,32 @@ python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad <u> --f
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
 ```
 
-El juicio del evaluador vive en `db/evaluado/<unidad>/` y vuelve a aplicarse entero.
+El juicio del evaluador vive en `db/evaluado/<unidad>/` y vuelve a aplicarse entero. Lo
+que decidió la analista no se pisa en ninguno de los dos pasos. Si la ficha todavía no
+estaba evaluada, alcanza con el primero, sin `--forzar`.
+
+### `✗ falta fundir: N ficha(s) con el juicio del evaluador más nuevo`
+
+El evaluador terminó y no se corrió `fusionar-evaluado.py` —la sesión se cortó en el
+medio—. **No relances el evaluador**: su trabajo está en el disco.
+
+```bash
+python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
+```
+
+### `con avisos, que no bloquean`
+
+Un aviso no es un error. El caso típico es `cobertura`: el catálogo agregó un control
+después del análisis y la ficha no lo trae. La ficha está terminada; el visor muestra
+ese control sin evaluar y lo resuelve la analista. `validar.py --avisos <ficha>` los
+lista. Lo que sí deja una ficha sin terminar es un **problema**, y ahí el estado dice
+`corregir las fichas que no validan`.
+
+### `pedirle a la analista: fecha_solicitud…`
+
+Mientras falten unidades por leer, el pedido va **junto** con la tanda de lectura: leer
+no usa la fecha. Recién bloquea cuando la lectura terminó, porque la ficha no se puede
+fundir sin ella —el esquema la exige— ni evaluar.
 
 ---
 

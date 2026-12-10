@@ -1512,7 +1512,18 @@ BANDERAS = {
     "--extraccion": "una ficha o un fragmento a MITAD de camino: los controles todavía vacíos",
     "--avisos": "imprime los avisos y las notas, no sólo el veredicto (alias: -v)",
     "-v": None,     # alias de --avisos
+    "--help": "muestra esto (alias: -h)",
+    "-h": None,     # alias de --help
 }
+
+
+def uso() -> None:
+    """Las banderas que hay, una por renglón."""
+    print("uso: validar.py [bandera ...] [ficha.json | fragmento.json ...]")
+    for b, para_que in sorted(BANDERAS.items()):
+        if para_que:
+            print(f"  {b:14} {para_que}")
+    print(f"  {'(sin nada)':14} corre sólo el guardia de catálogo")
 
 
 def main():
@@ -1530,12 +1541,11 @@ def main():
                     if a.startswith("-") and a not in BANDERAS]
     if desconocidas:
         print(f"no conozco {', '.join(desconocidas)}")
-        print("uso: validar.py [bandera ...] [ficha.json | fragmento.json ...]")
-        for b, para_que in sorted(BANDERAS.items()):
-            if para_que:
-                print(f"  {b:14} {para_que}")
-        print(f"  {'(sin nada)':14} corre sólo el guardia de catálogo")
+        uso()
         return 2
+    if "--help" in sys.argv or "-h" in sys.argv:
+        uso()
+        return 0
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     estricto = "--estricto" in sys.argv
     verbose = "--avisos" in sys.argv or "-v" in sys.argv

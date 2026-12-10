@@ -60,6 +60,11 @@ analista por qué el control dio lo que dio.
 observación propuesta. Es el único modo de medir si el agente acierta, que es lo que
 la Fase 1 tiene que comparar contra las 84 observaciones reales.
 
+Y **no se pisa**: volver a fundir una ficha —`fusionar-extraido.py`,
+`fusionar-evaluado.py`— conserva todo control con `veredicto_analista`,
+`decision_analista` u `observacion.enviada`, todo `campos_analista` con algo suyo y
+todo dato con `origen: "analista"`. Las marcas las lee `herramientas/comun.py`.
+
 ## Estructura
 
 ```json

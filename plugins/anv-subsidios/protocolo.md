@@ -321,26 +321,27 @@ distinguidas por la columna de `instancias` que declara `documentos.yml`
 
 ## Antes de entregar
 
-La ficha va en **`$PAQUETE/db/`**, plana, junto a las de los demás socios —
-no dentro de la carpeta de tu socio.
+Lo que escribís es un **fragmento**, no la ficha: `$PAQUETE/db/extraido/<unidad>/lectura.json`
+(o `diferidos.json` en la pasada cara). La ficha la arma después `fusionar-extraido.py`.
 
 ```bash
-python "$PLUGIN/herramientas/validar.py" --estricto "$PAQUETE/db/socio-NN.json"
+python "$PLUGIN/herramientas/validar.py" --extraccion "$PAQUETE/db/extraido/<unidad>/lectura.json"
 ```
 
+**`--extraccion`, no `--estricto`**: los controles todavía están vacíos a propósito.
 Tiene que decir `✓`. Si marca `vocabulario` o `tipo`, **el error es tuyo, no del
-catálogo**: corregí la ficha. Sólo si estás seguro de que falta una columna legítima
-en `documentos.yml` (un dato real del documento que no tiene dónde ir), **no la
-agregues vos**: dejala afuera y reportala al final de tu informe, con documento,
-campo, columna propuesta y tipo.
+catálogo**: corregí el fragmento. Si falta una columna legítima en `documentos.yml`
+(un dato real del documento que no tiene dónde ir), **no la agregues vos**: va en el
+renglón `falta:` de abajo.
 
 ## Qué informar al terminar
 
-Un informe corto, en texto, con:
+**Una línea**: `listo`, o `no pude — <qué pasó>`. Nada más: lo que encontraste ya
+está en lo que escribiste —`nota`, `corroborado`, `motivo_baja`,
+`sin_clasificar[].motivo`— y el informe al analista lo arma un script leyendo eso.
 
-1. Ruta de la ficha escrita y salida del validador.
-2. **Los hallazgos**: qué controles quedaron `observado` y por qué, en una línea cada
-   uno.
-3. Qué quedó en `revision_humana` y qué tendría que mirar la analista.
-4. Columnas que faltan en `documentos.yml`, si encontraste alguna.
-5. Cualquier cosa rara: páginas de otro socio, documentos ilegibles, duplicados.
+La única excepción es un renglón por columna que le falta al diccionario:
+
+```
+falta: <documento>.<campo> (<tipo>) — <para qué sirve>
+```

@@ -47,8 +47,8 @@ que la otra ya no existe, `--liberar`.
 - **El régimen no se lo preguntes al analista**: lo declara el F20 y lo lee el lector.
   Preguntarlo invita a que diga uno y el documento diga otro.
 - **Si ya existe `db/cooperativa.json` y valida**, no lo rehagas: preguntá si se quiere
-  volver a analizar. Rehacerlo pierde lo que el analista haya cargado a mano, y
-  `fusionar-extraido.py` se planta antes que pisarlo salvo con `--forzar`.
+  volver a analizar. `fusionar-extraido.py` se planta antes que pisarlo salvo con
+  `--forzar`, y aun así conserva lo que el analista cargó o decidió a mano.
 
 ## Las etapas, sobre el cabezal
 
@@ -60,6 +60,7 @@ python "<plugin>/herramientas/validar.py" --extraccion "<paquete>/db/extraido/co
 # 2. los diferidos — un agente lector con model=opus. En un cabezal esta tanda
 #    casi siempre existe: el Acta y el F20 van a opus por tabla y por manuscritos.
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad cooperativa --aplicar
+python "<plugin>/herramientas/cargar-gapev.py" "<paquete>" --aplicar      # el padrón, DESPUÉS de fundir
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 
 # 3. evaluar

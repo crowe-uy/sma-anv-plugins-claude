@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Qué falta hacer en un paquete. El único lugar que lo decide.
 
-Uso:  python analisis/estado-paquete.py "<paquete>"
-      python analisis/estado-paquete.py "<paquete>" --json
+Uso:  python estado-paquete.py "<paquete>"
+      python estado-paquete.py "<paquete>" --json
 
 **El estado de la orquestación vive en el disco, no en el contexto de nadie.**
 Una corrida de P3 perdió 18 agentes en vuelo cuando se acabó la sesión;
@@ -16,6 +16,14 @@ depende de cuántos agentes salieron.
 
 También avisa de la deriva: si una ficha dice una fecha de solicitud distinta a
 la del paquete, alguien corrigió en un lado y no en el otro.
+
+Tres reglas que no se ven en el código de un vistazo:
+
+  - **un aviso de `validar.py` no deja una ficha sin terminar**; un problema sí;
+  - **falta fundir** cuando un agente ya escribió —`lectura.json`, `juicio.json`—
+    algo más nuevo que la ficha: se funde, no se relanza el agente;
+  - **la fecha de solicitud no frena la lectura**: se pide en paralelo y recién
+    bloquea al fundir, que es cuando la ficha la necesita.
 """
 import argparse
 import datetime
@@ -25,7 +33,7 @@ import pathlib
 import re
 import sys
 
-from comun import cargar_herramienta
+from comun import cargar_herramienta, ficha_evaluada
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -211,7 +219,8 @@ def fichas_atrasadas(db: pathlib.Path):
     vieja y dijo, con razon, que ese dato no estaba— y **no se nota**: las dos
     cosas validan, cada una por su lado.
 
-    Se arregla sin perder nada, porque las capas estan separadas:
+    Se arregla sin perder nada, porque las capas estan separadas y los
+    fusionadores no pisan lo que decidio la analista:
         fusionar-extraido.py <paquete> --unidad <u> --forzar --aplicar
         fusionar-evaluado.py <paquete> --unidad <u> --aplicar
     """
@@ -224,11 +233,50 @@ def fichas_atrasadas(db: pathlib.Path):
             continue
         ficha = db / (carpeta.name + ".json")
         if not ficha.exists():
-            continue              # todavia no se fundio: eso ya lo dice otro renglon
+            continue              # todavia no se fundio: eso lo dice `lecturas_sin_fundir`
         frag = [f for f in carpeta.glob("*.json")]
         if frag and max(f.stat().st_mtime for f in frag) > ficha.stat().st_mtime:
             out.append(carpeta.name)
     return out
+
+
+def evaluaciones_sin_fundir(db: pathlib.Path) -> list[str]:
+    """Unidades cuyo `juicio.json` es más nuevo que su ficha.
+
+    El evaluador terminó y nadie corrió `fusionar-evaluado.py`: pasa cuando la
+    sesión se corta entre las dos cosas. Sin esto la ficha seguía con
+    `controles: {}` y el estado mandaba a evaluar otra vez, que es pagar el
+    agente dos veces por algo que ya está en el disco.
+    """
+    out = []
+    evaluado = db / "evaluado"
+    if not evaluado.is_dir():
+        return out
+    for carpeta in sorted(evaluado.iterdir()):
+        juicio, ficha = carpeta / "juicio.json", db / (carpeta.name + ".json")
+        if juicio.is_file() and ficha.is_file() and juicio.stat().st_mtime > ficha.stat().st_mtime:
+            out.append(carpeta.name)
+    return out
+
+
+def lecturas_sin_fundir(db: pathlib.Path, grupos: list[dict]) -> list[str]:
+    """Unidades con la lectura —y sus diferidos— terminada y sin ficha todavía."""
+    por_unidad: dict[str, bool] = {}
+    for g in grupos:
+        por_unidad[g["unidad"]] = por_unidad.get(g["unidad"], True) and g["hecho"]
+    return [u for u, hecho in sorted(por_unidad.items())
+            if hecho and not (db / f"{u}.json").exists()]
+
+
+def validacion(val, ruta: pathlib.Path, solo_extraccion: bool = False) -> tuple[list, list]:
+    """(problemas, avisos) de una ficha.
+
+    Un aviso no es un error: un control que el catálogo agregó después del
+    análisis, una nota de estilo. Se muestra, pero no deja una ficha sin
+    terminar —antes sí, y la única salida que se ofrecía era rehacerla—.
+    """
+    problemas, avisos, _notas = val.validar(str(ruta), solo_extraccion=solo_extraccion)
+    return problemas, avisos
 
 
 def estado(raiz: pathlib.Path):
@@ -245,9 +293,9 @@ def estado(raiz: pathlib.Path):
                        "archivos": 0, "sin_clasificar": 0, "avisos": []},
         "grupos": [],
         "cabezal": {"existe": False, "evaluado": False, "valida": False,
-                    "problemas": []},
+                    "problemas": [], "avisos": []},
         "socios": {"esperados": [], "hechos": [], "extraidos": [],
-                   "faltan": [], "invalidos": []},
+                   "faltan": [], "invalidos": [], "con_avisos": []},
         "visor": (raiz / "index.html").exists(),
         "deriva": [],
         "consultas": {},
@@ -270,10 +318,6 @@ def estado(raiz: pathlib.Path):
     out["consultas_socio"] = consultas_del_catalogo(val, "S", ident)
     out["consultas_por_socio"] = {}
 
-    def mirar(ruta):
-        problemas, avisos, _ = val.validar(str(ruta))
-        return problemas + avisos
-
     # Los grupos salen del DISCO y se calculan siempre. Antes salian del
     # manifiesto, y entonces un paquete sin manifiesto reportaba `grupos: []` —o
     # sea «no hay nada que hacer»— cuando lo que faltaba era justamente todo.
@@ -285,7 +329,7 @@ def estado(raiz: pathlib.Path):
         problemas, avisos, _ = val.validar_manifiesto(doc)
         out["manifiesto"] = {
             "existe": True,
-            "valida": not (problemas + avisos),
+            "valida": not problemas,
             "problemas": (problemas + avisos)[:4],
             "archivos": len(doc.get("archivos") or []),
             "sin_clasificar": len(doc.get("sin_clasificar") or []),
@@ -296,10 +340,11 @@ def estado(raiz: pathlib.Path):
     if coop.exists():
         out["cabezal"]["existe"] = True
         doc_coop = json.loads(coop.read_text(encoding="utf-8"))
-        out["cabezal"]["evaluado"] = bool(doc_coop.get("controles") or {})
-        p = mirar(coop) if out["cabezal"]["evaluado"] else             (lambda r: r[0] + r[1])(val.validar(str(coop), solo_extraccion=True))
+        out["cabezal"]["evaluado"] = ficha_evaluada(doc_coop)
+        p, av = validacion(val, coop, solo_extraccion=not out["cabezal"]["evaluado"])
         out["cabezal"]["valida"] = not p
         out["cabezal"]["problemas"] = p[:4]
+        out["cabezal"]["avisos"] = av[:4]
         # Lo que la analista ya cargo sale de la lista: pedirle de nuevo un dato
         # que ya puso es la forma mas rapida de que deje de leer estas listas.
         out["cargados"] += quitar_cargados(
@@ -320,19 +365,19 @@ def estado(raiz: pathlib.Path):
                 out["consultas_por_socio"][n] = sorted(pendientes)
             # Con la ficha creciendo por etapas, que el archivo exista ya no
             # significa "hecho": el extractor la deja con `controles: {}` y la
-            # llena el evaluador. Evaluado = tiene controles.
-            if not (ficha.get("controles") or {}):
+            # llena el evaluador. Evaluado = tiene controles que no son sólo los
+            # que decidió la analista: eso es lo que deja una re-extracción.
+            evaluada = ficha_evaluada(ficha)
+            p, av = validacion(val, f, solo_extraccion=not evaluada)
+            if p:
+                out["socios"]["invalidos"].append(n)
+            elif av:
+                out["socios"]["con_avisos"].append(n)
+            if not evaluada:
                 out["socios"]["extraidos"].append(n)
-                # Una sola llamada: esto validaba la MISMA ficha dos veces
-                # para concatenar problemas y avisos, y en un paquete de 40
-                # socios son 40 validaciones completas de mas.
-                _pr, _av, _ = val.validar(str(f), solo_extraccion=True)
-                p = _pr + _av
-                if p:
-                    out["socios"]["invalidos"].append(n)
                 continue
-            p = mirar(f)
-            (out["socios"]["hechos"] if not p else out["socios"]["invalidos"]).append(n)
+            if not p:
+                out["socios"]["hechos"].append(n)
             for k in COMPARTIDOS:
                 esperado, tiene = ident.get(k), (ficha.get("identificacion") or {}).get(k)
                 if esperado and tiene and esperado != tiene:
@@ -349,13 +394,26 @@ def estado(raiz: pathlib.Path):
               | set(out["socios"]["extraidos"]))
     out["socios"]["faltan"] = [n for n in out["socios"]["esperados"] if n not in hechos]
 
-    out["atrasadas"] = fichas_atrasadas(raiz / "db")
+    out["atrasadas"] = fichas_atrasadas(db)
+    out["falta_fundir"] = {
+        "extraccion": out["atrasadas"],
+        "evaluacion": [u for u in evaluaciones_sin_fundir(db) if u not in out["atrasadas"]],
+        "lectura": lecturas_sin_fundir(db, out["grupos"]),
+    }
     out["desfasado"] = inventario_al_dia(raiz, out["inventario"] or {})
-    out["sin_leer"] = paginas_sin_leer(raiz / "db", val)
+    out["sin_leer"] = paginas_sin_leer(db, val)
+
+    # La fecha y el mes los necesita la FICHA —el esquema los exige— y los
+    # controles de ventana, no el lector: leer no usa la fecha para nada. Así
+    # que se piden en paralelo con la lectura y recién bloquean al fundir.
+    falta_ident = [k for k in ("fecha_solicitud", "mes_carga") if not ident.get(k)]
+    pedir = (f"  — en el mismo mensaje, pedirle a la analista: {', '.join(falta_ident)}"
+             if falta_ident else "")
 
     # Lo que hay que hacer ahora. Un solo renglón, para que el orquestador no
     # tenga que razonarlo.
     inv = out["inventario"] or {}
+    fundir = out["falta_fundir"]
     if out["desfasado"]:
         out["siguiente"] = ("el paquete cambió después de prepararlo: "
                             "preparar-paquete.py --aplicar")
@@ -363,9 +421,6 @@ def estado(raiz: pathlib.Path):
         out["siguiente"] = "preparar el paquete: preparar-paquete.py --aplicar"
     elif inv.get("sin_renderizar"):
         out["siguiente"] = f"renderizar {inv['sin_renderizar']} PDF: preparar-paquete.py --aplicar"
-    elif not ident.get("fecha_solicitud") or not ident.get("mes_carga"):
-        falta = [k for k in ("fecha_solicitud", "mes_carga") if not ident.get(k)]
-        out["siguiente"] = f"pedirle a la analista: {', '.join(falta)}"
     elif out["sin_leer"]:
         n = sum(len(v) for v in out["sin_leer"].values())
         out["siguiente"] = (
@@ -374,13 +429,21 @@ def estado(raiz: pathlib.Path):
             f"—llegaron y nadie las leyó—: "
             + " ".join(sorted(out["sin_leer"]))
             + "  (cobertura-datos.py las lista)")
-    elif out["atrasadas"]:
+    elif fundir["extraccion"]:
         out["siguiente"] = (
-            "refundir " + str(len(out["atrasadas"])) + " unidad(es) cuyo fragmento "
-            "es más nuevo que su ficha: " + " ".join(out["atrasadas"])
-            + "  (fusionar-extraido.py --unidad <u> --forzar --aplicar, y después "
-              "fusionar-evaluado.py --unidad <u> --aplicar)")
-    elif (out["cabezal"]["valida"] and not out["socios"]["faltan"]
+            f"falta fundir: {len(fundir['extraccion'])} unidad(es) con el fragmento "
+            f"leído más nuevo que su ficha: " + " ".join(fundir["extraccion"])
+            + "  (fusionar-extraido.py --unidad <u> --aplicar —con --forzar si ya "
+              "estaba evaluada: no pisa lo de la analista—, cargar-gapev.py --aplicar, "
+              "y si estaba evaluada, fusionar-evaluado.py --unidad <u> --aplicar)")
+    elif fundir["evaluacion"]:
+        out["siguiente"] = (
+            f"falta fundir: {len(fundir['evaluacion'])} unidad(es) con el juicio del "
+            f"evaluador más nuevo que su ficha: " + " ".join(fundir["evaluacion"])
+            + "  (fusionar-evaluado.py --unidad <u> --aplicar; no hace falta "
+              "relanzar el evaluador)")
+    elif (out["cabezal"]["valida"] and out["cabezal"]["evaluado"]
+          and not out["socios"]["faltan"]
           and not out["socios"]["invalidos"] and not out["socios"]["extraidos"]
           and out["visor"]):
         # Terminado. El manifiesto y lo extraido son MEDIOS para producir las
@@ -395,8 +458,10 @@ def estado(raiz: pathlib.Path):
     elif out["cabezal"]["existe"] and not out["cabezal"]["valida"]:
         out["siguiente"] = "el cabezal no valida: revisarlo antes de seguir"
     elif out["socios"]["invalidos"]:
-        out["siguiente"] = ("rehacer las fichas que no validan: " +
-                            " ".join(str(x) for x in out["socios"]["invalidos"]))
+        out["siguiente"] = ("corregir las fichas que no validan —un aviso no cuenta, "
+                            "esto es un problema—: socio " +
+                            " ".join(str(x) for x in out["socios"]["invalidos"]) +
+                            "  (validar.py <ficha> dice qué; referencia/senales.md, qué hacer)")
     # Leer: un agente por unidad, que clasifica y extrae en el mismo acto. Aca
     # vivian dos estados —«falta clasificar» y «falta fundir los trozos»— que no
     # existen mas: no hay etapa de clasificacion ni trozos que fundir.
@@ -407,7 +472,7 @@ def estado(raiz: pathlib.Path):
             f"leer {len(faltan)} unidad(es) (agente lector, "
             f"{val.MODELOS.get('por_defecto', 'sonnet')}, una por unidad): "
             + " ".join(g["unidad"] for g in faltan[:6])
-            + (f"  (+{len(faltan) - 6})" if len(faltan) > 6 else ""))
+            + (f"  (+{len(faltan) - 6})" if len(faltan) > 6 else "") + pedir)
     # La pasada cara. Se sabe que falta porque el fragmento de lectura declara
     # `diferidos` SIEMPRE, vacio incluido: si esta vacio no se genera grupo, asi
     # que una unidad sin manuscritos no espera a nadie. Con el ruteo predicho
@@ -421,10 +486,17 @@ def estado(raiz: pathlib.Path):
             f"model=opus): "
             + "  ".join(f"{g['unidad']} ({g['archivos']} pág.: "
                         f"{' '.join(g['documentos'][:3])})" for g in faltan[:4])
-            + (f"  (+{len(faltan) - 4})" if len(faltan) > 4 else ""))
+            + (f"  (+{len(faltan) - 4})" if len(faltan) > 4 else "") + pedir)
+    elif falta_ident:
+        out["siguiente"] = (f"pedirle a la analista: {', '.join(falta_ident)}. La lectura "
+                            f"terminó, y sin eso la ficha no se puede fundir ni evaluar")
+    elif fundir["lectura"]:
+        out["siguiente"] = (
+            f"fundir lo leído de {len(fundir['lectura'])} unidad(es): "
+            "fusionar-extraido.py --aplicar, cargar-gapev.py --aplicar, "
+            "normalizar-vocabulario.py --aplicar y derivar-manifiesto.py --aplicar")
     elif not out["manifiesto"]["existe"]:
-        out["siguiente"] = ("derivar el manifiesto: python analisis/"
-                            "derivar-manifiesto.py \"<paquete>\" --aplicar")
+        out["siguiente"] = "derivar el manifiesto: derivar-manifiesto.py --aplicar"
     elif not out["cabezal"]["existe"] or not out["cabezal"]["evaluado"]:
         out["siguiente"] = ("evaluar el cabezal: preevaluar.py --unidad "
                             "cooperativa, el agente evaluador, y "
@@ -447,10 +519,14 @@ def estado(raiz: pathlib.Path):
     return out
 
 
+def tilde(ok: bool) -> str:
+    """✓ o ✗."""
+    return "✓" if ok else "✗"
+
+
 def imprimir(e):
     ident = e["identificacion"] or {}
     inv = e["inventario"] or {}
-    tilde = lambda ok: "✓" if ok else "✗"
 
     print(e["paquete"])
     if not e["identificacion"]:
@@ -488,15 +564,25 @@ def imprimir(e):
                       f"  {g['archivos']} pág.  {' '.join(g['documentos'][:4])}")
 
     c = e["cabezal"]
-    print(f"    cabezal      {tilde(c['existe'] and c['valida'])}  "
-          + ("falta db/cooperativa.json" if not c["existe"]
-             else "ok" if c["valida"] else f"no valida: {c['problemas'][0] if c['problemas'] else ''}"))
+    if not c["existe"]:
+        cabezal = "falta db/cooperativa.json"
+    elif not c["valida"]:
+        cabezal = f"no valida: {c['problemas'][0] if c['problemas'] else ''}"
+    else:
+        cabezal = "ok" if c["evaluado"] else "extraído, sin evaluar"
+        if c.get("avisos"):
+            cabezal += f"  ({len(c['avisos'])} aviso(s), no bloquean)"
+    print(f"    cabezal      {tilde(c['existe'] and c['valida'])}  {cabezal}")
 
     s = e["socios"]
-    extra_e = f"  extraídos sin evaluar: {' '.join(str(x) for x in s['extraidos'])}"         if s.get("extraidos") else ""
+    unir = " ".join
+    extra_e = f"  extraídos sin evaluar: {unir(str(x) for x in s['extraidos'])}" if s.get("extraidos") else ""
     print(f"    socios       {len(s['hechos'])}/{len(s['esperados'])}{extra_e}"
-          + (f"  faltan: {' '.join(str(x) for x in s['faltan'])}" if s["faltan"] else "")
-          + (f"  NO VALIDAN: {' '.join(str(x) for x in s['invalidos'])}" if s["invalidos"] else ""))
+          + (f"  faltan: {unir(str(x) for x in s['faltan'])}" if s["faltan"] else "")
+          + (f"  NO VALIDAN: {unir(str(x) for x in s['invalidos'])}" if s["invalidos"] else ""))
+    if s.get("con_avisos"):
+        print(f"                    con avisos, que no bloquean: {unir(str(x) for x in s['con_avisos'])}"
+              f"  (validar.py --avisos <ficha>)")
     print(f"    visor        {tilde(e['visor'])}")
 
     porsocio = e.get("consultas_por_socio") or {}
@@ -531,11 +617,18 @@ def imprimir(e):
               "no reclama, en: " + " ".join(sorted(e["sin_leer"])))
         print("      Llegaron, alguien dijo que eran un documento, y la ficha dice "
               "que ese documento no existe.")
-    if e.get("atrasadas"):
-        print("\n    \u2717 " + str(len(e["atrasadas"])) + " ficha(s) con el "
-              "fragmento extraído más nuevo: " + " ".join(e["atrasadas"]))
+    fundir = e.get("falta_fundir") or {}
+    if fundir.get("extraccion"):
+        print("\n    \u2717 falta fundir: " + str(len(fundir["extraccion"])) + " ficha(s) con el "
+              "fragmento extraído más nuevo: " + " ".join(fundir["extraccion"]))
         print("      Alguien volvió a correr un extractor después de fundir. Lo que "
               "corrigió no está en la ficha.")
+    if fundir.get("evaluacion"):
+        print("\n    \u2717 falta fundir: " + str(len(fundir["evaluacion"])) + " ficha(s) con el "
+              "juicio del evaluador más nuevo: " + " ".join(fundir["evaluacion"]))
+        print("      El evaluador terminó y no se corrió fusionar-evaluado.py.")
+    if fundir.get("lectura"):
+        print("\n    \u00b7 leído y sin fundir todavía: " + " ".join(fundir["lectura"]))
     print(f"\n    siguiente: {e['siguiente']}")
 
 

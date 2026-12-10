@@ -3,6 +3,9 @@
 Los scripts de esta carpeta llevan guión en el nombre (`estado-paquete.py`),
 así que `import` no los alcanza. Antes cada uno traía su propia copia del
 cargador; ahora todos llaman a `cargar_herramienta`.
+
+Y las marcas de lo que tocó la analista, que tienen que leer igual los dos
+fusionadores y `estado-paquete.py`.
 """
 
 from __future__ import annotations
@@ -40,3 +43,60 @@ def cargar_herramienta(nombre: str) -> ModuleType:
     spec.loader.exec_module(modulo)
     _cargadas[nombre] = modulo
     return modulo
+
+
+# --- lo que tocó la analista -----------------------------------------------
+#
+# El plugin propone y la analista decide. Lo que ella decidió en el visor no se
+# regenera desde ningún fragmento, así que ningún script que vuelva a fundir una
+# ficha lo puede pisar. Las marcas son las que deja el visor y documenta
+# `referencia/ficha-json.md`; están acá para que los fusionadores y
+# `estado-paquete.py` lean lo mismo.
+
+
+def campo_con_trabajo(campo: dict | None) -> bool:
+    """Si un `campos_analista.<id>` tiene algo que puso la analista.
+
+    Cargó el dato de GAPEV/SIGB, dijo si cumple, o dejó un comentario. Un campo
+    recién armado por `preevaluar.py` —etiqueta, sistema, `cargado: false`— no.
+    """
+    if not isinstance(campo, dict):
+        return False
+    return (bool(campo.get("cargado")) or campo.get("conforme") is not None
+            or bool(str(campo.get("comentario") or "").strip()))
+
+
+def lo_decidio_la_analista(control: dict | None, campo: dict | None = None) -> str | None:
+    """Por qué un control lleva una decisión de la analista, o None.
+
+    - `veredicto_analista.conforme`: dijo si cumple un control que la regla no cerró;
+    - `decision_analista`: aceptó, editó o descartó el texto de la observación;
+    - `observacion.enviada`: la observación ya le llegó a la cooperativa;
+    - `campos_analista.<id>` cargado y con `conforme`: trajo el dato y dijo si cumple.
+    """
+    if not isinstance(control, dict):
+        return None
+    veredicto = control.get("veredicto_analista") or {}
+    if veredicto.get("conforme") is not None:
+        return "la analista dijo si cumple"
+    accion = (control.get("decision_analista") or {}).get("accion")
+    if accion:
+        return f"la analista dejó la observación {accion}"
+    enviada = (control.get("observacion") or {}).get("enviada")
+    if enviada:
+        return f"la observación se envió el {enviada}"
+    if isinstance(campo, dict) and campo.get("cargado") and campo.get("conforme") is not None:
+        return f"la analista cargó el dato de {campo.get('sistema') or 'otro sistema'} y dijo si cumple"
+    return None
+
+
+def ficha_evaluada(ficha: dict) -> bool:
+    """Si a la ficha ya la fundió un evaluador.
+
+    No alcanza con que tenga controles: una ficha re-extraída con `--forzar`
+    conserva los que decidió la analista y nada más, y esa todavía hay que
+    evaluarla.
+    """
+    campos = ficha.get("campos_analista") or {}
+    return any(lo_decidio_la_analista(c, campos.get(cid)) is None
+               for cid, c in (ficha.get("controles") or {}).items())

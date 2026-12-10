@@ -27,6 +27,13 @@ script, y por buenas razones:
 `--rellenar-hash` corre sólo esa parte sobre las fichas que ya existen: sube la
 cobertura sin reprocesar ni releer nada.
 
+**Refundir no pisa lo de la analista.** Si la ficha ya existe, se conservan los
+datos que ella corrigió (`origen: "analista"`), los `campos_analista` con algo
+suyo, los controles que ella decidió, la bitácora y la fecha de `generado`. Lo
+del evaluador se descarta —se apoyaba en la lectura vieja— y por eso una ficha
+evaluada pide `--forzar`. Si un dato corregido no tiene dónde quedar porque la
+relectura no trae su documento o su versión, la unidad no se escribe.
+
 Simula por defecto.
 """
 import argparse
@@ -36,7 +43,7 @@ import json
 import pathlib
 import sys
 
-from comun import cargar_herramienta
+from comun import campo_con_trabajo, cargar_herramienta, ficha_evaluada, lo_decidio_la_analista
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 # Lo que el esquema admite en `identificacion`. `paquete.json` trae alguna clave
@@ -171,6 +178,47 @@ def fundir(unidad, fragmentos, paquete, raiz):
     return ficha, choques
 
 
+def conservar_lo_de_la_analista(previa: dict, ficha: dict) -> tuple[list[str], list[str]]:
+    """Pasa a `ficha` lo que la analista hizo sobre `previa`: (conservado, sin_lugar).
+
+    `sin_lugar` son datos que ella corrigió y que la ficha nueva no tiene dónde
+    poner, porque la relectura no trae ese documento o esa versión. Con alguno
+    ahí, la ficha nueva no se escribe: perderlos en silencio es lo que esto
+    existe para evitar.
+    """
+    conservado, sin_lugar = [], []
+    for tipo, doc in sorted((previa.get("documentos") or {}).items()):
+        for ver in (doc or {}).get("versiones") or []:
+            corregidos = {c: d for c, d in (ver.get("datos") or {}).items()
+                          if isinstance(d, dict) and d.get("origen") == "analista"}
+            if not corregidos:
+                continue
+            nueva = next((v for v in ((ficha["documentos"].get(tipo) or {}).get("versiones") or [])
+                          if v.get("v") == ver.get("v")), None)
+            for campo, dato in sorted(corregidos.items()):
+                if nueva is None:
+                    sin_lugar.append(f"{tipo} v{ver.get('v')} · {campo}")
+                    continue
+                nueva.setdefault("datos", {})[campo] = dato
+                conservado.append(f"dato {tipo}.{campo} (v{ver.get('v')})")
+
+    campos = previa.get("campos_analista") or {}
+    for cid, campo in sorted(campos.items()):
+        if campo_con_trabajo(campo):
+            ficha.setdefault("campos_analista", {})[cid] = campo
+            conservado.append(f"campo {cid}")
+    for cid, ctrl in sorted((previa.get("controles") or {}).items()):
+        if lo_decidio_la_analista(ctrl, campos.get(cid)):
+            ficha["controles"][cid] = ctrl
+            conservado.append(f"control {cid}")
+
+    if previa.get("bitacora"):
+        ficha["bitacora"] = previa["bitacora"]
+    if previa.get("generado"):
+        ficha["generado"] = previa["generado"]
+    return conservado, sin_lugar
+
+
 def escribir(p: pathlib.Path, ficha):
     p.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
@@ -199,7 +247,9 @@ def main():
                 continue
             ficha = json.loads(f.read_text(encoding="utf-8"))
             puestos, tenian, faltan = poner_hash(ficha, raiz)
-            tot += puestos; tenian_t += tenian; faltan_t += faltan
+            tot += puestos
+            tenian_t += tenian
+            faltan_t += faltan
             if puestos:
                 print(f"    {f.name}: +{puestos} hash"
                       + (f", {faltan} archivo(s) que ya no están" if faltan else ""))
@@ -259,40 +309,55 @@ def main():
             print("        fragmentos no pueden escribir el mismo documento.")
             fallos += 1
             continue
-        puestos, tenian, faltan = poner_hash(ficha, raiz)
-        nver = poner_version_actual(ficha)
+        puestos, _tenian, faltan = poner_hash(ficha, raiz)
+        poner_version_actual(ficha)
         destino = db / f"{d.name}.json"
 
         # Una ficha ya evaluada tiene horas de trabajo adentro: los controles
-        # resueltos, lo que cargo la analista, los veredictos a mano. Fundir
-        # encima la borraria sin aviso, y nada de eso es regenerable.
-        if destino.exists():
-            previo = json.loads(destino.read_text(encoding="utf-8"))
-            if (previo.get("controles") or {}) and not args.forzar:
-                print(f"    {d.name}: YA ESTÁ EVALUADA "
-                      f"({len(previo['controles'])} controles resueltos). No se pisa.")
-                print("        Si de verdad querés rehacerla, pasá --forzar.")
-                fallos += 1
-                continue
-        # Lo que carga un SCRIPT y no un lector —hoy `gapev`, que declara `lee:
-        # script`— no viene en ningún fragmento, así que fundir desde los
-        # fragmentos lo borraba: cada relectura de una unidad dejaba la ficha sin
-        # padrón, en silencio, y los ocho controles que se resuelven contra él sin
-        # dato. Pasó al releer el socio 5 de P11. Se conserva lo que estaba.
+        # resueltos, lo que cargo la analista, los veredictos a mano. Lo del
+        # evaluador se regenera desde `db/evaluado/`; lo de la analista no, y
+        # se conserva siempre (ver `conservar_lo_de_la_analista`).
+        conservado: list[str] = []
+        previo = None
         if destino.exists():
             try:
-                previos = (json.loads(destino.read_text(encoding="utf-8"))
-                           .get("documentos") or {})
-            except (OSError, ValueError):
-                previos = {}
-            for tipo, doc in previos.items():
+                previo = json.loads(destino.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                print(f"    {d.name}: la ficha que ya está no se puede leer ({e}). No se pisa.")
+                fallos += 1
+                continue
+        if previo is not None:
+            if ficha_evaluada(previo) and not args.forzar:
+                print(f"    {d.name}: YA ESTÁ EVALUADA "
+                      f"({len(previo['controles'])} controles resueltos). No se pisa.")
+                print("        Si de verdad querés rehacerla, pasá --forzar: se descarta lo")
+                print("        del evaluador y se conserva lo que tocó la analista.")
+                fallos += 1
+                continue
+            # Lo que carga un SCRIPT y no un lector —hoy `gapev`, que declara
+            # `lee: script`— no viene en ningún fragmento, así que fundir desde
+            # los fragmentos lo borraba: cada relectura de una unidad dejaba la
+            # ficha sin padrón, en silencio, y los ocho controles que se
+            # resuelven contra él sin dato. Pasó al releer el socio 5 de
+            # P11. Se conserva lo que estaba.
+            for tipo, doc in (previo.get("documentos") or {}).items():
                 if ((val.DOCUMENTOS.get(tipo) or {}).get("lee") == "script"
                         and tipo not in ficha["documentos"]):
                     ficha["documentos"][tipo] = doc
+            conservado, sin_lugar = conservar_lo_de_la_analista(previo, ficha)
+            if sin_lugar:
+                print(f"    {d.name}: la relectura no trae dónde poner {len(sin_lugar)} "
+                      f"dato(s) que corrigió la analista. No se pisa:")
+                for x in sin_lugar:
+                    print(f"        {x}")
+                fallos += 1
+                continue
         print(f"    {d.name}: {len(frags)} fragmento(s) "
               f"({', '.join(n for n, _ in frags)}) · "
               f"{len(ficha['documentos'])} documento(s) · +{puestos} hash"
               + (f" · {faltan} archivo(s) que no existen" if faltan else ""))
+        if conservado:
+            print(f"        se conserva lo de la analista: {', '.join(conservado)}")
         if not args.aplicar:
             continue
         escribir(destino, ficha)
