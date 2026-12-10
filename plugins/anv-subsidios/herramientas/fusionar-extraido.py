@@ -29,7 +29,8 @@ cobertura sin reprocesar ni releer nada.
 
 **Refundir no pisa lo de la analista.** Si la ficha ya existe, se conservan los
 datos que ella corrigió (`origen: "analista"`), los `campos_analista` con algo
-suyo, los controles que ella decidió, la bitácora y la fecha de `generado`. Lo
+suyo, los controles que ella decidió, sus observaciones libres, el `anulado`,
+la bitácora y la fecha de `generado`. Lo
 del evaluador se descarta —se apoyaba en la lectura vieja— y por eso una ficha
 evaluada pide `--forzar`. Si un dato corregido no tiene dónde quedar porque la
 relectura no trae su documento o su versión, la unidad no se escribe.
@@ -43,7 +44,7 @@ import json
 import pathlib
 import sys
 
-from comun import campo_con_trabajo, cargar_herramienta, ficha_evaluada, lo_decidio_la_analista
+from comun import campo_con_trabajo, cargar_herramienta, ficha_evaluada, lo_decidio_la_analista, marcas_de_la_ficha
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 # Lo que el esquema admite en `identificacion`. `paquete.json` trae alguna clave
@@ -211,6 +212,17 @@ def conservar_lo_de_la_analista(previa: dict, ficha: dict) -> tuple[list[str], l
         if lo_decidio_la_analista(ctrl, campos.get(cid)):
             ficha["controles"][cid] = ctrl
             conservado.append(f"control {cid}")
+
+    # Lo de la ficha entera: lo que escribió en «observaciones libres» —con su
+    # `enviada`, si ya salió— y el anulado. Antes se perdían al refundir, con o
+    # sin `--forzar`, y un `anulado` volvía a `en_analisis`.
+    marcas = marcas_de_la_ficha(previa)
+    if marcas.get("observaciones_libres"):
+        ficha["observaciones_libres"] = marcas["observaciones_libres"]
+        conservado.append(f"{len(marcas['observaciones_libres'])} observación(es) libre(s)")
+    if marcas.get("resultado"):
+        ficha.setdefault("estado", {})["resultado"] = marcas["resultado"]
+        conservado.append(f"el resultado «{marcas['resultado']}»")
 
     if previa.get("bitacora"):
         ficha["bitacora"] = previa["bitacora"]

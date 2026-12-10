@@ -162,9 +162,10 @@ verificador descarta lecturas malas pero no dice cuál era la buena.
 
 La ficha ya está hecha. Si de verdad querés rehacerla, `--forzar`: descarta lo del
 evaluador —se regenera desde `db/evaluado/`— y **conserva lo que tocó la analista**:
-los datos que corrigió, los campos de GAPEV/SIGB que cargó, los controles que decidió y
-las observaciones que aceptó, editó, descartó o ya envió. Leé antes la sección de
-re-análisis de la skill.
+los datos que corrigió, los campos de GAPEV/SIGB que cargó, los controles que decidió,
+las observaciones que aceptó, editó, descartó o ya envió, sus observaciones libres —con
+la fecha en que salieron— y el `anulado`. Leé antes la sección de re-análisis de la
+skill.
 
 ### `la relectura no trae dónde poner N dato(s) que corrigió la analista`
 

@@ -13,10 +13,12 @@ import subprocess
 import sys
 
 import pytest
-from comun import campo_con_trabajo, ficha_evaluada, lo_decidio_la_analista
+import sintetico as s
+from comun import campo_con_trabajo, cargar_herramienta, ficha_evaluada, lo_decidio_la_analista, marcas_de_la_ficha
 from conftest import HERRAMIENTAS, PLUGIN
 
 EJEMPLO = json.loads((PLUGIN / "referencia/ejemplo-socio.json").read_text(encoding="utf-8"))
+VAL = cargar_herramienta("validar")
 TEXTO_DE_ELLA = "Texto que reescribió la analista."
 
 
@@ -190,6 +192,64 @@ def test_conservar_al_reextraer(herramienta) -> None:
     assert nueva["bitacora"] == previa["bitacora"]
     assert nueva["generado"] == previa["generado"]
     assert conservado
+
+
+LIBRE = {"id": "L01", "texto": "Falta la firma del cónyuge.", "documento": "f21", "efecto": "observa",
+         "creada": "2026-12-05T10:00:00Z", "enviada": "2026-12-06", "motivo": "ningún control lo mira"}
+
+
+def test_las_marcas_de_la_ficha_entera() -> None:
+    f = ficha_trabajada()
+    assert marcas_de_la_ficha(f) == {}
+    f["observaciones_libres"] = [LIBRE]
+    f["estado"]["resultado"] = "anulado"
+    assert marcas_de_la_ficha(f) == {"observaciones_libres": [LIBRE], "resultado": "anulado"}
+
+
+def test_conservar_las_observaciones_libres_y_el_anulado(herramienta) -> None:
+    fx = herramienta("fusionar-extraido")
+    previa = con_dato_corregido()
+    previa["observaciones_libres"] = [LIBRE]
+    previa["estado"]["resultado"] = "anulado"
+    nueva = ficha_nueva_de(previa)
+    nueva["estado"] = {"resultado": "en_analisis", "ronda": 1}
+    conservado, _sin_lugar = fx.conservar_lo_de_la_analista(previa, nueva)
+    assert nueva["observaciones_libres"] == [LIBRE]
+    assert nueva["observaciones_libres"][0]["enviada"] == "2026-12-06"
+    assert nueva["estado"]["resultado"] == "anulado"
+    assert any("libre" in x for x in conservado)
+
+
+def test_un_resultado_calculado_no_se_conserva(herramienta) -> None:
+    # `observado` lo recalcula el visor de los controles: conservarlo sería
+    # conservar una cuenta hecha sobre la lectura vieja.
+    fx = herramienta("fusionar-extraido")
+    previa = con_dato_corregido()
+    assert previa["estado"]["resultado"] == "observado"
+    nueva = ficha_nueva_de(previa)
+    nueva["estado"] = {"resultado": "en_analisis", "ronda": 1}
+    fx.conservar_lo_de_la_analista(previa, nueva)
+    assert nueva["estado"]["resultado"] == "en_analisis"
+
+
+def test_refundir_una_ficha_sin_evaluar_no_pierde_lo_libre(tmp_path: pathlib.Path) -> None:
+    # Sin `--forzar`: la ficha todavía no se evaluó, pero la analista ya la abrió.
+    raiz = s.paquete_leido(tmp_path)
+    assert s.correr("fusionar-extraido", str(raiz), "--aplicar").returncode == 0
+    ficha = raiz / "db/socio-99.json"
+    abierta = s.leer(ficha)
+    abierta["observaciones_libres"] = [LIBRE]
+    abierta["estado"]["resultado"] = "anulado"
+    s.escribir(ficha, abierta)
+    s.leido(raiz, "socio-99", s.lectura_f21(total=2000))        # una relectura
+    r = s.correr("fusionar-extraido", str(raiz), "--unidad", "socio-99", "--aplicar")
+    assert r.returncode == 0, r.stdout + r.stderr
+    escrita = s.leer(ficha)
+    assert escrita["observaciones_libres"] == [LIBRE]
+    assert escrita["estado"]["resultado"] == "anulado"
+    assert escrita["documentos"]["f21"]["versiones"][0]["datos"]["egresos"]["valor"]["total"] == 2000
+    problemas, _avisos, _ = VAL.validar(str(ficha), solo_extraccion=True)
+    assert problemas == []
 
 
 def test_conservar_canta_un_dato_corregido_sin_lugar(herramienta) -> None:

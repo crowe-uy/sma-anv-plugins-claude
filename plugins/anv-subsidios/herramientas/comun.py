@@ -5,7 +5,8 @@ así que `import` no los alcanza. Antes cada uno traía su propia copia del
 cargador; ahora todos llaman a `cargar_herramienta`.
 
 Y las marcas de lo que tocó la analista, que tienen que leer igual los dos
-fusionadores y `estado-paquete.py`.
+fusionadores y `estado-paquete.py`: las de cada control y las de la ficha
+entera.
 """
 
 from __future__ import annotations
@@ -88,6 +89,25 @@ def lo_decidio_la_analista(control: dict | None, campo: dict | None = None) -> s
     if isinstance(campo, dict) and campo.get("cargado") and campo.get("conforme") is not None:
         return f"la analista cargó el dato de {campo.get('sistema') or 'otro sistema'} y dijo si cumple"
     return None
+
+
+def marcas_de_la_ficha(ficha: dict) -> dict:
+    """Lo que la analista decidió sobre la ficha entera, y que ningún fragmento regenera.
+
+    - `observaciones_libres`: las escribe ella en el visor porque ningún control
+      las produjo, y llevan `enviada` cuando ya le llegaron a la cooperativa;
+    - `estado.resultado: anulado`: el único resultado que se pone a mano. Los
+      otros —`ok`, `observado`, `detenido`— el visor los recalcula de los
+      controles cada vez que abre la ficha, así que conservarlos sería
+      conservar una cuenta hecha sobre la lectura anterior.
+    """
+    out: dict = {}
+    libres = [o for o in (ficha.get("observaciones_libres") or []) if isinstance(o, dict)]
+    if libres:
+        out["observaciones_libres"] = libres
+    if (ficha.get("estado") or {}).get("resultado") == "anulado":
+        out["resultado"] = "anulado"
+    return out
 
 
 def ficha_evaluada(ficha: dict) -> bool:
