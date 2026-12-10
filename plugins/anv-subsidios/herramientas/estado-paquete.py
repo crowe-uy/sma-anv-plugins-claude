@@ -25,7 +25,7 @@ import pathlib
 import re
 import sys
 
-from comun import cargar_herramienta
+from comun import cargar_herramienta, ficha_evaluada
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -296,7 +296,7 @@ def estado(raiz: pathlib.Path):
     if coop.exists():
         out["cabezal"]["existe"] = True
         doc_coop = json.loads(coop.read_text(encoding="utf-8"))
-        out["cabezal"]["evaluado"] = bool(doc_coop.get("controles") or {})
+        out["cabezal"]["evaluado"] = ficha_evaluada(doc_coop)
         p = mirar(coop) if out["cabezal"]["evaluado"] else             (lambda r: r[0] + r[1])(val.validar(str(coop), solo_extraccion=True))
         out["cabezal"]["valida"] = not p
         out["cabezal"]["problemas"] = p[:4]
@@ -320,8 +320,9 @@ def estado(raiz: pathlib.Path):
                 out["consultas_por_socio"][n] = sorted(pendientes)
             # Con la ficha creciendo por etapas, que el archivo exista ya no
             # significa "hecho": el extractor la deja con `controles: {}` y la
-            # llena el evaluador. Evaluado = tiene controles.
-            if not (ficha.get("controles") or {}):
+            # llena el evaluador. Evaluado = tiene controles que no son sólo los
+            # que decidió la analista: eso es lo que deja una re-extracción.
+            if not ficha_evaluada(ficha):
                 out["socios"]["extraidos"].append(n)
                 # Una sola llamada: esto validaba la MISMA ficha dos veces
                 # para concatenar problemas y avisos, y en un paquete de 40

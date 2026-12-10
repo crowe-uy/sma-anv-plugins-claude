@@ -47,8 +47,8 @@ que la otra ya no existe, `--liberar`.
 - **El régimen no se lo preguntes al analista**: lo declara el F20 y lo lee el lector.
   Preguntarlo invita a que diga uno y el documento diga otro.
 - **Si ya existe `db/cooperativa.json` y valida**, no lo rehagas: preguntá si se quiere
-  volver a analizar. Rehacerlo pierde lo que el analista haya cargado a mano, y
-  `fusionar-extraido.py` se planta antes que pisarlo salvo con `--forzar`.
+  volver a analizar. `fusionar-extraido.py` se planta antes que pisarlo salvo con
+  `--forzar`, y aun así conserva lo que el analista cargó o decidió a mano.
 
 ## Las etapas, sobre el cabezal
 

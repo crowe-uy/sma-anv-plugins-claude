@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Junta los veredictos mecánicos y los del agente, y arma `controles`.
 
-Uso:  python analisis/fusionar-evaluado.py "<paquete>"
-      python analisis/fusionar-evaluado.py "<paquete>" --unidad socio-43 --aplicar
+Uso:  python fusionar-evaluado.py "<paquete>"
+      python fusionar-evaluado.py "<paquete>" --unidad socio-43 --aplicar
 
 Lee `db/evaluado/<unidad>/mecanico.json` (lo escribe `preevaluar.py`) y
 `db/evaluado/<unidad>/juicio.json` (lo escribe el agente evaluador), y los funde
@@ -27,6 +27,12 @@ cuenta las cuentas puras —C06, C17, S08— y canta si el agente concluyó otra
 cosa. No lo reemplaza; lo contradice en voz alta, que es lo que hace falta para
 después promover controles a determinista de a uno y con evidencia.
 
+**Lo que decidió la analista no se pisa.** Un control con su veredicto, con la
+observación aceptada, editada, descartada o ya enviada, o con el dato de
+GAPEV/SIGB cargado y juzgado, queda como estaba —y si esta vuelta decía otra
+cosa, se canta—. Los `campos_analista` que ya existen en la ficha se conservan:
+de `mecanico.json` sólo se toman la etiqueta y el sistema, que son del catálogo.
+
 Simula por defecto.
 """
 import argparse
@@ -36,7 +42,7 @@ import pathlib
 import re
 import sys
 
-from comun import cargar_herramienta
+from comun import campo_con_trabajo, cargar_herramienta, lo_decidio_la_analista
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -169,9 +175,43 @@ def verificar(cid, ficha):
     return None
 
 
+def fundir_campos(previos: dict, nuevos: dict) -> dict:
+    """Los `campos_analista` de la ficha, con los que arma `preevaluar.py` sumados.
+
+    Un campo que ya está en la ficha es de la analista: puede tener el valor que
+    trajo de GAPEV, si cumple, su comentario, cuándo lo cargó. `mecanico.json`
+    copia sólo una parte —y la copia de cuando corrió `preevaluar.py`, que puede
+    ser anterior a que ella cargara nada—, así que de ahí se toman la etiqueta y
+    el sistema, que salen del catálogo, y nada más.
+    """
+    campos = {cid: dict(c) for cid, c in (previos or {}).items()}
+    for cid, nuevo in (nuevos or {}).items():
+        if cid not in campos:
+            campos[cid] = dict(nuevo)
+            continue
+        for clave in ("etiqueta", "sistema"):
+            if nuevo.get(clave):
+                campos[cid][clave] = nuevo[clave]
+    return campos
+
+
+def _conservado(cid: str, previo: dict, motivo: str, propuesto: str | None) -> str:
+    """El renglón que canta un control que no se pisó."""
+    linea = f"{cid}: {motivo} — queda «{previo.get('estado')}»"
+    if propuesto and propuesto != previo.get("estado"):
+        linea += f"; esta vuelta decía «{propuesto}»"
+    return linea
+
+
 def fundir(ficha, mecanico, juicio, val, db=None):
-    """(controles, campos_analista, choques, discrepancias)."""
-    controles, choques, discrepancias = {}, [], []
+    """(controles, campos_analista, choques, discrepancias, conservados).
+
+    `conservados` son los controles que la analista ya decidió y quedaron como
+    estaban, con lo que la refundición proponía si era otra cosa.
+    """
+    controles, choques, discrepancias, conservados = {}, [], [], []
+    previos = ficha.get("controles") or {}
+    campos_previos = ficha.get("campos_analista") or {}
     mec = (mecanico or {}).get("controles") or {}
     jui = (juicio or {}).get("controles") or {}
     for cid in sorted(set(mec) | set(jui)):
@@ -185,13 +225,33 @@ def fundir(ficha, mecanico, juicio, val, db=None):
             choques.append(f"{cid}: no existe en el catálogo")
             continue
         ctrl = dict(mec.get(cid) or jui.get(cid))
+        motivo = lo_decidio_la_analista(previos.get(cid), campos_previos.get(cid))
+        # Un `pendiente_dato` de `mecanico.json` sobre un dato que la analista
+        # ya cargó es de un `preevaluar.py` que corrió antes que ella.
+        if (motivo is None and cid in previos and cid in mec
+                and ctrl.get("estado") == "pendiente_dato"
+                and campo_con_trabajo(campos_previos.get(cid))):
+            motivo = "la analista ya cargó el dato y `mecanico.json` es de antes"
+        if motivo:
+            controles[cid] = previos[cid]
+            conservados.append(_conservado(cid, previos[cid], motivo, ctrl.get("estado")))
+            continue
         derivar(ctrl, ficha, cat, db)
         v = verificar(cid, ficha)
         if v and ctrl.get("estado") in ("cumple", "observado") and v[0] != ctrl["estado"]:
             discrepancias.append(f"{cid}: el agente dice «{ctrl['estado']}» y la cuenta "
                                  f"da «{v[0]}» — {v[1]}")
         controles[cid] = ctrl
-    return controles, dict((mecanico or {}).get("campos_analista") or {}), choques, discrepancias
+    # Lo que decidió la analista sobre un control que esta vuelta ni trae.
+    for cid, c in sorted(previos.items()):
+        if cid in controles:
+            continue
+        motivo = lo_decidio_la_analista(c, campos_previos.get(cid))
+        if motivo:
+            controles[cid] = c
+            conservados.append(_conservado(cid, c, motivo, None))
+    campos = fundir_campos(campos_previos, (mecanico or {}).get("campos_analista") or {})
+    return controles, campos, choques, discrepancias, conservados
 
 
 def derivar_sin_respaldo(db, aplicar, solo=None):
@@ -213,6 +273,7 @@ def derivar_sin_respaldo(db, aplicar, solo=None):
     for f in fichas:
         ficha = json.loads(f.read_text(encoding="utf-8"))
         tocado = False
+        campos = ficha.get("campos_analista") or {}
         for cid, c in sorted((ficha.get("controles") or {}).items()):
             conf = c.get("confianza")
             if conf is None or conf >= UMBRAL or c.get("estado") not in ("cumple", "observado"):
@@ -233,6 +294,14 @@ def derivar_sin_respaldo(db, aplicar, solo=None):
                         f"el {enviada}, asi que no se retira: hay que mirar la pagina "
                         f"antes de insistir.]").strip()
                     tocado = True
+                continue
+            # Lo que la analista ya decidió —miró la página, o el sistema— no
+            # se manda de vuelta a revisión: la regla existe para que alguien
+            # mire, y ya miró.
+            motivo = lo_decidio_la_analista(c, campos.get(cid))
+            if motivo:
+                avisadas.append(f"{f.stem} {cid}: {motivo}, sobre un dato de "
+                                f"confianza {conf}. No se toca.")
                 continue
             era = c["estado"]
             n += 1
@@ -256,8 +325,8 @@ def derivar_sin_respaldo(db, aplicar, solo=None):
     print(f"  {n} control(es) derivados · {retiradas} observacion(es) que no se envian")
     if avisadas:
         print()
-        print(f"  {len(avisadas)} observacion(es) YA ENVIADAS sobre datos flojos. "
-              f"No se retiran; se les deja la advertencia en el hallazgo:")
+        print(f"  {len(avisadas)} control(es) sobre datos flojos que ya decidió la "
+              f"analista o cuya observación ya salió. No se retiran:")
         for x in avisadas:
             print(f"      {x}")
     if n and not aplicar:
@@ -317,6 +386,12 @@ def recalcular(db, val, aplicar, solo=None):
     return 0
 
 
+def leer_fragmento(carpeta: pathlib.Path, nombre: str) -> dict | None:
+    """`<carpeta>/<nombre>.json` leído, o None si no está."""
+    p = carpeta / f"{nombre}.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paquete")
@@ -362,18 +437,13 @@ def main():
             fallos += 1
             continue
         ficha = json.loads(destino.read_text(encoding="utf-8"))
-
-        def leer(n):
-            p = d / f"{n}.json"
-            return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
-
-        mecanico, juicio = leer("mecanico"), leer("juicio")
+        mecanico, juicio = leer_fragmento(d, "mecanico"), leer_fragmento(d, "juicio")
         if juicio is None:
             print(f"    {d.name}: falta juicio.json — el agente todavía no evaluó")
             fallos += 1
             continue
 
-        controles, campos, choques, disc = fundir(ficha, mecanico, juicio, val, db)
+        controles, campos, choques, disc, conservados = fundir(ficha, mecanico, juicio, val, db)
         if choques:
             print(f"    {d.name}: ✗ {len(choques)} choque(s)")
             for c in choques[:5]:
@@ -384,6 +454,10 @@ def main():
         n_mec = len((mecanico or {}).get("controles") or {})
         print(f"    {d.name}: {len(controles)} control(es) "
               f"({n_mec} del script, {len(controles) - n_mec} del agente)")
+        if conservados:
+            print(f"        {len(conservados)} control(es) que decidió la analista quedan como estaban:")
+            for x in conservados:
+                print(f"          {x}")
         if disc:
             fallos += 1
             print("        ATENCIÓN: la cuenta no da lo mismo que el agente:")
@@ -394,7 +468,7 @@ def main():
 
         ficha["controles"] = controles
         if campos:
-            ficha.setdefault("campos_analista", {}).update(campos)
+            ficha["campos_analista"] = campos
         ficha["actualizado"] = datetime.datetime.now(
             datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         destino.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n")

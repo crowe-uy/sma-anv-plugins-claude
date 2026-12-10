@@ -158,10 +158,18 @@ Hasta correrlo, la ficha no validaba.
 Si después de normalizar sigue sin cerrar, ahí sí es un dato para el analista: el
 verificador descarta lecturas malas pero no dice cuál era la buena.
 
-### `✗ ... ya tiene controles evaluados`
+### `✗ ... YA ESTÁ EVALUADA`
 
-La ficha ya está hecha. Si de verdad querés rehacerla, `--forzar` — pero leé antes la
-sección de re-análisis de la skill.
+La ficha ya está hecha. Si de verdad querés rehacerla, `--forzar`: descarta lo del
+evaluador —se regenera desde `db/evaluado/`— y **conserva lo que tocó la analista**:
+los datos que corrigió, los campos de GAPEV/SIGB que cargó, los controles que decidió y
+las observaciones que aceptó, editó, descartó o ya envió. Leé antes la sección de
+re-análisis de la skill.
+
+### `la relectura no trae dónde poner N dato(s) que corrigió la analista`
+
+La lectura nueva no tiene el documento o la versión donde la analista corrigió un dato.
+La ficha no se escribe: mirá por qué la relectura lo nombró distinto antes de seguir.
 
 ---
 
@@ -183,7 +191,8 @@ python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad <u> --f
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
 ```
 
-El juicio del evaluador vive en `db/evaluado/<unidad>/` y vuelve a aplicarse entero.
+El juicio del evaluador vive en `db/evaluado/<unidad>/` y vuelve a aplicarse entero. Lo
+que decidió la analista no se pisa en ninguno de los dos pasos.
 
 ---
 
