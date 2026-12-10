@@ -15,6 +15,10 @@ Hacía falta porque la API de archivos del navegador —el otro camino— obliga
 señalar la carpeta a mano, el permiso caduca al recargar, y la llamada tiene que
 ser parte del clic. Queda de respaldo para cuando no hay servidor.
 
+Sirve los dos visores del paquete: `index.html` (el actual) e `index-nuevo.html`
+(el nuevo). Escriben la misma ficha por el mismo camino, y al abrir se imprimen
+las dos direcciones.
+
 Abrir el `index.html` con doble clic lo deja en `file://`: ahí no hay servidor a
 quien mandarle nada y el visor sólo puede descargar.
 
@@ -38,6 +42,7 @@ import pathlib
 import re
 import secrets
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -54,18 +59,55 @@ RANGO = 20
 LATIDO_SEG = 8
 GRACIA_SEG = 30
 # Lo único que el visor tiene derecho a escribir.
+# Los dos visores que genera generar-ficha.py, con cómo se nombran al imprimirlos.
+VISORES = {"index.html": "visor actual", "index-nuevo.html": "visor nuevo"}
 NOMBRE_FICHA = re.compile(r"^(cooperativa|socio-\d{1,4})\.json$")
 
 
+def hay_que_regenerar(visor: pathlib.Path) -> bool:
+    """¿El visor quedó más viejo que alguna ficha de su paquete?
+
+    Los dos visores llevan las fichas adentro, copiadas al generarlos. Cuando
+    la analista guarda, la ficha del disco cambia y esa copia no: recargar, o
+    pasar al otro visor, mostraba lo de antes, y guardar desde ahí pisaba lo
+    que acababa de decidir.
+    """
+    fichas = list((visor.parent / "db").glob("*.json"))
+    if not fichas:
+        return False
+    if not visor.exists():
+        return True
+    return max(f.stat().st_mtime for f in fichas) > visor.stat().st_mtime
+
+
+def regenerar(carpeta: pathlib.Path) -> None:
+    """Vuelve a armar los visores del paquete. Si falla, se sirve el que había."""
+    generador = pathlib.Path(__file__).resolve().parent / "generar-ficha.py"
+    try:
+        r = subprocess.run([sys.executable, str(generador), str(carpeta)], capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"  no pude regenerar el visor de {carpeta.name}: {e}", file=sys.stderr)
+        return
+    if r.returncode:
+        print(f"  no pude regenerar el visor de {carpeta.name}:", file=sys.stderr)
+        print(r.stderr.decode("utf-8", "replace")[-600:], file=sys.stderr)
+
+
 def paquetes_en(raiz: pathlib.Path):
-    """Las carpetas servibles, ordenadas. Un paquete tiene index.html o db/."""
-    if (raiz / "index.html").exists() or (raiz / "db").is_dir():
+    """Las carpetas servibles, ordenadas. Un paquete tiene index.html, index-nuevo.html o db/."""
+    if any((raiz / v).exists() for v in VISORES) or (raiz / "db").is_dir():
         return [raiz]
     encontrados = []
-    for p in sorted(raiz.rglob("index.html")):
+    for p in sorted(q for v in VISORES for q in raiz.rglob(v)):
         if p.parent not in encontrados:
             encontrados.append(p.parent)
-    return encontrados
+    return sorted(encontrados)
+
+
+def direcciones(base: str, carpeta: pathlib.Path) -> list[tuple[str, str]]:
+    """Las direcciones de los visores que existen en `carpeta`: [(rótulo, url)]."""
+    base = base.rstrip("/") + "/"
+    return [(rotulo, base + nombre) for nombre, rotulo in VISORES.items() if (carpeta / nombre).exists()]
 
 
 def consultar(puerto, ruta="/__quien", metodo="GET", timeout=0.4):
@@ -104,10 +146,12 @@ def indice(raiz, paqs):
     for p in paqs:
         rel = p.relative_to(raiz).as_posix()
         fichas = len(list((p / "db").glob("*.json"))) if (p / "db").is_dir() else 0
-        href = urllib.parse.quote(rel) + "/index.html"
+        enlaces = " · ".join(
+            f'<a href="{urllib.parse.quote(rel)}/{nombre}">{html.escape(rotulo)}</a>'
+            for nombre, rotulo in VISORES.items() if (p / nombre).exists())
         filas.append(
-            f'<li><a href="{href}">{html.escape(p.name)}</a>'
-            f'<span>{html.escape(rel)} · {fichas} ficha(s)</span></li>')
+            f'<li><strong>{html.escape(p.name)}</strong>'
+            f'<span>{enlaces} · {html.escape(rel)} · {fichas} ficha(s)</span></li>')
     return f"""<!doctype html><meta charset="utf-8">
 <title>Paquetes</title>
 <style>
@@ -205,8 +249,8 @@ def main():
 
     paqs = paquetes_en(raiz)
     if not paqs:
-        sys.exit(f"No encontré ningún index.html bajo {raiz}.\n"
-                 f"Generalo primero:  python visor/generar-ficha.py \"<paquete>\"")
+        sys.exit(f"No encontré ningún visor bajo {raiz}.\n"
+                 f"Generalo primero:  python generar-ficha.py \"<paquete>\"")
 
     unico = len(paqs) == 1 and paqs[0] == raiz
     html_indice = None if unico else indice(raiz, paqs)
@@ -217,7 +261,8 @@ def main():
     if ya:
         url = f"http://localhost:{ya}/" + ("index.html" if unico else "")
         print(f"  ya hay un servidor para esta carpeta en :{ya}")
-        print(f"  {url}")
+        for rotulo, dir_ in (direcciones(f"http://localhost:{ya}", raiz) if unico else [("paquetes", url)]):
+            print(f"  {rotulo}: {dir_}")
         if not args.no_abrir:
             webbrowser.open(url)
         return 0
@@ -303,6 +348,9 @@ def main():
                 self.end_headers()
                 self.wfile.write(cuerpo)
                 return
+            pedido = pathlib.Path(self.translate_path(self.path.split("?")[0]))
+            if pedido.name in VISORES and hay_que_regenerar(pedido):
+                regenerar(pedido.parent)
             super().do_GET()
 
         def _mia(self):
@@ -388,10 +436,11 @@ def main():
     for p in paqs:
         print(f"    {p.relative_to(raiz).as_posix() or p.name}")
     print()
-    print(f"  {url}")
+    for rotulo, dir_ in (direcciones(f"http://localhost:{puerto}", raiz) if unico else [("paquetes", url)]):
+        print(f"  {rotulo}: {dir_}")
     print()
-    print("  Al primer «Guardar ficha» te pide una carpeta: señalale la `db` de")
-    print("  ese paquete. El visor verifica que sea la correcta antes de escribir.")
+    print("  Los dos escriben la misma ficha en la `db` del paquete: lo que decidas en")
+    print("  uno lo ves en el otro al recargar. Guardan solos, sin pedir carpeta.")
     print()
     print("  Se apaga solo al cerrar la última pestaña. Ctrl+C también.")
 

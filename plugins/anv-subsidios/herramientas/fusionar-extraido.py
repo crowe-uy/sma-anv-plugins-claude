@@ -57,6 +57,7 @@ from comun import (
     huella_lectura,
     lo_decidio_la_analista,
     marcas_de_la_ficha,
+    version_vigente,
 )
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
@@ -146,7 +147,7 @@ def andamiaje(unidad, paquete, raiz):
         if socios:
             ident["socios_con_documentacion"] = sorted(socios)
     return {
-        "schema_version": "1.2",
+        "schema_version": version_vigente(),
         "tipo": "cooperativa" if unidad == "cooperativa" else "socio",
         "generado": ahora(),
         "actualizado": ahora(),

@@ -2,13 +2,19 @@
 """Genera el visor de fichas (index.html) para la carpeta de un paquete.
 
 Uso:
-  python visor/generar-ficha.py "casos/<AÑO-MES>/<COOPERATIVA>"
-  python visor/generar-ficha.py "<paquete>" --anonimizar --salida ejemplo.html
+  python generar-ficha.py "casos/<AÑO-MES>/<COOPERATIVA>"
+  python generar-ficha.py "<paquete>" --visor nuevo
+  python generar-ficha.py "<paquete>" --anonimizar --salida ejemplo.html
 
-Lee cooperativa.json y socio-*.json de la carpeta y escribe index.html ahí mismo,
-con los datos y el catálogo embebidos. El visor es el MISMO archivo para cualquier
-paquete: lo que cambia son los datos. Por eso no se copia dentro de cada paquete —
-se regenera.
+Lee cooperativa.json y socio-*.json de la carpeta y escribe, ahí mismo, DOS
+visores con los datos y el catálogo embebidos: `index.html` (el actual) e
+`index-nuevo.html` (el nuevo), para que la analista pruebe los dos sobre el mismo
+paquete. Escriben la misma ficha, así que lo que se decide en uno se ve en el
+otro al recargar. `--visor actual|nuevo|ambos` elige (por defecto, ambos). Con
+`--salida X.html` el actual sale como X.html y el nuevo como X-nuevo.html.
+
+El visor es el MISMO archivo para cualquier paquete: lo que cambia son los datos.
+Por eso no se copia dentro de cada paquete — se regenera.
 """
 import argparse
 import json
@@ -107,8 +113,12 @@ GRUPOS = [
 ]
 
 
-def cargar_controles():
-    """El catálogo es la autoridad: el visor sólo lo lee."""
+def cargar_controles(extendido: bool = False) -> dict:
+    """El catálogo es la autoridad: el visor sólo lo lee.
+
+    `extendido` suma lo que sólo usa el visor nuevo (`cede_a` y `aplica_a`); el
+    actual recibe el catálogo de siempre, sin cambios.
+    """
     cat = {}
     datos = yaml.safe_load((RAIZ / "catalogo/controles.yml").read_text(encoding="utf-8"))
     for c in datos["controles"]:
@@ -131,6 +141,12 @@ def cargar_controles():
             "campo_analista": " ".join(str(c.get("campo_analista", "")).split()),
             "campo_tipo": c.get("campo_analista_tipo"),
         }
+        if extendido:
+            cat[c["id"]]["aplica_a"] = c.get("aplica_a")
+            cat[c["id"]]["cede_a"] = [
+                {"control": x["control"], "falta": " ".join(str(x.get("falta", "")).split())}
+                for x in (c.get("cede_a") or [])
+            ]
     return cat
 
 
@@ -290,7 +306,7 @@ def anonimizar(obj, ctx):
         def rep_ci(m):
             k = re.sub(r"\D", "", m.group(0))
             if k not in ctx["ci"]:
-                ctx["ci"][k] = "%d.234.567-%d" % (len(ctx["ci"]) + 1, len(ctx["ci"]) % 10)
+                ctx["ci"][k] = f"{len(ctx['ci']) + 1}.234.567-{len(ctx['ci']) % 10}"
             return ctx["ci"][k]
         s = MAIL_RE.sub("correo@ejemplo.uy",
                         RUC_RE.sub("21xxxxxxxxxx", CI_RE.sub(rep_ci, obj)))
@@ -323,6 +339,8 @@ def main():
     ap.add_argument("--anonimizar", action="store_true",
                     help="enmascara datos personales, para compartir la vista")
     ap.add_argument("--salida", default=None)
+    ap.add_argument("--visor", choices=("actual", "nuevo", "ambos"), default="ambos",
+                    help="cuál armar; por defecto los dos, para compararlos")
     args = ap.parse_args()
 
     carpeta = pathlib.Path(args.paquete)
@@ -425,28 +443,64 @@ def main():
         "paquete": carpeta.name,
         "anonimizado": args.anonimizar,
         "fichas": fichas,
-        "catalogo": cargar_controles(),
         "documentos": documentos,
         "grupos": GRUPOS,
         "docLabel": doc_label,
         "docPadre": doc_padre,
         "docOrder": doc_order,
     }
-    # El < se escapa para no cerrar el <script> que contiene el JSON.
-    blob = json.dumps(datos, ensure_ascii=False).replace("<", "\\u003c")
-
-    html = (RAIZ / "herramientas/plantilla.html").read_text(encoding="utf-8")
-    html = html.replace("/*__DATOS__*/", blob)
 
     salida = pathlib.Path(args.salida) if args.salida else carpeta / "index.html"
     if not salida.is_absolute():
         salida = pathlib.Path.cwd() / salida
-    salida.write_text(html, encoding="utf-8")
+    destinos = rutas_de_salida(salida, args.visor)
+    if args.visor == "nuevo" and not args.salida:
+        destinos = {"nuevo": carpeta / "index-nuevo.html"}
+
+    for visor, destino in destinos.items():
+        otro = destinos.get("nuevo" if visor == "actual" else "actual")
+        if otro is None:
+            candidato = destino.with_name(nombre_del_otro(destino, visor))
+            otro = candidato if candidato.exists() else None
+        escribir_visor(visor, datos, destino, otro)
+        print(f"escrito ({visor}): {destino}")
 
     socios = [f for f in fichas if f["tipo"] == "socio"]
-    print(f"escrito: {salida}")
     print(f"  {carpeta.name} · {len(socios)} socio(s)"
           f"{' · anonimizado' if args.anonimizar else ''}")
+
+
+def rutas_de_salida(salida: pathlib.Path, visor: str) -> dict[str, pathlib.Path]:
+    """Dónde va cada visor. Con los dos, el nuevo sale como `<nombre>-nuevo.html`."""
+    if visor == "actual":
+        return {"actual": salida}
+    if visor == "nuevo":
+        return {"nuevo": salida}
+    return {"actual": salida, "nuevo": salida.with_name(f"{salida.stem}-nuevo{salida.suffix}")}
+
+
+def nombre_del_otro(destino: pathlib.Path, visor: str) -> str:
+    """El nombre que tendría el otro visor al lado de éste."""
+    if visor == "actual":
+        return f"{destino.stem}-nuevo{destino.suffix}"
+    base = destino.stem[: -len("-nuevo")] if destino.stem.endswith("-nuevo") else "index"
+    return f"{base}{destino.suffix}"
+
+
+def escribir_visor(visor: str, datos: dict, destino: pathlib.Path, otro: pathlib.Path | None) -> None:
+    """Arma el HTML de un visor con los datos embebidos y lo escribe."""
+    nuevo = visor == "nuevo"
+    plantilla = "plantilla-nueva.html" if nuevo else "plantilla.html"
+    contenido = dict(datos, catalogo=cargar_controles(extendido=nuevo))
+    if otro is not None:
+        contenido["enlaceOtro"] = {
+            "href": otro.name,
+            "texto": "Ver en el visor anterior" if nuevo else "Ver en el visor nuevo",
+        }
+    # El < se escapa para no cerrar el <script> que contiene el JSON.
+    blob = json.dumps(contenido, ensure_ascii=False).replace("<", "\\u003c")
+    html = (RAIZ / "herramientas" / plantilla).read_text(encoding="utf-8")
+    destino.write_text(html.replace("/*__DATOS__*/", blob), encoding="utf-8")
 
 
 if __name__ == "__main__":

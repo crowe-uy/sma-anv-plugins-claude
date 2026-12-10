@@ -66,8 +66,11 @@ def campo_con_trabajo(campo: dict | None) -> bool:
     """
     if not isinstance(campo, dict):
         return False
-    return (bool(campo.get("cargado")) or campo.get("conforme") is not None
-            or bool(str(campo.get("comentario") or "").strip()))
+    return (
+        bool(campo.get("cargado"))
+        or campo.get("conforme") is not None
+        or bool(str(campo.get("comentario") or "").strip())
+    )
 
 
 def lo_decidio_la_analista(control: dict | None, campo: dict | None = None) -> str | None:
@@ -136,8 +139,7 @@ def ficha_evaluada(ficha: dict) -> bool:
     evaluarla.
     """
     campos = ficha.get("campos_analista") or {}
-    return any(lo_decidio_la_analista(c, campos.get(cid)) is None
-               for cid, c in (ficha.get("controles") or {}).items())
+    return any(lo_decidio_la_analista(c, campos.get(cid)) is None for cid, c in (ficha.get("controles") or {}).items())
 
 
 # --- lo que se fundió en cada ficha ------------------------------------------
@@ -219,3 +221,17 @@ def anotar_fundido(db: pathlib.Path, unidad: str, **campos) -> None:
     d["fecha"] = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def version_vigente() -> str:
+    """La versión vigente del esquema de ficha: el destino de la última migración.
+
+    No hay una constante que pueda quedar atrás: se lee de los nombres de
+    `esquema/migraciones/<desde>-a-<hasta>.py`.
+    """
+    destinos = [
+        p.stem.split("-a-")[-1] for p in (PLUGIN / "esquema/migraciones").glob("*-a-*.py") if not p.name.startswith("_")
+    ]
+    if not destinos:
+        return "1.0"
+    return max(destinos, key=lambda v: tuple(int(x) for x in v.split(".")))
