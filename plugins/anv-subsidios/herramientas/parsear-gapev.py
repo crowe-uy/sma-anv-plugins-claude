@@ -4,15 +4,30 @@
 No decide nada: transcribe la tabla. Canta cualquier renglon que no sepa leer.
 Usa `pdftotext -table`, que es el unico modo que NO entrelaza las filas
 envueltas: con `-layout` la cola de una fila cae debajo de la fila siguiente.
+
+Uso:  python parsear-gapev.py <padron.pdf> <salida.json>
+
+Lo llaman `cargar-gapev.py` y `preparar-paquete.py`; a mano casi nunca hace falta.
 """
+import argparse
+import hashlib
 import json
 import pathlib
 import re
 import subprocess
-import sys
 
-pdf = sys.argv[1]
-salida = pathlib.Path(sys.argv[2])
+
+def argumentos() -> argparse.Namespace:
+    """El PDF del padrón y dónde escribir el JSON."""
+    ap = argparse.ArgumentParser(description="Parsea el PDF del padrón de GAPEV a JSON.")
+    ap.add_argument("pdf", help="el PDF que imprime GAPEV, con capa de texto")
+    ap.add_argument("salida", help="el JSON a escribir; si existe, se funde con lo que tenga")
+    return ap.parse_args()
+
+
+_args = argumentos()
+pdf = _args.pdf
+salida = pathlib.Path(_args.salida)
 
 
 def texto(*flags):
@@ -34,7 +49,7 @@ ETIQ = ["acta_constitucion", "estatutos_mvotma", "balance_spfc", "validez_spfc",
         "socios_inactivos", "total_socios"]
 tras = crudo.split("Total de socios:", 1)[1]
 valores = re.findall(r"\d{2}/\d{2}/\d{2,4}|//|\b\d{1,4}\b", tras)[:len(ETIQ)]
-cabezal = dict(zip(ETIQ, valores))
+cabezal = dict(zip(ETIQ, valores, strict=False))
 for k in ("socios_activos", "socios_inactivos", "total_socios"):
     if cabezal.get(k, "").isdigit():
         cabezal[k] = int(cabezal[k])
@@ -66,9 +81,9 @@ def organo(nombre):
     if not m:
         return []
     cis = m.group(1).split()
-    cuerpo = [l.strip() for l in m.group(2).split("\n") if l.strip()]
+    cuerpo = [linea.strip() for linea in m.group(2).split("\n") if linea.strip()]
     pares = [(cuerpo[i], cuerpo[i + 1]) for i in range(0, len(cuerpo) - 1, 2)]
-    return [{"ci": ci, "nombre": n, "cargo": c} for ci, (n, c) in zip(cis, pares)]
+    return [{"ci": ci, "nombre": n, "cargo": c} for ci, (n, c) in zip(cis, pares, strict=False)]
 
 
 cabezal["representantes"] = organo("Representantes de la Cooperativa")
@@ -97,15 +112,15 @@ RE_PIE = re.compile(r"Fecha\s+\d{2}/\d{2}/\d{2}.*P\u00e1gina")
 
 padron, actual, problemas = {}, None, []
 espera_socio = False
-for l in tabla.split("\n"):
-    if "Socio" in l and "Familia" in l:
+for linea in tabla.split("\n"):
+    if "Socio" in linea and "Familia" in linea:
         # Hasta encontrar el renglon del socio nuevo NO hay socio actual: si no,
         # un integrante de este cae en el nucleo del anterior. Pasa cuando el pie
         # de pagina se mete entre el encabezado y el renglon.
         espera_socio, actual = True, None
         continue
     if espera_socio:
-        m = RE_SOCIO.match(l)
+        m = RE_SOCIO.match(linea)
         if m:
             n = int(m.group(1))
             if str(n) in padron:
@@ -116,16 +131,16 @@ for l in tabla.split("\n"):
             padron[str(n)] = actual
             espera_socio = False
             continue
-        if l.strip() and not RE_PIE.search(l) and not l.lstrip().startswith("C.I."):
-            problemas.append(f"encabezado sin renglon de socio -> {l.strip()[:60]!r}")
+        if linea.strip() and not RE_PIE.search(linea) and not linea.lstrip().startswith("C.I."):
+            problemas.append(f"encabezado sin renglon de socio -> {linea.strip()[:60]!r}")
             espera_socio = False
-    if not l.strip() or l.lstrip().startswith("C.I.") or RE_PIE.search(l):
+    if not linea.strip() or linea.lstrip().startswith("C.I.") or RE_PIE.search(linea):
         continue
     if actual is None:
-        if re.match(r"^\s*\d{1,2}\s+\d{6,8}\s", l):
-            problemas.append(f"integrante sin socio -> {l.strip()[:60]!r}")
+        if re.match(r"^\s*\d{1,2}\s+\d{6,8}\s", linea):
+            problemas.append(f"integrante sin socio -> {linea.strip()[:60]!r}")
         continue
-    m = RE_MIEMBRO.match(l) or RE_MIEMBRO_PEGADO.match(l)
+    m = RE_MIEMBRO.match(linea) or RE_MIEMBRO_PEGADO.match(linea)
     if m:
         par, tit = m.group(8).rstrip(), None
         m2 = re.match(r"(.*?)\s*([SN])$", par)      # «...ParejaN» pegado
@@ -139,10 +154,10 @@ for l in tabla.split("\n"):
             "titular": {"S": True, "N": False}.get(tit)})
         if tit is None:
             problemas.append(
-                f"socio {actual['socio']}: sin titular -> {l.strip()[:70]!r}")
-    elif re.match(r"^\s*\d{1,2}\s+\d{6,8}\s", l):
+                f"socio {actual['socio']}: sin titular -> {linea.strip()[:70]!r}")
+    elif re.match(r"^\s*\d{1,2}\s+\d{6,8}\s", linea):
         problemas.append(
-            f"socio {actual['socio']}: renglon ilegible -> {l.strip()[:90]!r}")
+            f"socio {actual['socio']}: renglon ilegible -> {linea.strip()[:90]!r}")
 
 
 for n, s in padron.items():
@@ -165,7 +180,6 @@ try:
     _ruta = _p.relative_to(_raiz).as_posix()
 except (ValueError, OSError):
     _ruta = pdf
-import hashlib
 
 _h = hashlib.md5()
 with _p.open("rb") as _f:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compara dos fichas del mismo socio: la nueva contra una de referencia.
 
-Uso:  python analisis/medir/comparar-fichas.py <referencia.json> <nueva.json>
+Uso:  python comparar-fichas.py <referencia.json> <nueva.json>
 
 La extracción no es determinística, así que dos corridas del mismo socio nunca
 salen idénticas y un diff de texto no sirve para nada. Lo que tiene que
@@ -12,6 +12,7 @@ cada observación son los mismos.
 Salida pensada para contestar una sola pregunta: ¿esta corrida haría que el
 analista haga lo mismo que la otra?
 """
+import argparse
 import json
 import pathlib
 import sys
@@ -102,7 +103,15 @@ def main(ref_path, nueva_path):
     return 1
 
 
+def argumentos() -> argparse.Namespace:
+    """La ficha de referencia y la nueva."""
+    ap = argparse.ArgumentParser(
+        description="Compara dos fichas del mismo socio por juicio, no por texto.")
+    ap.add_argument("referencia", help="la ficha contra la que se compara")
+    ap.add_argument("nueva", help="la ficha de la corrida nueva")
+    return ap.parse_args()
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    a = argumentos()
+    sys.exit(main(a.referencia, a.nueva))
