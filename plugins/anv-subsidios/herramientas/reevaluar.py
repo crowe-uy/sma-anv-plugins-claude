@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Qué controles hay que volver a resolver cuando cambia un documento.
 
-Uso:  python analisis/reevaluar.py "<paquete>" --unidad socio-43 --documento recibos
-      python analisis/reevaluar.py "<paquete>" --unidad socio-43 --documento recibos --marcar
-      python analisis/reevaluar.py "<paquete>"           # todo lo que quedó viejo
+Uso:  python reevaluar.py "<paquete>" --unidad socio-43 --documento recibos
+      python reevaluar.py "<paquete>"           # todo lo que quedó viejo
 
 No calcula nada: **lee el índice inverso que el evaluador ya escribió**. Cada
 control resuelto guarda en `entradas_resueltas` la ruta concreta de cada una de
@@ -19,9 +18,9 @@ Sirve para dos cosas:
     veredictos quedaron apoyados en el dato viejo. Sin esto hay que reevaluar la
     ficha entera o confiar en la memoria, que es peor.
 
-`--marcar` les saca el `estado` a esos controles y los deja en
-`db/evaluado/<unidad>/mecanico.json`-style para que el evaluador los retome: no
-los borra de la ficha, los lista. Simula por defecto.
+Sólo lista: no toca la ficha ni `db/evaluado/`. Re-resolver nada más esos
+controles no tiene todavía cómo fundirse —`fusionar-evaluado.py` arma
+`controles` con el juicio entero de la unidad—, así que no hay `--marcar`.
 """
 import argparse
 import json

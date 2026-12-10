@@ -73,6 +73,7 @@ python "<plugin>/herramientas/validar.py" --extraccion "<paquete>/db/extraido/so
 # 2. los diferidos — un agente lector con model=opus, SÓLO si el fragmento de
 #    lectura declaró `diferidos` no vacío. Si está vacío, esta tanda no existe.
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad socio-NN --aplicar
+python "<plugin>/herramientas/cargar-gapev.py"      "<paquete>" --aplicar    # el padrón, DESPUÉS de fundir
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 python "<plugin>/herramientas/cobertura-datos.py"   "<paquete>" --detalle     # la compuerta
 

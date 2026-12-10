@@ -229,7 +229,8 @@ lo que haga.
    la última notificación no va ninguna llamada: las notificaciones despiertan
    la sesión solas. Una corrida gastó ~640 turnos en `sleep 590` y en escribir
    «Esperando.». Hay un hook `PreToolUse` (`hooks/no-esperar.py`) que **bloquea**
-   cualquier `sleep` de más de 15 s, porque la regla escrita no alcanzó.
+   cualquier `sleep` —o `Start-Sleep` en PowerShell— de más de 15 s, porque la
+   regla escrita no alcanzó.
 2. **Agrupá las llamadas independientes en un turno.** Medido: 582 llamadas en
    582 turnos, ni una agrupada, con ~514k de costo fijo cada uno.
 3. **No arrastres lo que no vas a volver a leer.** Un informe de subagente queda

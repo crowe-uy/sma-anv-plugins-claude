@@ -60,6 +60,7 @@ python "<plugin>/herramientas/validar.py" --extraccion "<paquete>/db/extraido/co
 # 2. los diferidos — un agente lector con model=opus. En un cabezal esta tanda
 #    casi siempre existe: el Acta y el F20 van a opus por tabla y por manuscritos.
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad cooperativa --aplicar
+python "<plugin>/herramientas/cargar-gapev.py" "<paquete>" --aplicar      # el padrón, DESPUÉS de fundir
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 
 # 3. evaluar
