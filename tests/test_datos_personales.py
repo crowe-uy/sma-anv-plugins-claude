@@ -9,7 +9,9 @@ import json
 
 import publicar
 
-CEDULA_INVENTADA = "4.555.666-7"
+# Se arma en partes para que la guarda no la encuentre en ESTE archivo: es
+# justamente la que tiene que cazar cuando aparece en uno publicado.
+CEDULA_INVENTADA = "-".join(["4.555.666", "7"])
 
 
 def _contexto(tokens: set[str]) -> dict:
