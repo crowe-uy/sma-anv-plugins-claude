@@ -241,7 +241,9 @@ todo dato con `origen: "analista"`. Las marcas las lee `herramientas/comun.py`.
 ## Vocabularios
 
 **`estado.resultado`** — `en_analisis`, `ok`, `observado`, `detenido`, `anulado`.
-`detenido` es el efecto de un control con `efecto: detiene` (S10, C03).
+`detenido` es el efecto de un control con `efecto: detiene`. Desde el 09/12/2026
+ningún control del catálogo detiene: S10 pasó a observar. El valor sigue en el
+vocabulario para las fichas que ya lo tienen.
 
 **`documentos.<t>.estado`** — `cumple`, `observado`, `falta`, `revision_humana`.
 `falta` es un documento exigible que no llegó: lo produce el propio control, no la
