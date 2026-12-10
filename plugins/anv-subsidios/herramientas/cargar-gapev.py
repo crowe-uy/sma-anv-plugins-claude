@@ -160,6 +160,16 @@ def formatear_ci(crudo):
     return f"{cuerpo[0:3]}.{cuerpo[3:6]}-{dv}"
 
 
+def tiene_padron(doc):
+    """¿Hay un padron CARGADO en este `documentos.gapev`, o sólo el nombre?
+
+    Un `gapev` sin datos es un lector que nombró las páginas del padrón como
+    documento y el fusionador lo metió en la ficha. Tratarlo como cargado dejó un
+    cabezal sin padrón y cinco controles sin dato.
+    """
+    return any((v or {}).get("datos") for v in ((doc or {}).get("versiones") or []))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paquete")
@@ -417,7 +427,7 @@ def main():
             continue
         ficha = json.loads(ruta.read_text(encoding="utf-8"))
         docs = ficha.setdefault("documentos", {})
-        if "gapev" in docs and not args.forzar:
+        if tiene_padron(docs.get("gapev")) and not args.forzar:
             print("  = " + nombre + ": ya tiene documentos.gapev, no se pisa (pasá --forzar)")
             continue
         version = {"v": 1, "recibido": sello[:10],

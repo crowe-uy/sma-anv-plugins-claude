@@ -218,6 +218,26 @@
               }
             }
           }
+        },
+        "lee_script": {
+          "type": "array",
+          "description": "PDF cuyo dato extrae un script (`lee: script` en el catálogo). Sus renders, si quedaron de antes, no son páginas por leer.",
+          "items": {
+            "type": "object",
+            "required": [
+              "ruta",
+              "documento"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ruta": {
+                "type": "string"
+              },
+              "documento": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

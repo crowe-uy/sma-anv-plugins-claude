@@ -328,8 +328,13 @@ mandó el papel correcto.
 
 ### Un documento nombrado se llena entero
 
-Cuando nombrás un documento, el diccionario te dice qué campos tiene. **Llenás todos los
-que la página soporta.** Si dejás uno vacío teniendo la página delante, eso es un hueco que
+Cuando nombrás un documento **que leés vos**, el diccionario te dice qué campos tiene.
+**Llenás todos los que la página soporta.**
+
+**Esto no le gana a diferir.** Si el documento va a la otra pasada —porque la tabla lo
+manda a opus o porque lo leés como manuscrito—, se difiere igual, y los campos los llena
+esa pasada. Pasó al escribir esta regla: en la corrida siguiente **ningún F21 se difirió**
+—en la anterior se habían diferido los dos— y uno salió sin `nucleo`. Si dejás uno vacío teniendo la página delante, eso es un hueco que
 aparece tres pasos después, cuando un control no tiene con qué resolverse y deriva a la
 analista — y para entonces la página está cerrada y cuesta un agente nuevo.
 
@@ -361,7 +366,13 @@ Alimenticia, cartas de solicitud dirigidas a la ANV.
 llegues, porque su dato lo extrae un script —gratis y exacto, de la capa de texto— y a vos
 no te deja nada: el padrón no tiene dónde ir en la estructura de documentos de una ficha.
 
-Si ves una, el paquete no se preparó bien, y lo que importa es **cómo salir barato**: una
+Si igual ves una, mirá `inventario.lee_script` en `paquete.json`. **Si su PDF está ahí,
+no la nombres en ningún lado**: son renders que quedaron de antes de que existiera esto,
+y los guardias ya no los cuentan como páginas por leer. Nombrarlas —como un `gapev`
+vacío, que pasó— deja en la ficha un documento sin datos que bloquea la carga del padrón.
+
+Si su PDF **no** está en `lee_script`, el paquete no se preparó bien, y lo que importa es
+**cómo salir barato**: una
 corrida de páginas del mismo PDF comparte el stem —`GAPEV-0001.jpg` … `-0019.jpg`—, y eso
 se ve en el listado de archivos. **Reconocer la página 1 alcanza para apartar la corrida
 entera sin abrir las otras.** Van todas a `sin_clasificar` en un solo lote, con el mismo
@@ -449,6 +460,9 @@ Cuatro cosas del formato que el validador te va a reclamar si las erras:
   salvedad sobre un archivo va en la `nota` del archivo, y un archivo que no reconociste
   va en `sin_clasificar` con su `motivo`. (Un lector escribió `tipo: "otro"`, el esquema
   lo rechazó, y la ronda de corregir costó un turno — por eso la lista está acá.)
+  Y un aviso lleva **tres claves y ninguna más**: `tipo`, `detalle` y `rutas` —la lista
+  de archivos que lo prueban, aunque sea uno—. No `archivo` ni `archivos`: pasó, y por
+  ese nombre el manifiesto entero dejó de validar.
 - **`motivo_baja` es obligatorio cuando la confianza baja de 0,85** y el `origen` es
   `extraido`. No es una disculpa: es qué tendría que verificar la analista. Si no se te
   ocurre qué escribir ahí, probablemente el dato es más firme de lo que pusiste.

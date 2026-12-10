@@ -279,6 +279,21 @@ def main():
                 print(f"        Si de verdad querés rehacerla, pasá --forzar.")
                 fallos += 1
                 continue
+        # Lo que carga un SCRIPT y no un lector —hoy `gapev`, que declara `lee:
+        # script`— no viene en ningún fragmento, así que fundir desde los
+        # fragmentos lo borraba: cada relectura de una unidad dejaba la ficha sin
+        # padrón, en silencio, y los ocho controles que se resuelven contra él sin
+        # dato. Pasó al releer el socio 5 de P11. Se conserva lo que estaba.
+        if destino.exists():
+            try:
+                previos = (json.loads(destino.read_text(encoding="utf-8"))
+                           .get("documentos") or {})
+            except (OSError, ValueError):
+                previos = {}
+            for tipo, doc in previos.items():
+                if ((val.DOCUMENTOS.get(tipo) or {}).get("lee") == "script"
+                        and tipo not in ficha["documentos"]):
+                    ficha["documentos"][tipo] = doc
         print(f"    {d.name}: {len(frags)} fragmento(s) "
               f"({', '.join(n for n, _ in frags)}) · "
               f"{len(ficha['documentos'])} documento(s) · +{puestos} hash"

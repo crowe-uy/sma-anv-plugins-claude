@@ -119,6 +119,24 @@ def documento_por_nombre(ruta):
     return None
 
 
+def aviso_canonico(x):
+    """La evidencia de un aviso va en `rutas`, que es como la llama el esquema.
+
+    Los lectores la escriben a veces como `archivo` o `archivos`: el contrato
+    mostraba `"avisos": []` y nunca la forma de uno. Es el mismo dato con otro
+    nombre, y por un nombre el manifiesto entero dejaba de validar.
+    """
+    y = dict(x)
+    rutas = list(y.pop("rutas", None) or [])
+    a = y.pop("archivo", None)
+    if a:
+        rutas.append(a)
+    rutas += list(y.pop("archivos", None) or [])
+    if rutas:
+        y["rutas"] = rutas
+    return y
+
+
 def json_por_renglon(doc, planos=("archivos", "sin_clasificar", "avisos")):
     """JSON legible: un registro por renglón en los arrays de registros chatos.
 
@@ -273,7 +291,7 @@ def proyectar(raiz: pathlib.Path, val):
                     sin_clasificar.append(y)
             for x in (frag.get("avisos") or []):
                 if isinstance(x, dict) and x.get("tipo"):
-                    avisos_unidad.append(x)
+                    avisos_unidad.append(aviso_canonico(x))
 
     man = {
         "schema_version": "1.0",

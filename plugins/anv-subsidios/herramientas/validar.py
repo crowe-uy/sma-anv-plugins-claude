@@ -621,7 +621,10 @@ def validar_manifiesto(doc):
                              f"diccionario. Si no se reconoce, va a sin_clasificar.")
             continue
         decl = DOCUMENTOS.get(tipo) or {}
-        if decl.get("nivel") and a.get("nivel") and decl["nivel"] != a["nivel"]:
+        # `ambos` (GAPEV) vale en los dos niveles. Es el primer documento con
+        # ese nivel, y este chequeo nunca habia tenido que contemplarlo.
+        if (decl.get("nivel") and a.get("nivel") and decl["nivel"] != "ambos"
+                and decl["nivel"] != a["nivel"]):
             problemas.append(f"manifiesto  {ruta}: dice nivel '{a['nivel']}' pero "
                              f"'{tipo}' es de nivel '{decl['nivel']}'")
         if a.get("nivel") == "cooperativa" and a.get("socio") is not None:
@@ -705,10 +708,37 @@ def es_original_con_renders(p: pathlib.Path):
     return any(p.parent.glob(p.stem + "-[0-9][0-9][0-9][0-9].jpg"))
 
 
+RE_RENDER = re.compile(r"^(.*)-\d{4}$")
+
+
+def renders_de_scripts(raiz: pathlib.Path):
+    """(carpeta, stem) de los PDF que lee un script, segun `paquete.json`.
+
+    `lee: script` evita que esos PDF se rendericen, pero los renders que
+    quedaron de antes siguen en disco. Sin esto el guardia exigia que un lector
+    los nombrara: en P11 eran 13 paginas del padron, y un lector las
+    nombro como un `gapev` vacio que despues bloqueo la carga del padron.
+    """
+    try:
+        inv = (json.loads((raiz / "db" / "paquete.json").read_text(encoding="utf-8"))
+               .get("inventario") or {})
+    except (OSError, ValueError):
+        return set()
+    out = set()
+    for x in inv.get("lee_script") or []:
+        r = pathlib.PurePosixPath(x.get("ruta") or "")
+        out.add((r.parent.as_posix(), r.stem))
+        if r.parent.name == "PDFsORI":
+            out.add((r.parent.parent.as_posix(), r.stem))
+    return out
+
+
 def renders_del_paquete(raiz: pathlib.Path):
     """Lo que de verdad hay en disco para leer, relativo a la raiz."""
+    raiz = pathlib.Path(raiz)
+    de_scripts = renders_de_scripts(raiz)
     out = set()
-    for p in pathlib.Path(raiz).rglob("*"):
+    for p in raiz.rglob("*"):
         if p.is_dir() or p.suffix.lower() not in CLASIFICABLE:
             continue
         rel = p.relative_to(raiz).as_posix()
@@ -718,6 +748,9 @@ def renders_del_paquete(raiz: pathlib.Path):
         # para que el lector compare y vea que se dibujo encima. No es una
         # pagina mas: contarla la dejaria eternamente «sin leer».
         if p.stem.endswith("-limpio"):
+            continue
+        m = RE_RENDER.match(p.stem)
+        if m and (pathlib.PurePosixPath(rel).parent.as_posix(), m.group(1)) in de_scripts:
             continue
         out.add(rel)
     return out

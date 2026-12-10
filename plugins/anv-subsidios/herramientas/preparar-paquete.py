@@ -398,8 +398,11 @@ def main():
     # El padron de GAPEV sale del area de lectura ANTES de inventariar, asi que
     # `inventario.paginas` no lo cuenta y sus paginas no se renderizan nunca.
     ap_mod = cargar_detector()
+    lee_script = []
     if ap_mod:
         padrones = ap_mod.buscar(raiz)
+        lee_script = [{"ruta": q.relative_to(raiz).as_posix(), "documento": clave}
+                      for q, clave in padrones]
         if padrones:
             print()
             print(f"  {len(padrones)} archivo(s) que lee un script, no el agente — "
@@ -496,6 +499,13 @@ def main():
     if args.regimen:
         ident["regimen"] = args.regimen
 
+    # Los PDF que lee un script, anotados donde todos miran. `lee: script` evita
+    # que se rendericen, pero no borra los renders que ya estaban de antes: en
+    # P11 quedaban 13 páginas del padrón, el guardia del disco exigía que
+    # alguien las nombrara, y un lector terminó nombrándolas como un `gapev`
+    # vacío que después bloqueó la carga del padrón. Con esto los guardias no
+    # las cuentan y el lector no tiene por qué verlas.
+    inv["lee_script"] = lee_script
     doc = {
         "schema_version": "1.0",
         "generado": (previo or {}).get("generado") or ahora(),

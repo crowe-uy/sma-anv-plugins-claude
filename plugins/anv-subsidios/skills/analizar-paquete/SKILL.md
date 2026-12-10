@@ -255,9 +255,15 @@ leyó el contenido, nombró otro documento que el clasificador, que había ojead
 python "<plugin>/herramientas/estado-paquete.py" "<paquete>"   # dice qué unidades difirieron
 agente lector con model=opus  ->  db/extraido/<unidad>/diferidos.json
 python "<plugin>/herramientas/fusionar-extraido.py"      "<paquete>" --aplicar
+python "<plugin>/herramientas/cargar-gapev.py"           "<paquete>" --aplicar   # el padrón, DESPUÉS de fundir
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 python "<plugin>/herramientas/derivar-manifiesto.py"     "<paquete>" --aplicar
 ```
+
+**`cargar-gapev.py` va después de fundir, siempre.** En un análisis de cero el paso 1
+corre antes de que exista ninguna ficha, así que el padrón no tiene dónde cargarse y se
+saltea. Sin esta línea los ocho controles que se resuelven contra él —C03, C04, C05, C10,
+C18, S05, S09, S10— quedan sin dato. Es idempotente: si ya está cargado, no lo pisa.
 
 El lector no lee lo manuscrito: lo **difiere**, con el documento ya nombrado. Esta tanda
 lee sólo eso —del orden del 7% de las páginas— y es lo que hace que el modelo caro se
