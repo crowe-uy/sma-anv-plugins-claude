@@ -81,6 +81,16 @@ nuevo**: el documento ya está nombrado, y quien lo nombró tenía la página ab
 leerla te parece que es otro documento, no la cambies de lugar: extraé lo que puedas y
 decilo en la `nota` del archivo, que es lo que hace que alguien lo mire.
 
+**Contá las páginas antes de empezar y no te pases.** Tu presupuesto es exactamente el
+número de rutas que trae `diferidos[].archivos[].ruta`: si son 2, abrís 2. No recorras la
+carpeta, no mires las vecinas «para ubicarte», no vuelvas a abrir una que ya leíste. El
+contexto que necesitás ya está en el fragmento de la otra pasada, que podés leer como
+texto.
+
+Medido sobre una corrida de tres unidades: las tres pasadas de diferidos abrieron **31
+páginas para leer 6**, y una abrió **14 para leer 1**. Fueron 11,3 de los 57 minutos del
+paquete. No se notó porque cada una terminó bien.
+
 ## Qué decidís, página por página
 
 **0. Qué archivos mirar.** Las páginas, no los contenedores.
@@ -316,6 +326,23 @@ archivada como un recibo más. Importa porque S31 la exige y S23 deja de pedirle
 comprobantes a quien está en seguro de paro: si no está nombrada, se observa a un socio que
 mandó el papel correcto.
 
+### Un documento nombrado se llena entero
+
+Cuando nombrás un documento, el diccionario te dice qué campos tiene. **Llenás todos los
+que la página soporta.** Si dejás uno vacío teniendo la página delante, eso es un hueco que
+aparece tres pasos después, cuando un control no tiene con qué resolverse y deriva a la
+analista — y para entonces la página está cerrada y cuesta un agente nuevo.
+
+Si un campo no se puede llenar, **decilo en `avisos`** con el documento, el campo y por
+qué: que la página no lo trae, que está ilegible, que falta la hoja donde iría. Un campo
+vacío sin aviso se lee como «no estaba», y muchas veces estaba.
+
+Medido, y dos veces seguidas con el mismo socio: de una Historia Laboral de una sola hoja
+se extrajeron `emision` y `aportes` y se dejaron vacíos `vinculos` y `situacion` — que
+estaban ahí, en «Datos de la Empresa - Contribuyente» y en la columna **VF** de la misma
+tabla de la que se sacaron los aportes. Diez controles se quedaron sin entrada, S31 entre
+ellos. La corrida anterior los había extraído de esa misma página.
+
 ## Lo que NO se adivina
 
 Si no reconocés un documento, **va a `sin_clasificar` con el motivo**. No lo fuerces a la
@@ -448,6 +475,21 @@ recientes y las tres deciden un control:
   `comprobante_bps`, `liquidacion_presuntiva`, `otro`. El comprobante de pago del BPS no es
   un recibo de sueldo y S23 no los cuenta igual. Escribí el valor del diccionario, no el
   título del papel.
+
+### No narres entre llamadas
+
+Entre una herramienta y la siguiente **no escribas nada**. Ni «ahora miro la página 3», ni
+«listo, sigo con los recibos», ni un resumen de lo que acabás de ver. Encadená: llamada,
+llamada, llamada.
+
+Medido sobre una corrida de tres unidades: **152 turnos fueron puro texto sin herramienta
+—13,3 minutos, el 24% del reloj del paquete—** para emitir entre 2 y 8 tokens cada uno. Un
+turno tiene un piso de latencia que no depende de lo que escribas, así que un turno de 3
+tokens cuesta casi lo mismo que uno de 300.
+
+Lo mismo con las llamadas independientes: **agrupálas en un turno**. Los cuatro pasos de
+«Lo primero» no dependen uno del otro y van juntos; los `pdftotext` de tus PDF también.
+Medido en esa corrida: 418 llamadas en 418 turnos, ni una agrupada.
 
 ### Los textos van cortos, y es una medida
 

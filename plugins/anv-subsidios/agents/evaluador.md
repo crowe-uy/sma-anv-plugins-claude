@@ -66,6 +66,19 @@ te falta un dato, **lo decís y no lo vas a buscar al documento**.
 Si sos un socio, leé también `$PAQUETE/db/cooperativa.json`: el régimen y la
 categorización del Acta entran en varios controles de socio.
 
+## No narres entre llamadas
+
+Entre una herramienta y la siguiente **no escribas nada**: ni «ahora miro los recibos», ni
+un resumen de lo que acabás de leer. Encadená. Y las llamadas que no dependen una de otra
+van **juntas en un turno** — las consultas al catálogo del arranque, por ejemplo.
+
+Un turno tiene un piso de latencia que no depende de lo que escribas: uno de 3 tokens
+cuesta casi lo mismo que uno de 300. Medido sobre una corrida de tres unidades: **152
+turnos fueron puro texto sin herramienta, 13,3 minutos, el 24% del reloj del paquete**, y
+las 418 llamadas salieron en 418 turnos, ni una agrupada.
+
+Vos no abrís documentos, así que tu margen es casi todo esto.
+
 ## Qué escribís
 
 `$PAQUETE/db/evaluado/<unidad>/juicio.json`, y **sólo cuatro campos por control**:

@@ -403,10 +403,17 @@ def main():
 
     # ---- escribir
     tocadas = 0
+    # Las fichas que todavia no existen. Con `--rehacer` esto pasa SIEMPRE: el
+    # paquete se prepara antes de que los lectores escriban nada, asi que no hay
+    # ficha donde poner el padron y la carga se saltea entera. Se cuenta para
+    # poder decirlo fuerte al final, en vez de una linea por ficha que se pierde
+    # entre el resto de la salida — que es como se perdio.
+    sin_ficha = []
     for nombre, datos in sorted(plan.items()):
         ruta = db / nombre
         if not ruta.exists():
             print("  - " + nombre + ": todavía no existe, se saltea")
+            sin_ficha.append(nombre)
             continue
         ficha = json.loads(ruta.read_text(encoding="utf-8"))
         docs = ficha.setdefault("documentos", {})
@@ -449,6 +456,15 @@ def main():
     print("\n" + str(tocadas) + " ficha(s) "
           + ("actualizadas" if args.aplicar else "a actualizar")
           + ("" if args.aplicar else "  (simulación: pasá --aplicar)"))
+    if sin_ficha:
+        print("")
+        print("  ⚠ " + str(len(sin_ficha)) + " ficha(s) no existían todavía: "
+              + ", ".join(sin_ficha))
+        print("    El padrón NO quedó cargado en ellas. Pasa siempre con `--rehacer`,")
+        print("    que borra las fichas antes de que los lectores las vuelvan a escribir.")
+        print("    **Hay que volver a correr esto DESPUÉS de `fusionar-extraido.py`**, o")
+        print("    los ocho controles que se resuelven contra el padrón —C03, C04, C05,")
+        print("    C10, C18, S05, S09, S10— se quedan sin dato y sin pregunta.")
     print("Se carga el DATO, nunca el veredicto: la comparación la hace el evaluador.")
     print("C01 sigue siendo la única pregunta: necesita de qué casilla llegó el correo,")
     print("y eso vive en Outlook, no en el paquete.")
