@@ -71,9 +71,9 @@ PARES_GENERICOS = {
     "certificado_contador", "negativo_actividad", "consulta_actividad",
     "recibo_sueldo", "libreta_matrimonio", "partida_nacimiento", "carne_salud",
 }
-# Donde esta el corpus. No viaja con este repo —son paquetes reales— asi que la
-# ruta se puede cambiar, pero no se puede saltear en silencio.
-CORPUS = pathlib.Path.home() / "Desktop/anv-subsidios-v2/casos"
+# Donde esta el corpus: adentro de este repo, pero fuera de git —el
+# `.gitignore` bloquea `casos/`—. Se puede cambiar, no saltear en silencio.
+CORPUS = REPO / "anv-subsidios/casos"
 
 
 def nombres_del_corpus(casos: pathlib.Path):

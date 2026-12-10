@@ -4,6 +4,7 @@
 # no exista, porque el día que alguien la copie para "probar algo" ya va a estar
 # ignorada.
 casos/
+relevamiento/
 *.jpg
 *.jpeg
 *.png

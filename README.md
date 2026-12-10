@@ -87,7 +87,7 @@ Y dentro del plugin:
 
 | | |
 |---|---|
-| `catalogo/` | **la fuente de verdad.** `documentos.yml` dice qué documentos existen y qué campos tiene cada uno; `controles.yml`, los 55 controles (C01–C25 de cooperativa, S01–S30 de socio) con su criterio y el texto de la observación |
+| `catalogo/` | **la fuente de verdad.** `documentos.yml` dice qué documentos existen y qué campos tiene cada uno; `controles.yml`, los 56 controles (C01–C25 de cooperativa, S01–S31 de socio) con su criterio y el texto de la observación |
 | `esquema/` | la forma de la ficha, y las migraciones para llevar una ficha vieja a la versión vigente |
 | `herramientas/` | los scripts: preparar el paquete, decir qué falta, armar y abrir el visor, validar |
 | `skills/` | las tres formas de pedir el trabajo: `analizar-paquete`, `revisar-cooperativa`, `revisar-socio` |
