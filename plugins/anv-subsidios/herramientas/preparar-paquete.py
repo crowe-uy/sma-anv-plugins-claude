@@ -21,6 +21,7 @@ analista. Simula por defecto.
 """
 import argparse
 import datetime
+import glob
 import hashlib
 import json
 import pathlib
@@ -154,6 +155,31 @@ def anotaciones_de(pdf: pathlib.Path):
     finally:
         doc.close()
     return out
+
+
+def renders_de(pdf: pathlib.Path) -> list[pathlib.Path]:
+    """Los `.jpg` que el renderizador dejó al lado de un PDF: `<nombre>-0001.jpg`, …"""
+    destino = pdf.parent.parent if pdf.parent.name == "PDFsORI" else pdf.parent
+    return sorted(p for p in destino.glob(glob.escape(pdf.stem) + "-[0-9][0-9][0-9][0-9]*.jpg") if p.is_file())
+
+
+def borrar_renders_de_scripts(pdfs: list[pathlib.Path], raiz: pathlib.Path, aplicar: bool) -> int:
+    """Saca las páginas renderizadas de los PDF que lee un script. Devuelve cuántas.
+
+    Esos PDF no se miran con visión: su dato sale de la capa de texto. Un `.jpg`
+    por hoja al lado del padrón es ruido en la carpeta de la analista y páginas
+    de más para el lector. Sólo se tocan los archivos con el nombre exacto que
+    pone el renderizador; el PDF se queda.
+    """
+    sobran = [j for pdf in pdfs for j in renders_de(pdf)]
+    if sobran:
+        verbo = "se borran" if aplicar else "se borrarían"
+        print(f"    {verbo} {len(sobran)} página(s) renderizada(s) que no hacen falta: "
+              f"{sobran[0].relative_to(raiz).as_posix()} …")
+        if aplicar:
+            for j in sobran:
+                j.unlink()
+    return len(sobran)
 
 
 def inventariar(raiz: pathlib.Path):
@@ -412,7 +438,18 @@ def main():
             print("    se quedan donde están y no se renderizan: "
                   "los excluye `lee: script` del catálogo, no su ubicación")
 
+    # Antes de inventariar: las páginas que sobran no se cuentan ni se leen.
+    de_script = [q for q, _clave in (padrones if ap_mod else [])]
+    borrar_renders_de_scripts(de_script, raiz, args.aplicar)
+
     inv, pendientes = inventariar(raiz)
+    # `inventariar` anota todo PDF sin `.jpg` como pendiente de render. Los que
+    # lee un script no lo están: sin este filtro el padrón de GAPEV se
+    # renderizaba igual, hoja por hoja, y quedaban 18 imágenes en la carpeta.
+    resueltos = {q.resolve() for q in de_script}
+    sobraban = [p for p in pendientes if p.resolve() in resueltos]
+    pendientes = [p for p in pendientes if p.resolve() not in resueltos]
+    inv["sin_renderizar"] -= len(sobraban)
 
     print(f"    layout {inv['layout']} · {len(inv['socios'])} socio(s) · "
           f"{inv['paginas']} página(s) · {inv['pdf']} PDF")
