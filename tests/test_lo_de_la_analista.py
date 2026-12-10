@@ -312,7 +312,9 @@ def test_conservar_canta_un_dato_corregido_sin_lugar(herramienta) -> None:
     nueva = ficha_nueva_de(previa)
     del nueva["documentos"]["f21"]
     _conservado, sin_lugar = fx.conservar_lo_de_la_analista(previa, nueva)
-    assert sin_lugar == ["f21 v1 · egresos"]
+    assert [(x["documento"], x["v"], x["campo"]) for x in sin_lugar] == [("f21", 1, "egresos")]
+    assert sin_lugar[0]["dato"]["valor"] == {"total": 9999}
+    assert sin_lugar[0]["motivo"]
 
 
 @pytest.fixture

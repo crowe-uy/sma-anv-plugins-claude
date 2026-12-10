@@ -169,8 +169,23 @@ skill.
 
 ### `la relectura no trae dónde poner N dato(s) que corrigió la analista`
 
-La lectura nueva no tiene el documento o la versión donde la analista corrigió un dato.
-La ficha no se escribe: mirá por qué la relectura lo nombró distinto antes de seguir.
+Un dato que corrigió la analista vale por el **papel** de donde salió, no por el número
+de versión: va a la versión de la relectura que trae ese papel (`evidencia.archivo`),
+aunque la relectura la haya renumerado. No tiene lugar cuando ninguna versión lo trae,
+cuando el papel cambió de contenido (otro md5 con el mismo nombre) o, si el dato no dice
+de qué papel salió, cuando los papeles de su versión cambiaron. Pegarlo ahí sería pegarlo
+en otro documento.
+
+La ficha no se escribe: mirá por qué la relectura lo nombró distinto. Si la relectura
+está bien —la cooperativa reemplazó la página, por ejemplo—, **`--apartar`** escribe la
+ficha y guarda esos datos en `db/sin-lugar/<unidad>.json` con su documento, versión,
+campo, valor y motivo. No se pierden: `estado-paquete.py` no da el paquete por completo
+hasta que la analista los vuelve a cargar en el visor. Y te lo dice antes de refundir,
+así que no hay que descubrirlo por el rechazo.
+
+Va a un archivo al lado y no adentro de la ficha porque el esquema no tiene dónde:
+`archivos_sin_ubicar` es de S01, `bitacora` no guarda valores, `observaciones_libres` es
+lo que se le manda a la cooperativa y `avisos` tiene un vocabulario cerrado.
 
 ---
 
@@ -243,6 +258,13 @@ falta otra ronda.
 Todas las fichas están evaluadas, pero `index.html` lleva adentro una versión anterior
 de alguna —se refundió, se evaluó de nuevo—. La analista vería la de antes, y guardar
 desde ahí pisaría lo nuevo. `generar-ficha.py` lo pone al día.
+
+### `pedirle a la analista que vuelva a cargar … db/sin-lugar/<unidad>.json`
+
+Una relectura dejó sin lugar datos que ella había corregido, y se refundió con
+`--apartar`. Cada dato del archivo dice de qué documento, versión y campo era, el valor y
+por qué no tuvo lugar. Cuando ella lo vuelve a cargar en el visor —el mismo valor, en ese
+documento— deja de contar solo. Si decide que no va, se borra el archivo.
 
 ### `con avisos, que no bloquean`
 

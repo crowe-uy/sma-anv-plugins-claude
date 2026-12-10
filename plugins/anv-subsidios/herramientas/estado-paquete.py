@@ -385,6 +385,36 @@ def que_falta_evaluar(val, ficha: dict, mecanico: dict | None) -> tuple[list[str
     return [c for c in faltan if c in ronda], [c for c in faltan if c not in ronda]
 
 
+def vuelto_a_cargar(ficha: dict, apartado: dict) -> bool:
+    """Si la analista ya volvió a cargar un dato apartado: el mismo valor, puesto por ella, en ese documento."""
+    valor = (apartado.get("dato") or {}).get("valor")
+    doc = (ficha.get("documentos") or {}).get(apartado.get("documento")) or {}
+    for v in doc.get("versiones") or []:
+        d = (v.get("datos") or {}).get(apartado.get("campo"))
+        if isinstance(d, dict) and d.get("origen") == "analista" and d.get("valor") == valor:
+            return True
+    return False
+
+
+def datos_sin_lugar(db: pathlib.Path) -> dict[str, int]:
+    """{unidad: cuántos} de los datos apartados en `db/sin-lugar/` que la analista no volvió a cargar.
+
+    Los aparta `fusionar-extraido.py --apartar` cuando una relectura deja sin
+    lugar algo que ella corrigió. No se pierden en silencio: mientras haya
+    alguno, el paquete no está completo. Si ella decide que no van, se borra
+    el archivo.
+    """
+    out = {}
+    carpeta = db / "sin-lugar"
+    for p in sorted(carpeta.glob("*.json")) if carpeta.is_dir() else []:
+        ficha = leer_json(db / f"{p.stem}.json") or {}
+        n = sum(1 for x in ((leer_json(p) or {}).get("datos") or [])
+                if isinstance(x, dict) and not vuelto_a_cargar(ficha, x))
+        if n:
+            out[p.stem] = n
+    return out
+
+
 def lista_corta(xs: list, n: int = 6) -> str:
     """`a b c (+4)`: una lista que entra en un renglón."""
     xs = [str(x) for x in xs]
@@ -419,6 +449,13 @@ def cierre(out: dict) -> str:
     if out.get("visor_al_dia") is False:
         return ("regenerar el visor: generar-ficha.py — alguna ficha cambió después de "
                 "generarlo, y guardar desde ese visor pisaría lo que se fundió después")
+    if out.get("sin_lugar"):
+        sl = out["sin_lugar"]
+        return (f"pedirle a la analista que vuelva a cargar en el visor {sum(sl.values())} dato(s) "
+                f"que corrigió y una relectura dejó sin lugar: "
+                + " ".join(f"db/sin-lugar/{u}.json" for u in sorted(sl))
+                + " (cada uno dice documento, versión, campo, valor y por qué). Si decide que "
+                  "no van, se borra el archivo")
     return "nada: el paquete está completo"
 
 
@@ -568,8 +605,20 @@ def estado(raiz: pathlib.Path):
         "lectura": lecturas_sin_fundir(db, out["grupos"]),
     }
     out["visor_al_dia"] = visor_al_dia(raiz)
+    out["sin_lugar"] = datos_sin_lugar(db)
+    # Refundir una relectura que deja sin lugar algo que corrigió la analista
+    # sólo se puede con `--apartar`. Se pregunta antes de recomendarlo: sin eso
+    # el estado mandaba a un paso que el fusionador rechaza, una y otra vez.
+    fx = cargar_herramienta("fusionar-extraido")
+    out["sin_lugar_al_fundir"] = {u: len(sl) for u in out["atrasadas"]
+                                  if (sl := fx.sin_lugar_al_refundir(raiz, u))}
     out["desfasado"] = inventario_al_dia(raiz, out["inventario"] or {})
-    out["sin_leer"] = paginas_sin_leer(db, val)
+    # Lo «sin leer» se mide contra lo que reclaman las FICHAS: una relectura
+    # todavía sin fundir que ya nombra una página nueva la mostraba como «nadie
+    # la leyó» y mandaba a leer de nuevo en vez de a fundir. Esas unidades se
+    # funden primero; si después sigue faltando algo, aparece.
+    out["sin_leer"] = {u: v for u, v in paginas_sin_leer(db, val).items()
+                       if u not in out["atrasadas"]}
 
     # La fecha y el mes los necesita la FICHA —el esquema los exige— y los
     # controles de ventana, no el lector: leer no usa la fecha para nada. Así
@@ -608,7 +657,11 @@ def estado(raiz: pathlib.Path):
               "estaba evaluada: no pisa lo de la analista—, cargar-gapev.py --aplicar; "
               "y si estaba evaluada, evaluarla de nuevo: preevaluar.py --unidad <u> "
               "--aplicar, el agente evaluador y fusionar-evaluado.py --unidad <u> "
-              "--aplicar, porque su juicio es de la lectura anterior)")
+              "--aplicar, porque su juicio es de la lectura anterior)"
+            + "".join(f"; en {u} la relectura deja sin lugar {n} dato(s) que corrigió la "
+                      f"analista: sumale --apartar, que los guarda en db/sin-lugar/{u}.json "
+                      f"para que ella los vuelva a cargar"
+                      for u, n in sorted(out["sin_lugar_al_fundir"].items())))
     elif out["reevaluar"]:
         r = out["reevaluar"]
         out["siguiente"] = (
@@ -840,6 +893,9 @@ def imprimir(e):
     if e.get("visor_al_dia") is False:
         print("\n    \u2717 el visor es de antes de la última versión de alguna ficha: "
               "generar-ficha.py lo pone al día.")
+    for u, n in sorted((e.get("sin_lugar") or {}).items()):
+        print(f"\n    ✗ {u}: {n} dato(s) que corrigió la analista quedaron sin lugar después de "
+              f"una relectura: db/sin-lugar/{u}.json. Los tiene que volver a cargar en el visor.")
     if fundir.get("lectura"):
         print("\n    \u00b7 leído y sin fundir todavía: " + " ".join(fundir["lectura"]))
     print(f"\n    siguiente: {e['siguiente']}")
