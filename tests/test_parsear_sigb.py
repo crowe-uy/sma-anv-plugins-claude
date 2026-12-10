@@ -93,8 +93,7 @@ def test_formato_del_ejemplo(sigb, tmp_path) -> None:
     assert sigb.parsear(docx) == {
         "regimen": "usuarios",
         "cuota_prestamo": 324.78,
-        "al_dia": True,
-        "tipo_subsidio": [{"socio": None, "tipo": "modificacion"}],
+        "socios": [{"socio": None, "tipo": "modificacion", "al_dia": True}],
         "sin_reconocer": [],
         "origen": "SIGB COVIPRUEBA.docx",
     }
@@ -121,10 +120,10 @@ def test_un_salto_de_linea_separa_renglones(sigb, tmp_path) -> None:
         ("Régimen: de usuarios", "regimen", "usuarios"),
         ("CUOTA PRESTAMO SIGB: 324,78", "cuota_prestamo", 324.78),
         ("Cuota del préstamo SIGB: 324,78 UR", "cuota_prestamo", 324.78),
-        ("¿Al dia con cuota?: Sí", "al_dia", True),
-        ("Al día con cuota?: si", "al_dia", True),
-        ("AL DÍA CON CUOTA?: NO", "al_dia", False),
-        ("Al día con cuota?: no.", "al_dia", False),
+        ("¿Al dia con cuota?: Sí", "socios", [{"socio": None, "tipo": None, "al_dia": True}]),
+        ("Al día con cuota?: si", "socios", [{"socio": None, "tipo": None, "al_dia": True}]),
+        ("AL DÍA CON CUOTA?: NO", "socios", [{"socio": None, "tipo": None, "al_dia": False}]),
+        ("Al día con cuota?: no.", "socios", [{"socio": None, "tipo": None, "al_dia": False}]),
     ],
 )
 def test_variantes_de_mayusculas_tildes_y_plural(sigb, renglon, campo, esperado) -> None:
@@ -141,7 +140,7 @@ def test_variantes_de_mayusculas_tildes_y_plural(sigb, renglon, campo, esperado)
 def test_variantes_del_tipo(sigb, valor, esperado) -> None:
     for etiqueta in ("Tipo de subs", "TIPO DE SUBSIDIO", "tipo subs"):
         salida = sigb.parsear_renglones([f"{etiqueta}: {valor}"])
-        assert salida["tipo_subsidio"] == [{"socio": None, "tipo": esperado}]
+        assert salida["socios"] == [{"socio": None, "tipo": esperado, "al_dia": None}]
 
 
 @pytest.mark.parametrize(
@@ -178,7 +177,7 @@ def test_un_renglon_desconocido_va_a_sin_reconocer(sigb, tmp_path) -> None:
     salida = sigb.parsear(docx)
     assert salida["sin_reconocer"] == raros
     assert salida["regimen"] == "usuarios"
-    assert salida["al_dia"] is True
+    assert salida["socios"][0]["al_dia"] is True
 
 
 @pytest.mark.parametrize(
@@ -187,25 +186,24 @@ def test_un_renglon_desconocido_va_a_sin_reconocer(sigb, tmp_path) -> None:
 )
 def test_un_valor_con_algo_alrededor_no_se_adivina(sigb, renglon) -> None:
     salida = sigb.parsear_renglones([renglon])
-    assert salida["al_dia"] is None
-    assert salida["tipo_subsidio"] == []
+    assert salida["socios"] == []
     assert salida["sin_reconocer"] == [renglon]
 
 
 def test_un_dato_repetido_y_distinto_no_se_elige(sigb) -> None:
     renglones = [*EJEMPLO, "Al día con cuota?: NO"]
     salida = sigb.parsear_renglones(renglones)
-    assert salida["al_dia"] is None
+    assert salida["socios"] == [{"socio": None, "tipo": "modificacion", "al_dia": None}]
     assert salida["sin_reconocer"] == ["Al día con cuota?: SI", "Al día con cuota?: NO"]
 
 
 def test_un_dato_repetido_e_igual_no_molesta(sigb) -> None:
     salida = sigb.parsear_renglones([*EJEMPLO, "Al dia con cuota: si"])
-    assert salida["al_dia"] is True
+    assert salida["socios"] == [{"socio": None, "tipo": "modificacion", "al_dia": True}]
     assert salida["sin_reconocer"] == []
 
 
-# ------------------------------------------------------------ un tipo por socio
+# ------------------------------------------------------------ un renglón por socio
 
 
 def test_un_renglon_por_socio(sigb) -> None:
@@ -217,19 +215,79 @@ def test_un_renglon_por_socio(sigb) -> None:
             "Tipo de subs (socio 40): renovacion",
         ]
     )
-    assert salida["tipo_subsidio"] == [
-        {"socio": "95", "tipo": "modificacion"},
-        {"socio": "7", "tipo": "nueva"},
-        {"socio": "12", "tipo": "renovacion"},
-        {"socio": "40", "tipo": "renovacion"},
+    assert salida["socios"] == [
+        {"socio": "95", "tipo": "modificacion", "al_dia": None},
+        {"socio": "7", "tipo": "nueva", "al_dia": None},
+        {"socio": "12", "tipo": "renovacion", "al_dia": None},
+        {"socio": "40", "tipo": "renovacion", "al_dia": None},
     ]
     assert salida["sin_reconocer"] == []
 
 
 def test_un_socio_con_dos_tipos_queda_a_la_vista(sigb) -> None:
     salida = sigb.parsear_renglones(["Socio 95: NUEVA", "Socio 96: NUEVA", "Socio 95: RENOVACIÓN"])
-    assert salida["tipo_subsidio"] == [{"socio": "96", "tipo": "nueva"}]
+    assert salida["socios"] == [{"socio": "96", "tipo": "nueva", "al_dia": None}]
     assert salida["sin_reconocer"] == ["Socio 95: NUEVA", "Socio 95: RENOVACIÓN"]
+
+
+POR_SOCIO = [
+    "COVIPRUEBA: usuario",
+    "Cuota préstamo sigb: 324,78",
+    "Socio 43: MODIFICACIÓN, al día SI",
+    "Socio 95: NUEVA, al día NO",
+]
+
+
+def test_formato_acordado_un_renglon_por_socio(sigb, tmp_path) -> None:
+    docx = armar_docx(tmp_path / "SIGB COVIPRUEBA.docx", POR_SOCIO)
+    assert sigb.es_sigb(docx), "el formato nuevo no trae las etiquetas de tipo ni de al día"
+    assert sigb.parsear(docx) == {
+        "regimen": "usuarios",
+        "cuota_prestamo": 324.78,
+        "socios": [
+            {"socio": "43", "tipo": "modificacion", "al_dia": True},
+            {"socio": "95", "tipo": "nueva", "al_dia": False},
+        ],
+        "sin_reconocer": [],
+        "origen": "SIGB COVIPRUEBA.docx",
+    }
+
+
+@pytest.mark.parametrize(
+    ("renglon", "esperado"),
+    [
+        ("Socio 43: Modificación, Al Día: Sí", {"socio": "43", "tipo": "modificacion", "al_dia": True}),
+        ("socio nº 7: al dia no, renovacion", {"socio": "7", "tipo": "renovacion", "al_dia": False}),
+        ("Socio 43: al día SI", {"socio": "43", "tipo": None, "al_dia": True}),
+        ("Al día socio 43: NO", {"socio": "43", "tipo": None, "al_dia": False}),
+    ],
+)
+def test_variantes_del_renglon_de_socio(sigb, renglon, esperado) -> None:
+    assert sigb.parsear_renglones([renglon])["socios"] == [esperado]
+
+
+@pytest.mark.parametrize(
+    "renglon",
+    [
+        "Socio 43: MODIFICACIÓN, al día quizás",
+        "Socio 43: MODIFICACIÓN, NUEVA",
+        "Socio 43: al día SI, al día NO",
+        "Socio 43:",
+    ],
+)
+def test_un_renglon_de_socio_que_no_se_entiende_entero(sigb, renglon) -> None:
+    salida = sigb.parsear_renglones([renglon])
+    assert salida["socios"] == []
+    assert salida["sin_reconocer"] == [renglon]
+
+
+def test_los_dos_formatos_juntos_no_se_mezclan(sigb) -> None:
+    # Un «al día» de todo el documento no se le pega a un socio: queda aparte.
+    salida = sigb.parsear_renglones(["Al día con cuota?: SI", "Socio 43: NUEVA"])
+    assert salida["socios"] == [
+        {"socio": None, "tipo": None, "al_dia": True},
+        {"socio": "43", "tipo": "nueva", "al_dia": None},
+    ]
 
 
 # ------------------------------------------------------------- reconocerlo
@@ -294,7 +352,7 @@ def test_linea_de_comandos_con_la_carpeta(tmp_path) -> None:
     assert r.returncode == 0, r.stderr
     salida = json.loads(r.stdout)
     assert salida["origen"] == "consulta.docx"
-    assert salida["tipo_subsidio"] == [{"socio": None, "tipo": "modificacion"}]
+    assert salida["socios"] == [{"socio": None, "tipo": "modificacion", "al_dia": True}]
 
 
 def test_linea_de_comandos_con_el_docx(tmp_path) -> None:

@@ -9,15 +9,22 @@ script. Por eso no hay `--aplicar`.
 
 El `.docx` lo tipea la analista, así que no trae marca de fábrica: unos renglones
 `etiqueta: valor` y después una captura de pantalla de SIGB, que acá NO se lee
-—lo que importa ya está tipeado—:
+—lo que importa ya está tipeado—. El formato acordado con las analistas el
+09/12/2026 lleva el régimen y la cuota una vez, y un renglón por socio:
 
     <SIGLA DE LA COOPERATIVA>: usuario
     Cuota préstamo sigb: 324,78
-    Al día con cuota?: SI
-    Tipo de subs: MODIFICACIÓN
+
+    Socio 43: MODIFICACIÓN, al día SI
+    Socio 95: NUEVA, al día NO
+
+El formato anterior, de un solo socio, se sigue leyendo: `Tipo de subs: …` y
+`Al día con cuota?: …` valen para todo el documento y salen como un renglón de
+`socios` con `socio` en null.
 
 Se reconoce por CONTENIDO, no por nombre, igual que el PDF de GAPEV: es SIGB el
-`.docx` que trae al menos DOS de las tres etiquetas de abajo, sin importar
+`.docx` que trae al menos DOS de estas señales —las tres etiquetas de abajo o un
+renglón de socio bien formado—, sin importar
 mayúsculas ni tildes. Con una sola alcanzaría para confundirlo con cualquier nota
 que mencione una cuota.
 
@@ -59,6 +66,8 @@ REGIMEN = re.compile(r"^(?:de )?(usuario|propietario)s?\.?$")
 SI_NO = re.compile(r"^(si|no)\.?$")
 TIPO_VALOR = re.compile(r"^(nuev[ao]|renovacion|modificacion)\.?$")
 TIPOS = {"nueva": "nueva", "nuevo": "nueva", "renovacion": "renovacion", "modificacion": "modificacion"}
+# El «al día» cuando viene en el valor de un renglón de socio: `…, al día SI`.
+AL_DIA_VALOR = re.compile(r"^al dia\s*:?\s*(si|no)\.?$")
 # Está en UR: se acepta la marca, y nada más. Un `$` delante sería pesos.
 CUOTA_VALOR = re.compile(r"^(?:u\.?r\.?\s*)?([\d.,]+)\s*(?:u\.?r\.?)?$")
 MILES = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?")
@@ -122,8 +131,30 @@ def _numero(texto: str) -> float | None:
     return None
 
 
+def _leer_socio(valor: str) -> dict | None:
+    """El valor de un renglón de socio —`modificacion, al dia si`— como `{tipo, al_dia}`.
+
+    Cualquiera de las dos partes puede faltar; una parte que no se entiende
+    invalida el renglón entero.
+    """
+    leido: dict = {}
+    for parte in (p.strip() for p in valor.split(",")):
+        tipo, al_dia = TIPO_VALOR.match(parte), AL_DIA_VALOR.match(parte)
+        if tipo and "tipo" not in leido:
+            leido["tipo"] = TIPOS[tipo.group(1)]
+        elif al_dia and "al_dia" not in leido:
+            leido["al_dia"] = al_dia.group(1) == "si"
+        else:
+            return None
+    return leido or None
+
+
 def _leer_renglon(renglon: str) -> tuple[str, object] | None:
-    """`(campo, valor)` si el renglón se entiende entero; `None` si no."""
+    """`(campo, valor)` si el renglón se entiende entero; `None` si no.
+
+    Para un dato de socio, `campo` es `"socio"` y `valor` es
+    `(numero | None, {tipo?, al_dia?})`; `None` es «vale para todo el documento».
+    """
     etiqueta, dos_puntos, valor = renglon.partition(":")
     if not dos_puntos:
         return None
@@ -132,19 +163,20 @@ def _leer_renglon(renglon: str) -> tuple[str, object] | None:
         m = CUOTA_VALOR.match(v)
         numero = _numero(m.group(1)) if m else None
         return None if numero is None else ("cuota_prestamo", numero)
+    solo = SOLO_SOCIO.match(e)
+    hallado = solo or SOCIO.search(e)
+    numero = next((g for g in hallado.groups() if g), None) if hallado else None
+    # `07` y `7` son el mismo socio.
+    socio = str(int(numero)) if numero else None
+    if solo:
+        leido = _leer_socio(v)
+        return ("socio", (socio, leido)) if leido else None
     if AL_DIA.search(e):
         m = SI_NO.match(v)
-        return ("al_dia", m.group(1) == "si") if m else None
-    solo = SOLO_SOCIO.match(e)
-    if TIPO.search(e) or solo:
+        return ("socio", (socio, {"al_dia": m.group(1) == "si"})) if m else None
+    if TIPO.search(e):
         m = TIPO_VALOR.match(v)
-        if not m:
-            return None
-        hallado = solo or SOCIO.search(e)
-        numero = next((g for g in hallado.groups() if g), None) if hallado else None
-        # `07` y `7` son el mismo socio.
-        socio = str(int(numero)) if numero else None
-        return "tipo_subsidio", (socio, TIPOS[m.group(1)])
+        return ("socio", (socio, {"tipo": TIPOS[m.group(1)]})) if m else None
     # El primer renglón es `<sigla>: usuario`: la etiqueta es el nombre de la
     # cooperativa, así que se reconoce por el valor.
     m = REGIMEN.match(v)
@@ -153,6 +185,7 @@ def _leer_renglon(renglon: str) -> tuple[str, object] | None:
 
 def parsear_renglones(renglones: list[str]) -> dict:
     """Los renglones del documento, ya separados, como el dict de salida sin `origen`."""
+    # clave -> [(renglón, valor)]. La clave de un dato de socio es (socio, columna).
     leidos: dict[object, list[tuple[int, object]]] = {}
     sin_reconocer: list[tuple[int, str]] = []
     for i, renglon in enumerate(renglones):
@@ -161,19 +194,27 @@ def parsear_renglones(renglones: list[str]) -> dict:
             sin_reconocer.append((i, renglon))
             continue
         campo, valor = leido
-        clave = (campo, valor[0]) if campo == "tipo_subsidio" else campo
-        leidos.setdefault(clave, []).append((i, valor))
+        if campo == "socio":
+            socio, columnas = valor
+            for columna, dato in columnas.items():
+                leidos.setdefault((socio, columna), []).append((i, dato))
+        else:
+            leidos.setdefault(campo, []).append((i, valor))
 
-    salida: dict = {"regimen": None, "cuota_prestamo": None, "al_dia": None, "tipo_subsidio": []}
+    salida: dict = {"regimen": None, "cuota_prestamo": None, "socios": []}
+    socios: dict[str | None, dict] = {}
     for clave, apariciones in leidos.items():
+        # El mismo dato dos veces con valores distintos: no se elige uno.
         if len({v for _, v in apariciones}) > 1:
             sin_reconocer += [(i, renglones[i]) for i, _ in apariciones]
         elif isinstance(clave, tuple):
-            socio, tipo = apariciones[0][1]
-            salida["tipo_subsidio"].append({"socio": socio, "tipo": tipo})
+            socio, columna = clave
+            fila = socios.setdefault(socio, {"socio": socio, "tipo": None, "al_dia": None})
+            fila[columna] = apariciones[0][1]
         else:
             salida[clave] = apariciones[0][1]
-    salida["sin_reconocer"] = [r for _, r in sorted(sin_reconocer)]
+    salida["socios"] = list(socios.values())
+    salida["sin_reconocer"] = [r for _, r in sorted(set(sin_reconocer))]
     return salida
 
 
@@ -187,8 +228,13 @@ def es_sigb(ruta: pathlib.Path | str) -> bool:
         renglones = renglones_docx(ruta)
     except ValueError:
         return False
-    etiquetas = [_plano(r.partition(":")[0]) for r in renglones if ":" in r]
-    return sum(any(rx.search(e) for e in etiquetas) for rx in (CUOTA, AL_DIA, TIPO)) >= 2
+    pares = [(_plano(e), _plano(v)) for e, _, v in (r.partition(":") for r in renglones if ":" in r)]
+    etiquetas = [e for e, _ in pares]
+    senales = sum(any(rx.search(e) for e in etiquetas) for rx in (CUOTA, AL_DIA, TIPO))
+    # En el formato por socio no hay etiqueta de tipo ni de «al día»: la señal
+    # es el renglón `Socio 43: MODIFICACIÓN, al día SI` bien formado.
+    senales += any(SOLO_SOCIO.match(e) and _leer_socio(v) for e, v in pares)
+    return senales >= 2
 
 
 def buscar(carpeta: pathlib.Path | str) -> list[pathlib.Path]:
