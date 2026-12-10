@@ -219,6 +219,10 @@ Mientras falten unidades por leer, el pedido va **junto** con la tanda de lectur
 no usa la fecha. Recién bloquea cuando la lectura terminó, porque la ficha no se puede
 fundir sin ella —el esquema la exige— ni evaluar.
 
+Por lo mismo, `validar.py --extraccion` sobre un **fragmento** no la reclama: si
+`paquete.json` todavía no tiene `fecha_solicitud` o `mes_carga`, lo dice como `nota`
+(`-v`) y el fragmento valida. No es del lector ni lo puede corregir.
+
 ---
 
 ## `cobertura-datos.py`

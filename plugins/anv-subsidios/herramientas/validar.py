@@ -1268,6 +1268,7 @@ def validar(ruta, solo_extraccion=False):
     # con las paginas todavia abiertas, asi que un error que antes aparecia al
     # fundir —y costaba relanzar el agente desde cero— lo corrige el mismo.
     p_ruta = pathlib.Path(ruta)
+    sin_fecha = []              # lo que le falta a `paquete.json`, que no es del fragmento
     if len(p_ruta.parents) > 1 and p_ruta.parents[1].name == "extraido":
         if not isinstance(ficha, dict) or not isinstance(ficha.get("documentos"), dict):
             return ([f"fragmento  tiene que ser un objeto con `documentos`; "
@@ -1350,6 +1351,12 @@ def validar(ruta, solo_extraccion=False):
             if vs:
                 d.setdefault("version_actual", max(vs))
         solo_extraccion = True
+        # La fecha de solicitud y el mes de carga se le piden a la analista EN
+        # PARALELO con la lectura: leer no los usa. Mientras no estén, el
+        # esquema los reclamaba en todo fragmento, y el lector recibía un error
+        # que no tiene cómo corregir. Se dice como nota, no como problema.
+        sin_fecha = [k for k in ("fecha_solicitud", "mes_carga")
+                     if k not in ficha["identificacion"]]
 
     # Aca vivia la rama del TROZO de manifiesto —`db/manifiesto/<unidad>.json`—,
     # que un clasificador escribia por unidad y un fusionador juntaba. No hay
@@ -1378,6 +1385,9 @@ def validar(ruta, solo_extraccion=False):
             f"nuevos se llaman `lectura.json` y `diferidos.json`.")
 
     for e in sorted(Draft202012Validator(ESQUEMA).iter_errors(ficha), key=lambda x: list(x.path)):
+        if (e.validator == "required" and list(e.path) == ["identificacion"]
+                and any(f"'{k}'" in e.message for k in sin_fecha)):
+            continue
         problemas.append(
             f"esquema  {'/'.join(map(str, e.path)) or '(raíz)'}: {mensaje_esquema(e)}")
 
@@ -1422,6 +1432,10 @@ def validar(ruta, solo_extraccion=False):
     # a otra etapa no es informacion para esta: es un turno.
     if not solo_extraccion:
         notas += archivos_sin_hash(ficha)
+    if sin_fecha:
+        notas.append(f"paquete  db/paquete.json todavía no tiene {', '.join(sin_fecha)}: "
+                     f"no es de este fragmento —se le pide a la analista— y recién "
+                     f"hace falta para fundir la ficha.")
     problemas += claves_desconocidas(ficha)
 
     # El campo que declara el control tiene que existir en el documento
