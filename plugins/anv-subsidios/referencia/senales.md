@@ -162,20 +162,36 @@ verificador descarta lecturas malas pero no dice cuál era la buena.
 
 La ficha ya está hecha. Si de verdad querés rehacerla, `--forzar`: descarta lo del
 evaluador —se regenera desde `db/evaluado/`— y **conserva lo que tocó la analista**:
-los datos que corrigió, los campos de GAPEV/SIGB que cargó, los controles que decidió y
-las observaciones que aceptó, editó, descartó o ya envió. Leé antes la sección de
-re-análisis de la skill.
+los datos que corrigió, los campos de GAPEV/SIGB que cargó, los controles que decidió,
+las observaciones que aceptó, editó, descartó o ya envió, sus observaciones libres —con
+la fecha en que salieron— y el `anulado`. Leé antes la sección de re-análisis de la
+skill.
 
 ### `la relectura no trae dónde poner N dato(s) que corrigió la analista`
 
-La lectura nueva no tiene el documento o la versión donde la analista corrigió un dato.
-La ficha no se escribe: mirá por qué la relectura lo nombró distinto antes de seguir.
+Un dato que corrigió la analista vale por el **papel** de donde salió, no por el número
+de versión: va a la versión de la relectura que trae ese papel (`evidencia.archivo`),
+aunque la relectura la haya renumerado. No tiene lugar cuando ninguna versión lo trae,
+cuando el papel cambió de contenido (otro md5 con el mismo nombre) o, si el dato no dice
+de qué papel salió, cuando los papeles de su versión cambiaron. Pegarlo ahí sería pegarlo
+en otro documento.
+
+La ficha no se escribe: mirá por qué la relectura lo nombró distinto. Si la relectura
+está bien —la cooperativa reemplazó la página, por ejemplo—, **`--apartar`** escribe la
+ficha y guarda esos datos en `db/sin-lugar/<unidad>.json` con su documento, versión,
+campo, valor y motivo. No se pierden: `estado-paquete.py` no da el paquete por completo
+hasta que la analista los vuelve a cargar en el visor. Y te lo dice antes de refundir,
+así que no hay que descubrirlo por el rechazo.
+
+Va a un archivo al lado y no adentro de la ficha porque el esquema no tiene dónde:
+`archivos_sin_ubicar` es de S01, `bitacora` no guarda valores, `observaciones_libres` es
+lo que se le manda a la cooperativa y `avisos` tiene un vocabulario cerrado.
 
 ---
 
 ## `estado-paquete.py`
 
-### `✗ falta fundir: N ficha(s) con el fragmento extraído más nuevo`
+### `✗ falta fundir: N ficha(s) con una lectura que no tienen`
 
 Alguien volvió a correr un lector **después** de fundir, y lo que corrigió no está en
 la ficha. **No se nota solo**: las dos cosas validan, cada una por su lado.
@@ -184,39 +200,111 @@ Pasó en P4: un extractor reabrió el F20, descubrió que la `X` estaba agregada
 sobre el escaneo y lo escribió en su fragmento; el evaluador leyó la ficha vieja y dijo,
 con razón, que ese dato no estaba.
 
+Se compara **contenido**, no fechas: `fusionar-extraido.py` deja en
+`db/evaluado/<unidad>/fundido.json` la huella de los fragmentos que fundió. Copiar el
+paquete sin preservar las fechas no dispara esto. Las fichas fundidas antes de que
+existiera `fundido.json` se miran por fecha, con diez minutos de margen.
+
 Se arregla sin perder nada, porque las capas están separadas:
 
 ```bash
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad <u> --forzar --aplicar
+python "<plugin>/herramientas/cargar-gapev.py"      "<paquete>" --aplicar
+# si estaba evaluada: su juicio es de la lectura anterior, así que se evalúa de nuevo
+python "<plugin>/herramientas/preevaluar.py"        "<paquete>" --unidad <u> --aplicar
+# el agente evaluador
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
 ```
 
-El juicio del evaluador vive en `db/evaluado/<unidad>/` y vuelve a aplicarse entero. Lo
-que decidió la analista no se pisa en ninguno de los dos pasos. Si la ficha todavía no
-estaba evaluada, alcanza con el primero, sin `--forzar`.
+**No fundas el juicio que había**: es de la lectura anterior, y la ficha quedaría
+«completa» con veredictos viejos. `fusionar-evaluado.py` lo rechaza, y `preevaluar.py`
+lo aparta a `juicio-anterior.json` al abrir la ronda nueva. Lo que decidió la analista
+no se pisa en ningún paso. Si la ficha todavía no estaba evaluada, alcanza con los dos
+primeros, sin `--forzar`.
 
-### `✗ falta fundir: N ficha(s) con el juicio del evaluador más nuevo`
+### `evaluar de nuevo N unidad(es): su juicio no se puede fundir`
+
+Hay un `juicio.json` que la ficha no tiene, pero fundirlo estaría mal:
+
+- **choca con `mecanico.json`**: el agente resolvió un control que ya había resuelto el
+  script —no era de su `para_el_agente`—;
+- **se hizo sobre otra lectura**: la ficha se volvió a fundir después de abrir la ronda.
+
+`fusionar-evaluado.py` no lo funde —antes el choque no escribía, el juicio seguía ahí y
+el estado repetía «falta fundir» sin salida—. Se abre otra ronda: `preevaluar.py`, el
+agente evaluador y `fusionar-evaluado.py`.
+
+La ronda dice sobre qué lectura se hizo sin pedírselo al agente: `preevaluar.py` anota
+la huella en `mecanico.json` (`lectura`), y el `juicio.json` que el agente escribe al
+lado es de esa ronda.
+
+### `✗ falta fundir: N ficha(s) con un juicio del evaluador que no tienen`
 
 El evaluador terminó y no se corrió `fusionar-evaluado.py` —la sesión se cortó en el
-medio—. **No relances el evaluador**: su trabajo está en el disco.
+medio—. **No relances el evaluador**: su trabajo está en el disco, y es de la lectura que
+tiene la ficha.
 
 ```bash
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
 ```
 
+Si `mecanico.json` es de antes de que la analista cargara un dato de GAPEV/SIGB, el
+control no vuelve a `pendiente_dato`: queda en revisión humana, como lo deja el visor
+cuando ella lo carga, y el fusionador lo canta. Para que lo juzgue el evaluador hace
+falta otra ronda.
+
+### `regenerar el visor`
+
+Todas las fichas están evaluadas, pero `index.html` lleva adentro una versión anterior
+de alguna —se refundió, se evaluó de nuevo—. La analista vería la de antes, y guardar
+desde ahí pisaría lo nuevo. `generar-ficha.py` lo pone al día.
+
+### `pedirle a la analista que vuelva a cargar … db/sin-lugar/<unidad>.json`
+
+Una relectura dejó sin lugar datos que ella había corregido, y se refundió con
+`--apartar`. Cada dato del archivo dice de qué documento, versión y campo era, el valor y
+por qué no tuvo lugar. Cuando ella lo vuelve a cargar en el visor —el mismo valor, en ese
+documento— deja de contar solo. Si decide que no va, se borra el archivo.
+
 ### `con avisos, que no bloquean`
 
-Un aviso no es un error. El caso típico es `cobertura`: el catálogo agregó un control
-después del análisis y la ficha no lo trae. La ficha está terminada; el visor muestra
-ese control sin evaluar y lo resuelve la analista. `validar.py --avisos <ficha>` los
-lista. Lo que sí deja una ficha sin terminar es un **problema**, y ahí el estado dice
-`corregir las fichas que no validan`.
+Un aviso no es un error: un `hallazgo` vacío, un valor fuera del vocabulario.
+`validar.py --avisos <ficha>` los lista. Lo que sí deja una ficha sin terminar es un
+**problema**, y ahí el estado dice `corregir las fichas que no validan`.
+
+La excepción es `cobertura` —la ficha no trae un control que el catálogo le exige—:
+`validar.py` la dice como aviso, pero el estado **nunca da «completo» con un control
+aplicable sin evaluar**. Separa dos casos por lo que dice `mecanico.json` de la unidad:
+
+### `evaluados a medias` · `evaluar N socio(s) cuya evaluación quedó a medias`
+
+Faltan controles que la ronda de la unidad abarcaba —`preevaluar.py` los resolvió o se
+los dejó al agente—: el juicio vino incompleto. Se evalúa la unidad de nuevo.
+
+### `evaluar sólo los controles que el catálogo sumó después de evaluar`
+
+La unidad se evaluó entera y el catálogo sumó controles después: su ronda no los conocía.
+Es S31 en las fichas de antes de 0.5.0. **No se rehace la unidad**: se abre una ronda
+sólo con esos.
+
+```bash
+python "<plugin>/herramientas/preevaluar.py" "<paquete>" --unidad <u> --solo S31 --aplicar
+# el agente evaluador, que ve sólo esos en `para_el_agente`
+python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
+```
+
+Una ficha sin `mecanico.json` —de antes de `db/evaluado/`— no tiene ronda que diga qué
+abarcó: todo lo que le falta cae en este caso, que evalúa justo eso.
 
 ### `pedirle a la analista: fecha_solicitud…`
 
 Mientras falten unidades por leer, el pedido va **junto** con la tanda de lectura: leer
 no usa la fecha. Recién bloquea cuando la lectura terminó, porque la ficha no se puede
 fundir sin ella —el esquema la exige— ni evaluar.
+
+Por lo mismo, `validar.py --extraccion` sobre un **fragmento** no la reclama: si
+`paquete.json` todavía no tiene `fecha_solicitud` o `mes_carga`, lo dice como `nota`
+(`-v`) y el fragmento valida. No es del lector ni lo puede corregir.
 
 ---
 

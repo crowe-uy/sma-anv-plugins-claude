@@ -30,8 +30,15 @@ después promover controles a determinista de a uno y con evidencia.
 **Lo que decidió la analista no se pisa.** Un control con su veredicto, con la
 observación aceptada, editada, descartada o ya enviada, o con el dato de
 GAPEV/SIGB cargado y juzgado, queda como estaba —y si esta vuelta decía otra
-cosa, se canta—. Los `campos_analista` que ya existen en la ficha se conservan:
+cosa, se canta—, salvo `efecto` y `decide`, que son del catálogo y se toman
+siempre de ahí. Los `campos_analista` que ya existen en la ficha se conservan:
 de `mecanico.json` sólo se toman la etiqueta y el sistema, que son del catálogo.
+
+**Sólo funde un juicio sobre la lectura en que se hizo.** `preevaluar.py` anota
+en `mecanico.json` la huella de la lectura que tiene la ficha; si la ficha se
+volvió a fundir después, o si el juicio choca con `mecanico.json`, la unidad no
+se escribe y hay que evaluarla de nuevo (ver `ronda`, que es lo mismo que mira
+`estado-paquete.py`). Lo que funde lo anota en `db/evaluado/<unidad>/fundido.json`.
 
 Simula por defecto.
 """
@@ -42,7 +49,17 @@ import pathlib
 import re
 import sys
 
-from comun import campo_con_trabajo, cargar_herramienta, lo_decidio_la_analista
+from comun import (
+    TOLERANCIA_COPIA,
+    anotar_fundido,
+    campo_con_trabajo,
+    cargar_herramienta,
+    con_lo_del_catalogo,
+    huella,
+    huella_lectura,
+    leer_fundido,
+    lo_decidio_la_analista,
+)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -203,37 +220,81 @@ def _conservado(cid: str, previo: dict, motivo: str, propuesto: str | None) -> s
     return linea
 
 
+def choques_de(mecanico: dict | None, juicio: dict | None, catalogo: dict) -> list[str]:
+    """Lo que impide fundir una ronda: un control que resolvieron el script y el
+    agente a la vez, o uno que el catálogo no tiene."""
+    mec = (mecanico or {}).get("controles") or {}
+    jui = (juicio or {}).get("controles") or {}
+    solo = set((mecanico or {}).get("solo") or [])
+    out = []
+    for cid in sorted(set(mec) | set(jui)):
+        if solo and cid not in solo:
+            continue
+        if cid in mec and cid in jui:
+            out.append(f"{cid}: lo resolvieron el script y el agente "
+                       f"({mec[cid].get('estado')} / {jui[cid].get('estado')}). "
+                       f"El agente sólo tiene que tocar los de `para_el_agente`.")
+        elif cid not in catalogo:
+            out.append(f"{cid}: no existe en el catálogo")
+    return out
+
+
+def _dato_cargado(campo: dict) -> dict:
+    """El control que corresponde a un dato que la analista cargó y todavía no juzgó.
+
+    Es lo mismo que deja el visor cuando ella lo carga: revisión humana. No se
+    inventa un veredicto; para que lo juzgue el evaluador hay que abrir otra
+    ronda.
+    """
+    valor = campo.get("valor")
+    valor = valor if isinstance(valor, str) else json.dumps(valor, ensure_ascii=False)
+    return {"estado": "revision_humana",
+            "hallazgo": (f"La analista cargó el dato de {campo.get('sistema') or 'otro sistema'}: "
+                         f"{valor}. Falta decir si cumple.")}
+
+
 def fundir(ficha, mecanico, juicio, val, db=None):
     """(controles, campos_analista, choques, discrepancias, conservados).
 
     `conservados` son los controles que la analista ya decidió y quedaron como
     estaban, con lo que la refundición proponía si era otra cosa.
     """
-    controles, choques, discrepancias, conservados = {}, [], [], []
+    controles, discrepancias, conservados = {}, [], []
+    choques = choques_de(mecanico, juicio, val.CATALOGO)
     previos = ficha.get("controles") or {}
     campos_previos = ficha.get("campos_analista") or {}
     mec = (mecanico or {}).get("controles") or {}
     jui = (juicio or {}).get("controles") or {}
+    # Una ronda `preevaluar.py --solo` abarca sólo esos controles: lo demás de
+    # la ficha lo resolvió una ronda anterior y sigue valiendo.
+    solo = set((mecanico or {}).get("solo") or [])
     for cid in sorted(set(mec) | set(jui)):
-        if cid in mec and cid in jui:
-            choques.append(f"{cid}: lo resolvieron el script y el agente "
-                           f"({mec[cid].get('estado')} / {jui[cid].get('estado')}). "
-                           f"El agente sólo tiene que tocar los de `para_el_agente`.")
-            continue
-        cat = val.CATALOGO.get(cid)
-        if cat is None:
-            choques.append(f"{cid}: no existe en el catálogo")
-            continue
+        if (solo and cid not in solo) or (cid in mec and cid in jui) or cid not in val.CATALOGO:
+            continue                                    # fuera de la ronda, o un choque
+        cat = val.CATALOGO[cid]
         ctrl = dict(mec.get(cid) or jui.get(cid))
         motivo = lo_decidio_la_analista(previos.get(cid), campos_previos.get(cid))
         # Un `pendiente_dato` de `mecanico.json` sobre un dato que la analista
         # ya cargó es de un `preevaluar.py` que corrió antes que ella.
-        if (motivo is None and cid in previos and cid in mec
-                and ctrl.get("estado") == "pendiente_dato"
-                and campo_con_trabajo(campos_previos.get(cid))):
+        campo = campos_previos.get(cid)
+        mecanico_viejo = (motivo is None and cid in mec and ctrl.get("estado") == "pendiente_dato"
+                          and campo_con_trabajo(campo))
+        if mecanico_viejo and (previos.get(cid) or {}).get("estado") not in (None, "pendiente_dato"):
             motivo = "la analista ya cargó el dato y `mecanico.json` es de antes"
+        elif mecanico_viejo and campo.get("cargado"):
+            # Sin control previo que conservar —una refundición con `--forzar`
+            # lo descartó—: «falta el dato» al lado de `cargado: true` es falso.
+            ctrl = _dato_cargado(campo)
+            conservados.append(f"{cid}: `mecanico.json` es de antes de que la analista cargara "
+                               f"el dato — queda «revision_humana»; para que lo juzgue el "
+                               f"evaluador, otra ronda (preevaluar.py y el agente)")
         if motivo:
-            controles[cid] = previos[cid]
+            # Pendiente, y necesita un campo nuevo en la ficha: una observación
+            # descartada, editada o enviada queda congelada aunque esta vuelta
+            # concluya que ahora cumple, y eso hoy sólo se canta por consola.
+            # Para que la analista lo vea en el visor hace falta dejar dicho en
+            # la ficha qué proponía esta vuelta; se resuelve junto con el visor.
+            controles[cid] = con_lo_del_catalogo(previos[cid], cat)
             conservados.append(_conservado(cid, previos[cid], motivo, ctrl.get("estado")))
             continue
         derivar(ctrl, ficha, cat, db)
@@ -248,8 +309,10 @@ def fundir(ficha, mecanico, juicio, val, db=None):
             continue
         motivo = lo_decidio_la_analista(c, campos_previos.get(cid))
         if motivo:
-            controles[cid] = c
+            controles[cid] = con_lo_del_catalogo(c, val.CATALOGO.get(cid))
             conservados.append(_conservado(cid, c, motivo, None))
+        elif solo and cid not in solo and cid in val.CATALOGO:
+            controles[cid] = con_lo_del_catalogo(c, val.CATALOGO[cid])
     campos = fundir_campos(campos_previos, (mecanico or {}).get("campos_analista") or {})
     return controles, campos, choques, discrepancias, conservados
 
@@ -392,6 +455,62 @@ def leer_fragmento(carpeta: pathlib.Path, nombre: str) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
+def juicio_de_otra_lectura(db: pathlib.Path, unidad: str, mecanico: dict | None,
+                           fundido: dict) -> str | None:
+    """Por qué el juicio de la unidad no es de la lectura que tiene la ficha, o None si lo es.
+
+    El juicio no dice sobre qué lectura se hizo —lo escribe un agente, y no se
+    le pide—: lo dice la ronda. `preevaluar.py` la abre, anota en
+    `mecanico.json` la huella de la lectura (`lectura`) y aparta el juicio de
+    una ronda sobre otra lectura, así que el `juicio.json` que queda es de esa.
+    """
+    de_la_ficha = fundido.get("lectura") or huella_lectura(db, unidad)
+    de_la_ronda = (mecanico or {}).get("lectura")
+    if de_la_ronda and de_la_ficha:
+        if de_la_ronda != de_la_ficha:
+            return "el juicio se hizo sobre otra lectura: la ficha se volvió a fundir después"
+        return None
+    # Una ronda sin huella —de antes de esta versión—: por fecha, con margen.
+    frags = list((db / "extraido" / unidad).glob("*.json"))
+    p = db / "evaluado" / unidad / "juicio.json"
+    if (frags and p.exists()
+            and max(f.stat().st_mtime for f in frags) > p.stat().st_mtime + TOLERANCIA_COPIA):
+        return "la lectura es más nueva que el juicio"
+    return None
+
+
+def ronda(db: pathlib.Path, unidad: str, val) -> dict:
+    """Si el juicio de la unidad se puede fundir sobre la ficha que hay, y si no, por qué.
+
+    `{"juicio": hay juicio.json, "pendiente": no está fundido en la ficha,
+    "motivo": por qué no se puede fundir —None si se puede—}`. Es lo que mira
+    `estado-paquete.py` para no mandar a fundir algo que este script va a
+    rechazar: un rechazo que el estado no conoce es un bucle.
+    """
+    carpeta = db / "evaluado" / unidad
+    out = {"juicio": False, "pendiente": False, "motivo": None}
+    try:
+        mecanico, juicio = leer_fragmento(carpeta, "mecanico"), leer_fragmento(carpeta, "juicio")
+    except ValueError as e:
+        return dict(out, juicio=True, pendiente=True, motivo=f"no es JSON válido ({e})")
+    if juicio is None:
+        return out
+    out["juicio"] = True
+    fundido = leer_fundido(db, unidad)
+    ficha = db / f"{unidad}.json"
+    if "juicio" in fundido:
+        out["pendiente"] = fundido["juicio"] != huella(juicio)
+    else:   # ficha de antes de `fundido.json`: por fecha
+        out["pendiente"] = (not ficha.exists()
+                            or (carpeta / "juicio.json").stat().st_mtime > ficha.stat().st_mtime)
+    choques = choques_de(mecanico, juicio, val.CATALOGO)
+    out["motivo"] = (juicio_de_otra_lectura(db, unidad, mecanico, fundido)
+                     or (f"el juicio choca con mecanico.json — {choques[0]}"
+                         + (f" (y {len(choques) - 1} más)" if len(choques) > 1 else "")
+                         if choques else None))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paquete")
@@ -437,23 +556,33 @@ def main():
             fallos += 1
             continue
         ficha = json.loads(destino.read_text(encoding="utf-8"))
-        mecanico, juicio = leer_fragmento(d, "mecanico"), leer_fragmento(d, "juicio")
-        if juicio is None:
+        r = ronda(db, d.name, val)
+        if not r["juicio"]:
             print(f"    {d.name}: falta juicio.json — el agente todavía no evaluó")
             fallos += 1
             continue
-
-        controles, campos, choques, disc, conservados = fundir(ficha, mecanico, juicio, val, db)
-        if choques:
-            print(f"    {d.name}: ✗ {len(choques)} choque(s)")
-            for c in choques[:5]:
-                print(f"        {c}")
+        # Lo que no se funde, se manda a evaluar de nuevo: lo mismo que dice
+        # `estado-paquete.py`, que mira esta misma función. Antes un choque
+        # no escribía, el juicio seguía más nuevo que la ficha, y el estado
+        # repetía «falta fundir» para siempre.
+        if r["motivo"]:
+            print(f"    {d.name}: ✗ no se funde: {r['motivo']}.")
+            print(f"        Hay que evaluar de nuevo la unidad: preevaluar.py --unidad {d.name} "
+                  f"--aplicar, el agente evaluador, y este script.")
             fallos += 1
             continue
+        mecanico, juicio = leer_fragmento(d, "mecanico"), leer_fragmento(d, "juicio")
+
+        controles, campos, choques, disc, conservados = fundir(ficha, mecanico, juicio, val, db)
 
         n_mec = len((mecanico or {}).get("controles") or {})
-        print(f"    {d.name}: {len(controles)} control(es) "
-              f"({n_mec} del script, {len(controles) - n_mec} del agente)")
+        solo = (mecanico or {}).get("solo") or []
+        if solo:
+            print(f"    {d.name}: ronda sólo de {' '.join(solo)} · {len(controles)} control(es) "
+                  f"en la ficha; los que la ronda no abarca quedan como estaban")
+        else:
+            print(f"    {d.name}: {len(controles)} control(es) "
+                  f"({n_mec} del script, {len(controles) - n_mec} del agente)")
         if conservados:
             print(f"        {len(conservados)} control(es) que decidió la analista quedan como estaban:")
             for x in conservados:
@@ -473,6 +602,10 @@ def main():
             datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         destino.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n")
                             .encode("utf-8"))
+        # Qué juicio quedó en la ficha. Una ficha de antes de `fundido.json`
+        # estrena el registro con la lectura sobre la que se hizo la ronda.
+        lectura = leer_fundido(db, d.name).get("lectura") or (mecanico or {}).get("lectura")
+        anotar_fundido(db, d.name, lectura=lectura, juicio=huella(juicio))
         problemas, avisos, _ = val.validar(str(destino))
         if problemas + avisos:
             fallos += 1
