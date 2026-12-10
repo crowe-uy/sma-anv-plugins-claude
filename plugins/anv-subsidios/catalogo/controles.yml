@@ -1557,7 +1557,10 @@ controles:
   - id: S23
     nombre: Cantidad y consecutividad de los recibos
     documento: recibos
-    entradas: [recibos.meses, recibos.actividad, recibos.nominal, recibos.comprobante, bps_hln.vinculos, bps_hln.aportes, certificado_contador.certificado, declaracion_informales.ingreso_declarado]
+    # `f21.ingresos` se sumó el 10/12/2026: los comprobantes se cuentan contra
+    # cada renglón de ingreso que el F21 declara, y sin esa tabla el control no
+    # sabe qué ingresos hay.
+    entradas: [f21.ingresos, recibos.meses, recibos.actividad, recibos.nominal, recibos.comprobante, bps_hln.vinculos, bps_hln.aportes, certificado_contador.certificado, declaracion_informales.ingreso_declarado]
     # requiere: los comprobantes que faltan son el hallazgo; el F21 dice de qué ingresos.
     requiere: [f21]
     cede_a:
@@ -1632,11 +1635,32 @@ controles:
       otro se le siguen exigiendo sus 3 o 6. Por eso se cuenta por cédula
       —`recibos.nominal` trae `ci` y `mes`— y no con la lista plana de
       `recibos.meses`, que no dice de quién es cada mes.
+
+      **Y dentro de cada integrante, por cada ingreso que declara el F21.** Cada
+      renglón de `f21.ingresos` —sueldo, jubilación, pensión, asignación
+      familiar, subsidio— necesita sus propios comprobantes del período. Que un
+      integrante tenga completos los recibos de sueldo no cubre su asignación
+      familiar: si el F21 la declara y no llegó ningún recibo de asignación, se
+      observa ese ingreso, nombrándolo. Se recorre el F21 renglón por renglón y
+      para cada uno se buscan sus comprobantes; un renglón sin ninguno es una
+      falta aunque los demás estén completos. La excepción son los ingresos que
+      ya cubre otro documento, dichos arriba: Presuntiva, Certificado de
+      Contador y Declaración Jurada.
     observacion: >
-      Faltan los comprobantes de ingresos de [meses] correspondientes a [Nombre].
-      Deben presentar los últimos [3/6] comprobantes de meses completos, contados
-      desde la fecha de la solicitud.
+      Faltan los comprobantes de [concepto del ingreso] de [meses] correspondientes
+      a [Nombre]. Deben presentar los últimos [3/6] comprobantes de meses
+      completos, contados desde la fecha de la solicitud.
     nota: >
+      **Ampliado con analista el 10/12/2026**: los comprobantes se exigen por cada
+      ingreso declarado en el F21, no sólo por integrante. Salió de un socio cuyo
+      F21 declaraba sueldo, pensión alimenticia y asignación familiar: llegaron
+      los recibos de sueldo, no llegó ninguno de asignación, y el control dijo
+      que cumplía porque el integrante tenía sus 3 meses cubiertos. El relevamiento
+      lo pide: «para enfermedad, maternidad o asignación familiar, los últimos 3
+      recibos». Es la misma regla que el bloque `exigibilidad` de documentos.yml
+      declara como `ingreso_declarado`; acá queda en el criterio porque es lo que
+      lee el evaluador mientras ningún script use esa tabla.
+
       **Corregido con analista (09/12), y esto REVIERTE la corrección del 30/11.**
       Quien presenta la Liquidación Presuntiva no tiene que adjuntar además
       recibos de sueldo, ni los anteriores al desempleo. El 30/11 se había
