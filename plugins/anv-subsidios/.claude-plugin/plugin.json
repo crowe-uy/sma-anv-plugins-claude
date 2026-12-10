@@ -3,7 +3,7 @@
   "name": "anv-subsidios",
   "displayName": "ANV — Subsidio a la cuota",
   "description": "Análisis documental de los recaudos de cooperativas y socios para el subsidio a la cuota de la ANV: extrae los datos al diccionario, resuelve los controles y arma el papel de trabajo que revisa el analista.",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "author": {
     "name": "ANV"
   },
