@@ -52,6 +52,59 @@ def test_anonimizar_no_toca_las_claves_del_esquema(herramienta) -> None:
     assert set(salida["solicitud"]) == {"S01", "f21.nucleo", "fecha_solicitud"}
 
 
+def test_anonimizar_no_enmascara_palabras_comunes_del_dominio(herramienta) -> None:
+    gf = herramienta("generar-ficha")
+    ficha = {
+        "actividad": "Historia Laboral de BPS, actual",
+        "nombre": "Fulana Ley",
+        "nota": "Fulana Ley debe actualizar el formulario; lo leyeron en BPS.",
+        "generado_de": "bps_hln",
+    }
+    tokens: set[str] = set()
+    gf.recolectar_nombres(ficha, tokens)
+    salida = gf.anonimizar(ficha, _contexto(tokens))
+    assert "BPS" in salida["actividad"]
+    assert "actualizar" in salida["nota"], "un nombre corto no puede comerse una palabra común"
+    assert "leyeron" in salida["nota"]
+    assert "Fulana" not in salida["nota"]
+    assert "Ley " not in salida["nota"]
+    assert salida["generado_de"] == "bps_hln"
+
+
+def test_anonimizar_un_nombre_que_tambien_es_palabra_comun(herramienta) -> None:
+    gf = herramienta("generar-ficha")
+    # «julio» es un mes para el catálogo; en un campo de persona es un nombre.
+    ficha = {"nombre": "Julio Mengano", "nota": "Julio presentó el recibo de julio."}
+    tokens: set[str] = set()
+    gf.recolectar_nombres(ficha, tokens)
+    salida = gf.anonimizar(ficha, _contexto(tokens))
+    assert "Mengano" not in json.dumps(salida, ensure_ascii=False)
+    assert not salida["nota"].startswith("Julio")
+
+
+def test_anonimizar_saca_el_nombre_de_la_ruta_de_un_archivo(herramienta) -> None:
+    gf = herramienta("generar-ficha")
+    ficha = {
+        "archivos": [{"ruta": "43/Socio_43_Zutana_Perengana-0001.jpg"}, {"ruta": "43/Historia_Laboral-0002.jpg"}],
+        "nota": "La página de Zutana está completa.",
+    }
+    tokens: set[str] = set()
+    gf.recolectar_nombres(ficha, tokens)
+    salida = gf.anonimizar(ficha, _contexto(tokens))
+    texto = json.dumps(salida, ensure_ascii=False)
+    assert "Zutana" not in texto
+    assert "Perengana" not in texto
+    assert "Historia_Laboral" in texto
+
+
+def test_anonimizar_no_repite_seudonimo(herramienta) -> None:
+    gf = herramienta("generar-ficha")
+    seudonimos = [gf.seudonimo(n) for n in range(60)]
+    assert len(set(seudonimos)) == 60
+    assert seudonimos[0] == "[A]"
+    assert seudonimos[26] == "[AA]"
+
+
 def test_la_guarda_ve_una_cedula_usada_como_clave(tmp_path) -> None:
     archivo = tmp_path / "ficha.json"
     archivo.write_text(json.dumps({CEDULA_INVENTADA: {"meses": 3}}), encoding="utf-8")

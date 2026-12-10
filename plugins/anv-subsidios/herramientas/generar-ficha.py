@@ -187,13 +187,61 @@ NO_NOMBRE = {"cooperativa", "P14", "presidente", "presidenta", "secretario",
              "las", "los", "por", "con", "para", "que", "una", "sus"}
 
 
+LETRAS = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"
+PALABRA = re.compile(f"[{LETRAS}]{{3,}}")
+_vocabulario = None
+
+
+def vocabulario_del_dominio():
+    """Las palabras comunes del análisis, sacadas del propio catálogo.
+
+    Un campo de nombre no trae sólo nombres: `actividad` dice «Historia Laboral
+    de BPS», `titular` dice «la socia». Si cada palabra de ahí se trata como un
+    nombre, el ejemplo anonimizado sale con «[E]» donde decía BPS y «[S]izar»
+    donde decía actualizar. Así que lo que el catálogo usa como palabra común no
+    se enmascara.
+
+    Cuenta como común lo que el catálogo escribe en minúscula (`titular`,
+    `actual`) o todo en mayúscula (`BPS`, `HLN`). Lo que sólo aparece con
+    mayúscula inicial puede ser un nombre propio y se sigue enmascarando.
+    """
+    global _vocabulario
+    if _vocabulario is None:
+        texto = "".join(p.read_text(encoding="utf-8") for p in sorted((RAIZ / "catalogo").glob("*.yml")))
+        _vocabulario = {t.casefold() for t in PALABRA.findall(texto) if t == t.lower() or t == t.upper()}
+    return _vocabulario
+
+
+# Campos que nombran una empresa o una actividad, no una persona. Son los que
+# traen prosa del dominio mezclada con el nombre («Historia Laboral de BPS»), así
+# que sólo acá se perdona el vocabulario común. En un campo de persona no: «Julio»
+# es un mes para el catálogo y un nombre para la ficha, y ahí gana la ficha.
+CAMPOS_ENTIDAD = {"razon_social", "actividad", "empleador", "empresa", "contribuyente"}
+# Dónde viaja el nombre de un archivo. Un documento mal archivado trae en la
+# ruta el nombre de alguien que no figura en ningún campo de esta ficha.
+CAMPOS_RUTA = {"ruta", "archivo"}
+NOMBRE_EN_RUTA = re.compile(f"(?<![{LETRAS}])([A-ZÁÉÍÓÚÑ][{LETRAS}]{{2,}})_([A-ZÁÉÍÓÚÑ][{LETRAS}]{{2,}})(?![{LETRAS}])")
+
+
 def recolectar_nombres(obj, tokens):
+    """Junta en `tokens` las palabras que hay que enmascarar en toda la ficha."""
     if isinstance(obj, dict):
+        comunes = vocabulario_del_dominio()
         for k, v in obj.items():
-            if k in CAMPOS_NOMBRE and isinstance(v, str):
-                for t in re.findall(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}", v):
-                    if t.lower() not in NO_NOMBRE:
+            if not isinstance(v, str):
+                continue
+            if k in CAMPOS_NOMBRE:
+                perdona = comunes if k in CAMPOS_ENTIDAD else ()
+                for t in PALABRA.findall(v):
+                    if t.lower() not in NO_NOMBRE and t.casefold() not in perdona:
                         tokens.add(t)
+            elif k in CAMPOS_RUTA:
+                # `Nombre_Apellido` en el nombre del archivo. `Historia_Laboral`
+                # tiene la misma forma: lo separa el vocabulario.
+                for par in NOMBRE_EN_RUTA.findall(v):
+                    tokens.update(t for t in par if t.casefold() not in comunes)
+    if isinstance(obj, dict):
+        for v in obj.values():
             recolectar_nombres(v, tokens)
     elif isinstance(obj, list):
         for x in obj:
@@ -217,6 +265,21 @@ def anonimizar_clave(clave, ctx):
     return anonimizar(clave, ctx)
 
 
+# Un identificador del esquema usado como valor: `bps_hln`, `f21:v1`,
+# `declaracion_informales`. No es texto y no puede llevar un nombre adentro.
+IDENTIFICADOR = re.compile(r"[a-z0-9]+(?:[_.:][a-z0-9]+)+")
+
+
+def seudonimo(n):
+    """`[A]` … `[Z]`, y después `[AA]`, `[AB]`…: nunca el mismo para dos nombres."""
+    letras = ""
+    n += 1
+    while n:
+        n, resto = divmod(n - 1, 26)
+        letras = chr(65 + resto) + letras
+    return f"[{letras}]"
+
+
 def anonimizar(obj, ctx):
     """Enmascara cédulas, RUC, mails y nombres, también dentro de texto libre."""
     if isinstance(obj, dict):
@@ -231,17 +294,21 @@ def anonimizar(obj, ctx):
             return ctx["ci"][k]
         s = MAIL_RE.sub("correo@ejemplo.uy",
                         RUC_RE.sub("21xxxxxxxxxx", CI_RE.sub(rep_ci, obj)))
+        if IDENTIFICADOR.fullmatch(s):
+            return s
         bajo = s.lower()
         for t in ctx["orden"]:
             if t.lower() not in bajo:
                 continue
-            seudo = ctx["nom"].setdefault(t.lower(), "[%s]" % chr(65 + len(ctx["nom"]) % 26))
-            # Ni `\b` adelante ni atrás. Atrás, para alcanzar fragmentos pegados
-            # (un nombre dentro de un mail). Adelante, porque `_` es carácter de
-            # palabra para `\b`: contra "Socia_N__99_Nombre_Apellido.jpg" —que
+            seudo = ctx["nom"].setdefault(t.lower(), seudonimo(len(ctx["nom"])))
+            # Palabra entera, medida en LETRAS y no con `\b`. Con `\b` el `_`
+            # cuenta como letra, y contra "Socia_N__99_Nombre_Apellido.jpg" —que
             # es como vienen las rutas— `\bNombre` no matcheaba y el nombre
-            # viajaba intacto en los archivos de evidencia.
-            s = re.sub(r"(?<![A-Za-zÁÉÍÓÚÑáéíóúñ])" + re.escape(t), seudo, s,
+            # viajaba intacto. Y entera de los dos lados: sin el límite de atrás,
+            # un apellido corto se comía el arranque de una palabra común
+            # («ley» en «leyeron»). Un nombre dentro de un mail no necesita el
+            # caso suelto: el mail ya se reemplazó entero más arriba.
+            s = re.sub(f"(?<![{LETRAS}])" + re.escape(t) + f"(?![{LETRAS}])", seudo, s,
                        flags=re.IGNORECASE)
             bajo = s.lower()
         return s
