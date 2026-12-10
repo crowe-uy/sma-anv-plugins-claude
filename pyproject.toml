@@ -18,7 +18,6 @@ select = ["E", "F", "W", "I", "B", "UP"]
 # acá.
 [tool.ruff.lint.per-file-ignores]
 "plugins/anv-subsidios/herramientas/derivar-manifiesto.py" = ["E741"]
-"plugins/anv-subsidios/herramientas/estado-paquete.py" = ["E501", "E731"]
 "plugins/anv-subsidios/herramientas/generar-ficha.py" = ["UP031"]
 "plugins/anv-subsidios/herramientas/migrar.py" = ["B905"]
 "plugins/anv-subsidios/herramientas/normalizar-vocabulario.py" = ["B905", "B007"]
