@@ -35,27 +35,31 @@ MODELOS = _DOCS.get("modelos") or {}
 ALIAS = {v["alias"]: k for k, v in DOCUMENTOS.items() if v.get("alias")}
 
 
-def documento_de(prefijo):
+def documento_de(prefijo: str) -> str | None:
     """La clave del diccionario para un prefijo de `entradas`, o None.
 
-    Devuelve None para los prefijos que NO son documentos: `paquete`, `gapev`,
-    `sigb`, y los de `estructura` (`archivo`, `documento`, `historico`), que
-    apuntan a la ficha misma y no al diccionario.
+    Devuelve None para los prefijos que NO son documentos: `paquete` y los de
+    `estructura` (`archivo`, `documento`, `historico`), que apuntan a la ficha
+    misma y no al diccionario. `gapev` y `sigb` SÍ son documentos: los carga un
+    script en vez de un lector, pero están declarados como cualquier otro.
     """
     if prefijo in DOCUMENTOS:
         return prefijo
     return ALIAS.get(prefijo)
 
 
-def resolver_entrada(entrada):
+def resolver_entrada(entrada: str) -> tuple[str | None, str, str]:
     """`acta.socios` -> ('documento', 'acta_asamblea', 'socios').
 
     El primer elemento dice contra que se resuelve:
       documento   -> DOCUMENTOS[clave].campos[campo]
       paquete     -> el bloque `paquete` del diccionario
-      externo     -> campos_analista (GAPEV/SIGB)
+      externo     -> DOCUMENTOS[gapev|sigb].campos[campo]: un documento que
+                     carga un script (`lee: script`) y no un lector, asi que
+                     `cobertura-datos.py` no lo cuenta como hueco de extraccion
       estructura  -> la propia ficha (archivo/documento/historico)
-      previo      -> lo resuelve el analista al armar el paquete, fuera de la
+      previo      -> DOCUMENTOS[clave].campos[campo] de un documento que el
+                     analista resuelve al armar el paquete, fuera de la
                      herramienta: el correo vive en Outlook
       None        -> no resuelve contra nada declarado: es un hueco del catalogo
     """
@@ -204,7 +208,7 @@ def verificador_ci(digitos):
     un verificador equivocado para toda una generacion de socios.
     """
     siete = str(digitos).zfill(7)
-    suma = sum(int(d) * p for d, p in zip(siete, _PESOS_CI))
+    suma = sum(int(d) * p for d, p in zip(siete, _PESOS_CI, strict=False))
     return str((10 - suma % 10) % 10)
 
 
@@ -540,7 +544,7 @@ def manuscrito_sin_corroborar(ficha):
     return avisos
 
 
-def declarado(campo, campos):
+def declarado(campo: str, campos: dict) -> bool:
     """¿`campo` esta declarado en `campos`?
 
     Hay claves que llevan punto a proposito porque espejan una ruta
@@ -550,51 +554,109 @@ def declarado(campo, campos):
     return campo in campos or campo.split(".")[0] in campos
 
 
-def catalogo_coherente():
-    """Entradas del catalogo que no resuelven contra nada declarado.
+def _campo_incoherente(donde: str, dueno: str, campo: str, campos: dict) -> list[str]:
+    """Que `campo` —o `campo.columna`— este declarado en `campos` de `dueno`."""
+    if not declarado(campo, campos):
+        return [f"catálogo  {donde} nombra '{campo}', que no es un campo declarado "
+                f"de {dueno}"]
+    if "." not in campo or campo in campos:
+        return []
+    # La entrada baja a una COLUMNA: `f21.ingresos.nominal`. Se usa cuando el
+    # control no necesita el campo entero sino una columna concreta —S08 compara
+    # contra nominales, no contra liquidos; C10 cuenta los socios ACTIVOS de
+    # GAPEV, no el total— y entonces `cobertura-datos.py` puede ver que el
+    # documento esta pero esa columna no. Si la columna no existe hay que
+    # decirlo: una entrada que no resuelve rompe el evaluador en silencio.
+    raiz, _, col = campo.partition(".")
+    cols = (campos.get(raiz) or {}).get("columnas") or {}
+    if col and col not in cols:
+        return [f"catálogo  {donde} nombra la columna '{col}', que no está "
+                f"declarada en {dueno}.{raiz}. Declaradas: "
+                f"{', '.join(sorted(cols)) or 'ninguna'}"]
+    return []
+
+
+def _entrada_incoherente(cid: str, entrada: str) -> list[str]:
+    """Por que una entrada de `cid` no resuelve contra documentos.yml, si no lo hace.
+
+    Las cinco clases de `resolver_entrada` se chequean todas. Hasta el
+    09/12/2026 solo se miraban `documento` y `estructura`, asi que las entradas
+    de GAPEV, SIGB y el correo pasaban sin que nadie preguntara si el campo
+    existia: seis de ellas no existian (`sigb.historial_subsidios`,
+    `correo.remitente`…) y el guardia decia que el catalogo estaba limpio.
+    """
+    clase, doc, campo = resolver_entrada(entrada)
+    donde = f"{cid}: la entrada '{entrada}'"
+    if clase is None:
+        return [f"catálogo  {donde} no resuelve contra ningún documento, alias ni "
+                f"bloque declarado"]
+    if not campo:
+        return []
+    if clase == "paquete":
+        return _campo_incoherente(donde, "paquete", campo, _DOCS.get("paquete") or {})
+    if clase == "estructura":
+        # Sin esto, una entrada puede apuntar a un campo inventado del bloque
+        # `estructura` y nadie se entera: paso con S01 y S02, que durante un rato
+        # apuntaron a cuatro campos que ningun archivo escribia.
+        return _campo_incoherente(donde, f"estructura.{doc}", campo,
+                                  ESTRUCTURA[doc].get("campos") or {})
+    # documento, externo, previo: los tres son documentos del diccionario.
+    if doc not in DOCUMENTOS:
+        return [f"catálogo  {donde} apunta a '{doc}', que no es un documento "
+                f"declarado en documentos.yml"]
+    return _campo_incoherente(donde, doc, campo, DOCUMENTOS[doc].get("campos") or {})
+
+
+def _control_incoherente(cid: str, cat: dict) -> list[str]:
+    """`documento`, `campo` y `remedia_con` de un control, contra documentos.yml.
+
+    `remedia_con` tiene que nombrar un documento que declare `subsana`: es el que
+    llega para remediar la observacion de otro. S31 nombraba ahi a la Liquidacion
+    Presuntiva, que es lo que el control EXIGE, no lo que subsana.
+    """
+    problemas = []
+    doc = cat.get("documento")
+    if doc not in DOCUMENTOS:
+        problemas.append(f"catálogo  {cid}: `documento: {doc}` no está declarado en "
+                         f"documentos.yml")
+    elif cat.get("campo") and cat["campo"] not in (DOCUMENTOS[doc].get("campos") or {}):
+        problemas.append(f"catálogo  {cid}: `campo: {cat['campo']}` no es un campo "
+                         f"de {doc}")
+    remedio = cat.get("remedia_con")
+    if not remedio:
+        return problemas
+    if remedio not in DOCUMENTOS:
+        problemas.append(f"catálogo  {cid}: `remedia_con: {remedio}` no está declarado "
+                         f"en documentos.yml")
+        return problemas
+    subsana = DOCUMENTOS[remedio].get("subsana")
+    if not subsana:
+        problemas.append(f"catálogo  {cid}: `remedia_con: {remedio}` no declara "
+                         f"`subsana`. ¿Es el documento que el control exige, en vez "
+                         f"del que remedia la observación?")
+    elif subsana not in DOCUMENTOS:
+        problemas.append(f"catálogo  {cid}: `remedia_con: {remedio}` subsana "
+                         f"'{subsana}', que no está declarado en documentos.yml")
+    return problemas
+
+
+def catalogo_coherente() -> list[str]:
+    """Lo de controles.yml que no resuelve contra documentos.yml.
 
     Es un chequeo del CATALOGO, no de una ficha: corre siempre, aunque no se
     pase ningun archivo. Existe porque la etapa de evaluacion es un script que
     sigue `entradas` hasta un campo concreto, y una entrada que no resuelve la
     rompe en silencio. Antes de la tabla de alias habia 31; el objetivo es cero.
+
+    Mira las `entradas` de todas las clases, el `documento` y el `campo` de cada
+    control, y su `remedia_con`. Lo exige tambien `tests/test_catalogo.py`, sin
+    lista de excepciones.
     """
     problemas = []
     for cid, cat in sorted(CATALOGO.items()):
         for e in (cat.get("entradas") or []):
-            clase, doc, campo = resolver_entrada(e)
-            if clase is None:
-                problemas.append(f"catálogo  {cid}: la entrada '{e}' no resuelve "
-                                 f"contra ningún documento, alias ni bloque declarado")
-            elif clase == "documento" and campo:
-                campos = DOCUMENTOS[doc].get("campos") or {}
-                if not declarado(campo, campos):
-                    problemas.append(f"catálogo  {cid}: la entrada '{e}' nombra "
-                                     f"'{campo}', que no es un campo de {doc}")
-                elif "." in campo and campo not in campos:
-                    # La entrada baja a una COLUMNA: `f21.ingresos.nominal`. Se
-                    # usa cuando el control no necesita el campo entero sino una
-                    # columna concreta —S08 compara contra nominales, no contra
-                    # liquidos— y entonces `cobertura-datos.py` puede ver que el
-                    # documento esta pero esa columna no. Si la columna no existe
-                    # hay que decirlo: una entrada que no resuelve rompe el
-                    # evaluador en silencio.
-                    raiz, _, col = campo.partition(".")
-                    cols = ((campos.get(raiz) or {}).get("columnas") or {})
-                    if col and col not in cols:
-                        problemas.append(
-                            f"catálogo  {cid}: la entrada '{e}' nombra la columna "
-                            f"'{col}', que no está declarada en {doc}.{raiz}. "
-                            f"Declaradas: {', '.join(sorted(cols)) or 'ninguna'}")
-            elif clase == "estructura" and campo:
-                # Mismo chequeo para archivo/documento/historico. Sin esto, una
-                # entrada puede apuntar a un campo inventado del bloque
-                # `estructura` y nadie se entera: paso con S01 y S02, que durante
-                # un rato apuntaron a cuatro campos que ningun archivo escribia.
-                campos = (ESTRUCTURA[doc].get("campos") or {})
-                if not declarado(campo, campos):
-                    problemas.append(f"catálogo  {cid}: la entrada '{e}' nombra "
-                                     f"'{campo}', que no es un campo declarado de "
-                                     f"estructura.{doc}")
+            problemas += _entrada_incoherente(cid, str(e))
+        problemas += _control_incoherente(cid, cat)
     return problemas
 
 
@@ -1363,7 +1425,7 @@ def validar(ruta, solo_extraccion=False):
     problemas += claves_desconocidas(ficha)
 
     # El campo que declara el control tiene que existir en el documento
-    for cid, ctrl in ficha.get("controles", {}).items():
+    for cid in ficha.get("controles", {}):
         cat = CATALOGO.get(cid)
         if not cat or not cat.get("campo"):
             continue
@@ -1489,11 +1551,12 @@ def main():
     fallos = 0
     incoherente = catalogo_coherente()
     if not rutas and not incoherente:
-        print("✓ catálogo  las entradas de controles.yml resuelven contra "
-              "documentos.yml")
+        print("✓ catálogo  las entradas, los campos y los remedia_con de "
+              "controles.yml resuelven contra documentos.yml")
         return 0
     if incoherente:
-        print(f"✗ catálogo  ({len(incoherente)} entrada(s) que no resuelven)")
+        print(f"✗ catálogo  ({len(incoherente)} cosa(s) de controles.yml que no "
+              f"resuelven contra documentos.yml)")
         for x in incoherente[:8]:
             print(f"    {x}")
         fallos += 1

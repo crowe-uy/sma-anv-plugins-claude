@@ -17,7 +17,9 @@
 #                analista = admite juicio; la herramienta propone, no concluye
 #   alcance      skill = lo resuelve la herramienta
 #                previo = ya está resuelto antes del análisis documental
-#   remedia_con  documento que subsana la observación de este control
+#   remedia_con  documento que subsana la observación de este control. Tiene
+#                que declarar `subsana` en documentos.yml: el documento que el
+#                control EXIGE no va acá (tests/test_catalogo.py lo verifica)
 #   ayuda        texto del relevamiento que se le muestra al analista
 #   nota         por qué el criterio dice lo que dice (auditoría)
 #
@@ -33,6 +35,8 @@
 #   - C21-C25 nunca pasaron por validación con la analista.
 #   - C10: el umbral es sobre los presentes en la votación y el padrón de
 #     GAPEV da el total de socios.
+#     (09/12/2026: la cantidad que se toma de GAPEV pasó a ser la de socios
+#     activos, no el total. El umbral sigue siendo sobre los presentes.)
 
 version: 2.0
 
@@ -93,7 +97,8 @@ controles:
 
   - id: C03
     nombre: Certificado de Autoridades vigente
-    documento: certificado_autoridades
+    documento: gapev
+    campo: cert_autoridades
     entradas: [gapev.cert_autoridades, cert_notarial.autoridades, paquete.fecha_solicitud]
     tipo: regla
     fuente: documento
@@ -108,8 +113,8 @@ controles:
       La fecha de vencimiento del Certificado de Autoridades y las autoridades
       vigentes se extrae de GAPEV. En caso de no estar vigentes se debe solicitar un
       Certificado Notarial de Firmas con autoridades nuevas o extensión de la
-      anterior y el período de la misma. Si no hay respaldo notarial, se observa y
-      detiene el análisis.
+      anterior y el período de la misma. Si no hay respaldo notarial, se observa;
+      el análisis de los socios sigue.
     criterio: >
       No es un documento que envíe la cooperativa: es un control que el analista
       hace contra GAPEV. Se compara la fecha de vencimiento del certificado contra
@@ -133,9 +138,18 @@ controles:
       remedia la observación es el Certificado Notarial de Autoridades, cuyo
       análisis devuelve la tabla de autoridades vigentes.
 
+      **Alineado el 09/12/2026.** La `ayuda` seguía diciendo «se observa y detiene
+      el análisis», que es el texto original del relevamiento y lo contrario del
+      criterio validado: un agente que leyera la ayuda podía cortar el análisis de
+      los socios. Ahora dice lo mismo que el criterio.
+
+      Y el control pasó a `documento: gapev`, `campo: cert_autoridades`. Colgaba
+      de `certificado_autoridades`, que no tiene campos: el dato siempre estuvo en
+      GAPEV, y el visor lo agrupaba bajo un documento vacío.
+
   - id: C04
     nombre: Certificado de Regularidad vigente
-    documento: certificado_regularidad
+    documento: gapev
     campo: cert_regularidad
     entradas: [gapev.cert_regularidad, constancia_regularizacion_mvot.constancia, paquete.fecha_solicitud]
     tipo: regla
@@ -167,9 +181,17 @@ controles:
       paquete completo. No lo es — bloquea la carga del subsidio, no el análisis de
       los socios.
 
+      **Pasó a `documento: gapev` el 09/12/2026**, con el mismo `campo:
+      cert_regularidad`, que en GAPEV sí existe y es el que lee. Antes colgaba de
+      `certificado_regularidad.cert_regularidad`, que es lo que la cooperativa
+      adjunta en papel: el criterio mismo dice que el dato válido es el de GAPEV.
+      Ese campo del certificado no se retiró —ver la nota de
+      `certificado_regularidad` en documentos.yml—, pero ningún control lo lee.
+
   - id: C05
     nombre: Autoridades vigentes coinciden con los firmantes
-    documento: certificado_autoridades
+    documento: gapev
+    campo: autoridades
     entradas: [gapev.autoridades, acta.firmas, f20.firmas_autoridades, f21.firmas, cert_notarial.autoridades]
     tipo: mixto
     fuente: documento
@@ -193,6 +215,10 @@ controles:
     observacion: >
       Las autoridades firmantes no coinciden con las registradas como vigentes.
       Deben enviar Certificado Notarial de Firmas con las autoridades actuales.
+    nota: >
+      Pasó a `documento: gapev`, `campo: autoridades` el 09/12/2026. Colgaba de
+      `certificado_autoridades`, un documento sin campos: la tabla de autoridades
+      con la que compara está en GAPEV.
 
   - id: C06
     nombre: Antigüedad del Acta de Asamblea
@@ -278,7 +304,7 @@ controles:
     nombre: Resultado de la votación
     documento: acta_asamblea
     campo: votacion
-    entradas: [acta.votacion, gapev.cantidad_socios]
+    entradas: [acta.votacion, gapev.cantidad_socios.activos]
     tipo: mixto
     fuente: documento
     sistema: GAPEV
@@ -296,19 +322,25 @@ controles:
       socios se controla en GAPEV.
 
       El dato ya no se le pide a la analista: `gapev.cantidad_socios` llega en el
-      documento GAPEV con `activos`, `inactivos` y `total`. Si el total del cabezal no
-      coincide con la cantidad de socios del padrón, se guardan los dos y la diferencia
-      es ella misma un hallazgo.
+      documento GAPEV con `activos`, `inactivos` y `total`. **La cantidad de socios
+      es la de socios activos** —`gapev.cantidad_socios.activos`—, no el total. Si
+      el total del cabezal no coincide con la cantidad de socios del padrón, se
+      guardan los dos y la diferencia es ella misma un hallazgo.
     observacion: >
       El Acta no permite determinar el resultado de la votación por cada socio.
     nota: >
       Corregido en validación: el relevamiento decía que no se admitía "por
       unanimidad". En la práctica sí se acepta.
 
+      **Corregido con analista el 09/12/2026**: la cantidad de socios se toma de
+      «socios activos» de GAPEV, no del total. La entrada baja a la columna
+      (`gapev.cantidad_socios.activos`) para que un evaluador no tome el total
+      por estar en el mismo campo.
+
   - id: C11
     nombre: Categorización del trámite en el Acta
     documento: acta_asamblea
-    entradas: [acta.categorizacion, acta.socios, sigb.historial_subsidios]
+    entradas: [acta.categorizacion, acta.socios, sigb.tipo_subsidio]
     tipo: mixto
     fuente: externo
     sistema: SIGB
@@ -323,9 +355,25 @@ controles:
       Si el trámite es una Modificación, el Acta debe aclararlo sí o sí. Si no lo
       aclara, se observa el Acta. Para Nueva o Renovación alcanza con mencionar que
       solicitan subsidio.
+
+      Cuando el Acta menciona un tipo de trámite para un socio —nueva solicitud,
+      renovación o modificación: `menciona_nueva`, `menciona_renovacion`,
+      `menciona_modificacion` de `acta.categorizacion`— tiene que ser el que
+      registra SIGB para ese socio (`sigb.tipo_subsidio`). Si no coinciden, se
+      observa el Acta.
     observacion: >
-      El Acta no aclara que el trámite del socio [N] corresponde a una Modificación
-      de subsidio vigente. Deben enviar acta refrendada.
+      El Acta no categoriza correctamente el trámite del socio [N]: [no aclara que
+      corresponde a una Modificación de subsidio vigente / lo menciona como
+      [nueva solicitud / renovación / modificación], que no es el tipo de trámite
+      que le corresponde]. Deben enviar acta refrendada.
+    nota: >
+      **Ampliado con analista el 09/12/2026.** Se agregó la columna
+      `menciona_nueva` y el cruce contra el documento SIGB: el tipo que menciona
+      el Acta y el que registra SIGB tienen que coincidir, y si no, se observa.
+      Antes sólo se observaba la Modificación no aclarada, y una Renovación
+      mencionada como solicitud nueva pasaba. La entrada `sigb.tipo_subsidio`
+      reemplaza a `sigb.historial_subsidios`, que no estaba declarada en ningún
+      documento.
 
   - id: C12
     nombre: Formato oficial del F20 sin alteraciones
@@ -506,7 +554,7 @@ controles:
     nombre: Cuota total y cuotas resultantes contra SIGB
     documento: cuadro_division
     campo: encabezado
-    entradas: [cuadro.encabezado, sigb.cuota_prestamo_principal]
+    entradas: [cuadro.encabezado, sigb.cuota_prestamo]
     tipo: regla
     fuente: externo
     sistema: SIGB
@@ -525,11 +573,21 @@ controles:
       margen de tolerancia. La cuota resultante de cada socio se corrobora contra
       SIGB antes de usarse como cuota real. El analista marca si coinciden o no; si
       marca que no, se observa.
+
+      El valor de SIGB es el renglón «Cuota préstamo sigb» del documento SIGB
+      (`sigb.cuota_prestamo`), en UR como la «Cuota total» del Cuadro
+      (`cuadro.encabezado.cuota_total`).
     observacion: >
       La Cuota Total declarada en el Cuadro de División de Cuotas no coincide con el
       valor registrado para la cooperativa.
     nota: >
       Validado: a diferencia de C17, acá no hay margen por redondeo.
+
+      **Precisado con analista el 09/12/2026**: la «Cuota total» del Cuadro se
+      corrobora contra la «Cuota préstamo sigb» del `.docx` de SIGB que la
+      analista deja en el paquete. La entrada `sigb.cuota_prestamo` reemplaza a
+      `sigb.cuota_prestamo_principal`, que no estaba declarada en ningún
+      documento.
 
   - id: C20
     nombre: Planilla casa-socio
@@ -747,7 +805,11 @@ controles:
   - id: S03
     nombre: Tipo de trámite
     documento: ninguno
-    entradas: [acta.categorizacion, sigb.historial_subsidios]
+    # `sigb.tipo_subsidio` reemplaza a `sigb.historial_subsidios`, que no estaba
+    # declarada (09/12/2026). Lo que el documento SIGB no trae es la fecha de
+    # otorgamiento que mide los 3 meses de una Modificación: esa sigue saliendo
+    # del `campo_analista`.
+    entradas: [acta.categorizacion, sigb.tipo_subsidio]
     tipo: regla
     fuente: externo
     sistema: SIGB
@@ -867,7 +929,11 @@ controles:
     # nivel de campo eso se ve como «resuelto» y el evaluador después no
     # encuentra contra qué comparar; a nivel de columna, `cobertura-datos.py` lo
     # marca como hueco antes de gastar un agente evaluador.
-    entradas: [f21.egresos, f21.ingresos.nominal]
+    #
+    # `f21.totales` se sumó el 09/12/2026: el criterio compara «sumatorias», y
+    # el formulario declara las suyas —`total_nominal`, `total_egresos`—. Son
+    # el contraste de la suma de los renglones, que es manuscrita.
+    entradas: [f21.egresos, f21.ingresos.nominal, f21.totales]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -940,12 +1006,24 @@ controles:
       que la de GAPEV y vuelven a enviar el F21 quitando el socio que habían declarado,
       no se acepta y se observa nuevamente, ya que antes habían declarado un integrante
       más en la vivienda».
+
+      **El cruce es por cédula.** El F21 puede traer sólo las cédulas del núcleo, sin
+      nombre ni parentesco: con eso alcanza para corroborar en GAPEV que el padrón es
+      el correcto. Que al F21 le falte el nombre o el parentesco de un integrante no
+      es por sí sola una diferencia de padrón; la diferencia es una cédula que está
+      en uno y no en el otro, o un dato que los dos traen y no coincide.
     observacion: >
       Diferencia de padrón social, deben quitar/agregar a [Nombre] del núcleo
       familiar, se aconseja comunicarse con el MVOT e informar que se encuentran
       solicitando subsidio. Recuerden que los formularios F21 son declaraciones
       juradas: en caso de FALSEDAD aplica lo dispuesto por los arts. 237 y 239 del
       Código Penal.
+    nota: >
+      **Precisado con analista el 09/12/2026**: un F21 que declara el núcleo sólo
+      con cédulas, sin nombres ni vínculo, es lo que la analista corrobora en
+      GAPEV, y no es una diferencia de padrón. Como S10 detiene el trámite, leer
+      la columna vacía como diferencia podía frenar a un socio con el padrón
+      correcto.
 
   - id: S11
     nombre: No se retiran integrantes ya declarados
@@ -1140,7 +1218,10 @@ controles:
     nombre: Negativo de Actividad vigente y sin leyenda
     documento: bps_negativo
     campo: negativo
-    entradas: [bps_negativo.negativo, paquete.fecha_solicitud, bps_hln.aportes, recibos.meses, f21.ingresos]
+    # `bps_hln.vinculos` y `liquidacion_presuntiva.solicitud` se sumaron el
+    # 09/12/2026 con la excepción del seguro de desempleo: son dos de las señales
+    # de amparo que enumera S31.
+    entradas: [bps_negativo.negativo, paquete.fecha_solicitud, bps_hln.aportes, bps_hln.vinculos, recibos.meses, f21.ingresos, liquidacion_presuntiva.solicitud]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1154,10 +1235,31 @@ controles:
       declarar que al día de su emisión no existen registros de actividad laboral en
       desarrollo ni haberes generados en el mes anterior. Si trae la leyenda de que
       no cumple los requisitos, no sirve.
+
+      **Seguro de desempleo.** Si el integrante está amparado por el seguro por
+      desempleo —las señales son las de S31—, el Negativo marca actividad porque
+      cobra de BPS. Esa actividad no es un ingreso sin declarar: lo que corresponde
+      pedir es la **Historia Laboral** de ese integrante, que es donde se ve el
+      amparo, y no los recibos ni una actualización del F21. Con Liquidación
+      Presuntiva no se piden recibos (S23, S31).
     observacion: >
-      El Negativo de BPS de [Nombre] registra actividad reciente o no corresponde al
-      mes de la solicitud. Deben presentar la Historia Laboral completa, los recibos
-      correspondientes y actualizar el Formulario F21.
+      El Negativo de BPS de [Nombre] [no corresponde al mes de la solicitud /
+      registra actividad]. Deben presentar [un Negativo de Actividad emitido en el
+      mes de la solicitud / la Historia Laboral de [Nombre]].
+    nota: >
+      **Corregido con analista el 09/12/2026**, sobre un integrante en seguro de
+      desempleo: el Negativo le figuraba con actividad porque cobra de BPS, y la
+      observación le pedía «la Historia Laboral completa, los recibos
+      correspondientes y actualizar el Formulario F21». Lo que corresponde es la
+      Historia Laboral; los recibos no hacen falta si presentó la Liquidación
+      Presuntiva, y esa actividad no es motivo para pedir que actualicen el F21.
+      La observación ya no pide ninguna de las dos cosas, y tampoco «completa»:
+      S17 precisó que la Historia Laboral que se pide es la del último año más la
+      hoja de resumen.
+
+      Si la actividad del Negativo es un ingreso de verdad que el F21 no declara,
+      lo observa S20 contra la Historia Laboral, que es donde pide actualizar el
+      F21 y presentar los recibos.
 
   - id: S19
     nombre: Consulta de Actividad cuando corresponde
@@ -1249,9 +1351,19 @@ controles:
       Si en la HLN figura socio cooperativista, socio colaborador o empresa abierta,
       se exige Certificado de Contador Público con timbre profesional, aunque no
       registre actividad ni aportes en el período.
+
+      Si la HLN no muestra ninguna de esas señales, el control **no es exigible**
+      (`no_exigible`): no falta ningún dato, no hay nada que exigir. No se presenta
+      como `pendiente_dato` ni como «falta el dato». Que falte la HLN misma lo
+      dicen S16 y S17, no éste.
     observacion: >
       La Historia Laboral de [Nombre] registra empresa abierta o calidad de socio.
       Debe presentar Certificado de Contador Público con timbre profesional.
+    nota: >
+      **Precisado el 09/12/2026**, con las notas de la analista sobre un paquete
+      real: sin señal de socio cooperativista, colaborador o empresa abierta, el
+      control no se presenta como si le faltara un dato. La ausencia de la señal
+      es la respuesta: el certificado no es exigible.
 
   - id: S23
     nombre: Cantidad y consecutividad de los recibos
@@ -1416,10 +1528,22 @@ controles:
       certificar al menos los ingresos del último trimestre o declarar expresamente
       que no percibe ingresos ni dividendos. Excepción: si aún no se cumplieron tres
       meses desde que obtuvo ese ingreso, se acepta el período que haya.
+
+      **Se dispara por cualquiera de los dos documentos**: por la HLN
+      (`bps_hln.situacion`, la misma señal que S22) **o** porque el F21 declara un
+      ingreso como empresa unipersonal o monotributista (`f21.ingresos`). Una
+      Declaración Jurada de Ingresos Informales no reemplaza al certificado: un
+      ingreso de unipersonal o monotributo no es informal.
     observacion: >
       El Certificado de Contador presentado no cumple los requisitos. Debe contar
       con timbre profesional visible, mencionar el número de afiliado CJPPU y
       certificar los ingresos del último trimestre.
+    nota: >
+      **Corregido con analista el 09/12/2026.** Un F21 declaraba un ingreso de
+      unipersonal monotributista y el socio adjuntó una DJ de ingresos
+      informales: se observó S27 por la DJ y nadie pidió el Certificado de
+      Contador, porque el disparador sólo se buscaba en la HLN. El F21 ya era
+      entrada de este control; ahora el criterio dice para qué.
 
   - id: S27
     nombre: Declaración Jurada de Ingresos Informales
@@ -1436,7 +1560,10 @@ controles:
     # quien cobra alimentos puede estar activa en otro empleo —un evaluador ya
     # lo marcó como criterio ambiguo para ese caso y derivó el control—. Si al
     # validarlo resulta que necesita su propio control, esta entrada se saca.
-    entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_pension_alimenticia.ingreso_declarado, declaracion_pension_alimenticia.declarante, f21.ingresos, f21.nucleo, bps_negativo.negativo]
+    # `declaracion_informales.formato` se sumó el 09/12/2026: el criterio exige
+    # el formulario oficial sin modificaciones y con el Art. 239, y eso es lo que
+    # registra ese campo.
+    entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_informales.formato, declaracion_pension_alimenticia.ingreso_declarado, declaracion_pension_alimenticia.declarante, f21.ingresos, f21.nucleo, bps_negativo.negativo]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1451,16 +1578,34 @@ controles:
       concepto deben coincidir con el F21, quien percibe debe integrar el núcleo, y
       el Negativo de BPS debe confirmar ausencia de actividad formal por ese
       concepto.
+
+      **El control mira el F21 primero.** La DJ se exige cuando el F21 declara un
+      ingreso informal. Si llegó una DJ y el F21 no declara ninguno, no se afirma
+      que lo declara: lo que hay es una diferencia entre los dos documentos, y se
+      dice así. Si el F21 declara ese ingreso como empresa unipersonal o
+      monotributista, lo que corresponde es el Certificado de Contador (S26), no
+      la DJ.
     observacion: >
-      Se declaran ingresos informales en el Formulario F21 sin adjuntar la
+      [Se declaran ingresos informales en el Formulario F21 sin adjuntar la
       declaración jurada firmada por quien percibe el ingreso, con su relación de
-      parentesco con el socio titular.
+      parentesco con el socio titular. / La declaración jurada de ingresos
+      informales de [Nombre] no coincide con lo declarado en el Formulario F21:
+      [monto / concepto / el F21 no declara ese ingreso].]
+    nota: >
+      **Corregido con analista el 09/12/2026.** Sobre un socio que adjuntó una DJ
+      de ingresos informales y cuyo F21 declaraba un ingreso de unipersonal
+      monotributista, la observación decía que en el F21 figuraban ingresos
+      informales, y no era así. La única observación tenía esa frase escrita, así
+      que cualquier falla de S27 la afirmaba; ahora hay una segunda para cuando
+      la DJ y el F21 no coinciden.
 
   - id: S28
     nombre: Últimos 3 recibos de servicios
     documento: servicios
     campo: facturas
-    entradas: [servicios.facturas, f21.egresos]
+    # `servicios.promedios` se sumó el 09/12/2026: «coherentes con los egresos
+    # del F21» se mide con el promedio por servicio, no factura por factura.
+    entradas: [servicios.facturas, servicios.promedios, f21.egresos]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1502,7 +1647,13 @@ controles:
   - id: S30
     nombre: Control de morosidad
     documento: ninguno
-    entradas: [sigb.posicion_garantia]
+    # Reescrita el 09/12/2026. `sigb.posicion_garantia` no estaba declarada; el
+    # documento SIGB trae `al_dia`, que dice si está al día pero no cuántas
+    # cuotas debe —el umbral de abajo sigue saliendo del `campo_analista`—, y
+    # trae UN valor por documento, mientras que este control es por socio.
+    # `f20.socios` entra por su columna `con_convenio`: es la marca «C/Convenio»
+    # que la cooperativa completa socio por socio, y el criterio la exceptúa.
+    entradas: [sigb.al_dia, f20.socios]
     tipo: regla
     fuente: externo
     sistema: SIGB
@@ -1532,7 +1683,6 @@ controles:
     efecto: observa
     decide: regla
     alcance: skill
-    remedia_con: liquidacion_presuntiva
     umbral: la situación de desempleo vigente, o dentro de los 3 o 6 meses de comprobantes contados desde la fecha de solicitud
     estado: validado
     criterio: >
@@ -1639,3 +1789,9 @@ controles:
       desde la solicitud (S17, S20, S21) y hay controles que miran el período de
       estudio de los comprobantes, de 3 a 6 meses según la variabilidad del
       ingreso (S23, y éste).** Este es de los segundos.
+
+      **09/12/2026: se le sacó `remedia_con: liquidacion_presuntiva`.** La
+      Presuntiva es el documento que este control exige, no uno que subsana la
+      observación de otro: `remedia_con` nombra a un documento que declara
+      `subsana`, y la Presuntiva no lo declara. Lo encontró el cruce mecánico de
+      los dos catálogos, que ahora es un test.
