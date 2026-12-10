@@ -382,7 +382,30 @@ documentos:
     nota: >
       Vive en Outlook, fuera de la carpeta del paquete. El analista lo valida al
       armarlo.
-    campos: {}
+
+      Los dos campos se declaran para que las entradas de C01 y C02 resuelvan
+      contra algo: hasta el 09/12/2026 `correo.remitente` y `correo.adjuntos`
+      no estaban en ningún lado y el guardia de catálogo no las miraba. Hoy no
+      los escribe nadie —ni un lector ni un script—: los dos controles se
+      siguen cargando por su `campo_analista`. Si el correo llega algún día al
+      paquete, ya tiene dónde ir.
+    campos:
+      remitente:
+        etiqueta: Casilla desde la que se envió
+        forma: escalar
+        tipo: texto
+        ayuda: >
+          C01 la compara contra `gapev.correo_oficial`, que es la casilla
+          registrada de la cooperativa.
+      adjuntos:
+        etiqueta: Adjuntos del correo
+        forma: tabla
+        columnas:
+          archivo:     {tipo: texto}
+          # C02: PDF o imagen JPG/PNG. Un enlace a Drive, OneDrive u otra nube
+          # no es un adjunto y no se acepta.
+          extension:   {tipo: texto, formato: "en minúscula y sin punto: pdf, jpg, png"}
+          enlace_nube: {tipo: booleano}
 
   gapev:
     nombre: GAPEV — padrón social
@@ -474,9 +497,12 @@ documentos:
         etiqueta: Socios registrados
         forma: pares
         columnas:
+          # C10 toma de acá la cantidad de socios contra la que mide la votación
+          # del Acta. Corregido con analista el 09/12/2026: son los ACTIVOS, no
+          # el total —antes este comentario decía que C10 cruzaba el total—.
           activos:   {tipo: numero, unidad: socios}
           inactivos: {tipo: numero, unidad: socios}
-          # C10 cruza este total contra la votación del Acta; C18 contra el Cuadro.
+          # C18 cruza este total contra las unidades del Cuadro.
           total:     {tipo: numero, unidad: socios}
       # --------------------------------------------------------- nivel socio
       nucleo:
@@ -512,6 +538,81 @@ documentos:
         ayuda: >
           S09: el que firma el F21 tiene que ser éste. Es el integrante con `titular: true`.
 
+  sigb:
+    nombre: SIGB — préstamo y subsidio
+    nivel: ambos
+    orden: 9.5
+    aporta: analista
+    versionable: false
+    lee: script
+    # Sin carpeta, igual que `gapev`: el script vive en `herramientas/`.
+    lo_lee: parsear-sigb.py
+    # Los rótulos de tres de los cuatro renglones. El del régimen no sirve: es
+    # el nombre de la cooperativa seguido del régimen, sin rótulo propio. Ojo:
+    # `lee-un-script.py` hoy sólo recorre PDF, así que para el `.docx` estas
+    # cadenas describen el formato más de lo que lo detectan. Tienen que ser las
+    # mismas que consume `parsear-sigb.py`: si la analista cambia un rótulo, que
+    # se rompan los dos a la vez.
+    se_reconoce_por:
+      - Cuota préstamo sigb
+      - Al día con cuota
+      - Tipo de subs
+    nota: >
+      Lo que dice SIGB (ANV) del préstamo de la cooperativa y del subsidio de sus
+      socios. No lo manda la cooperativa: la analista lo consulta y deja en la raíz
+      del paquete un `.docx` de cuatro renglones —régimen, cuota del préstamo en
+      SIGB, si está al día con la cuota y tipo de subsidio—, y `parsear-sigb.py` lo
+      lee como `parsear-gapev.py` lee el padrón.
+
+      Declarado el 09/12/2026. Los nombres de los campos son los que usan las
+      `entradas` de C11, C19, S03 y S30. Antes esas entradas nombraban
+      `sigb.historial_subsidios`, `sigb.cuota_prestamo_principal` y
+      `sigb.posicion_garantia`, que no estaban declarados en ningún lado: el
+      guardia de catálogo no las miraba porque `sigb` no era un documento, y un
+      evaluador que las siguiera no encontraba nada.
+    campos:
+      regimen:
+        etiqueta: Régimen según SIGB
+        forma: escalar
+        tipo: texto
+        valores: [usuarios, propietarios]
+        regla: >-
+          el renglón dice «usuario» o «propietario», en singular y detrás del
+          nombre de la cooperativa; se guarda en el canon del bloque `paquete`
+      cuota_prestamo:
+        etiqueta: Cuota del préstamo en SIGB
+        forma: escalar
+        tipo: numero
+        # En UR, como `cuadro_division.encabezado.cuota_total`: C19 las compara
+        # sin margen, y comparar UR contra pesos da una diferencia de mil veces
+        # que no se ve como error.
+        unidad: UR
+        regla: el renglón «Cuota préstamo sigb», con la coma decimal pasada a punto
+      al_dia:
+        etiqueta: ¿Está al día con la cuota?
+        forma: escalar
+        tipo: booleano
+        regla: el renglón «Al día con cuota?»; SI es true, NO es false
+        ayuda: >
+          Entrada de S30. Dice si está al día, no cuántas cuotas debe: el umbral de
+          S30 —hasta 3 cuotas vencidas impagas consecutivas— sigue necesitando la
+          consulta 7.26 que carga la analista.
+      tipo_subsidio:
+        etiqueta: Tipo de subsidio por socio
+        forma: tabla
+        columnas:
+          socio: {tipo: numero}
+          tipo:  {tipo: texto, valores: [nueva, renovacion, modificacion]}
+        ayuda: >
+          C11 lo cruza contra lo que menciona el Acta (`acta.categorizacion`) y S03
+          contra el plazo de una Modificación.
+        nota: >
+          El único ejemplo real (09/12/2026) trae UN solo valor para todo el
+          documento —«Tipo de subs: MODIFICACIÓN»—, sin decir de qué socio. La
+          tabla por socio es lo que C11 y S03 necesitan, porque cada socio tiene
+          su propio historial de subsidios. Falta acordar con las analistas cómo
+          escriben el renglón por socio.
+
   certificado_autoridades:
     nombre: Certificado de Autoridades
     nivel: cooperativa
@@ -521,6 +622,12 @@ documentos:
     versionable: false
     nota: >
       No lo envía la cooperativa: el analista lo verifica en GAPEV.
+
+      Desde el 09/12/2026 ningún control cuelga de acá: C03 y C05 pasaron a
+      `documento: gapev`, que es donde está el dato (`gapev.cert_autoridades` y
+      `gapev.autoridades`). Se conserva porque es el documento que el Certificado
+      Notarial de Autoridades viene a subsanar (`subsana`), y el visor dibuja al
+      Notarial adentro de esta sección.
     campos: {}
 
   certificado_regularidad:
@@ -532,6 +639,16 @@ documentos:
     nota: >
       Se verifica en GAPEV. La cooperativa puede adjuntarlo, pero el dato válido es el
       del sistema.
+
+      **`cert_regularidad` no lo consume ningún control** desde el 09/12/2026: C04
+      pasó a `documento: gapev` y lee `gapev.cert_regularidad`, que es «el dato
+      válido» que dice el párrafo de arriba. No se retiró porque romper es peor:
+      cuando la cooperativa adjunta el certificado, el lector necesita dónde
+      transcribirlo —sin el campo, `validar.py` rechaza la ficha por vocabulario—,
+      y dos fichas y dos fragmentos del corpus ya lo tienen escrito. Queda como
+      registro de lo que vino en papel; si difiere de GAPEV, manda GAPEV. Y el
+      documento sigue siendo el que la Constancia de regularización viene a
+      subsanar (`remedia_con` de C04).
     campos:
       cert_regularidad:
         etiqueta: Certificado presentado
@@ -688,6 +805,12 @@ documentos:
         columnas:
           acta_numero:           {tipo: texto}
           socio:                 {tipo: numero}
+          # «Menciona nueva solicitud». La pidió la analista el 09/12/2026: con
+          # las tres menciones el tipo que declara el Acta se cruza contra
+          # `sigb.tipo_subsidio`, y si no coinciden C11 observa. Con sólo dos, una
+          # solicitud nueva era la ausencia de las otras y no se podía distinguir
+          # de un Acta que no dice nada.
+          menciona_nueva:        {tipo: booleano}
           menciona_modificacion: {tipo: booleano}
           menciona_renovacion:   {tipo: booleano}
           objeto_declarado:      {tipo: texto}
