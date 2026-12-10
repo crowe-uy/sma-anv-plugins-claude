@@ -2914,6 +2914,12 @@ button{font-family:Archivo,system-ui,sans-serif;cursor:pointer}
     h.appendChild(el('p',null, (fichas[0].identificacion.mes_carga||'')+
       (fichas[0].identificacion.regimen?(' · '+fichas[0].identificacion.regimen):'')+
       (D.anonimizado?' · datos enmascarados':'')));
+    /* Enlace discreto al otro visor, para comparar los dos sobre el mismo paquete. */
+    if(D.enlaceOtro){
+      var eo=el('a','ui',D.enlaceOtro.texto); eo.href=D.enlaceOtro.href;
+      eo.style.cssText='font-size:12px;color:var(--dim)';
+      var po=el('p'); po.appendChild(eo); h.appendChild(po);
+    }
     r.appendChild(h);
 
     ['cooperativa','socio'].forEach(function(tipo){

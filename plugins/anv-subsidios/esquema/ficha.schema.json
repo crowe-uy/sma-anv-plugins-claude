@@ -913,6 +913,14 @@
         }
       }
     },
+    "notas_analista": {
+      "type": "string",
+      "description": "Notas de la analista sobre esta unidad. Texto libre; no sale a la cooperativa. Las escribe el visor nuevo."
+    },
+    "notas_paquete": {
+      "type": "string",
+      "description": "Notas de la analista sobre el paquete entero. Sólo en la ficha de la cooperativa."
+    },
     "observaciones_libres": {
       "type": "array",
       "description": "Observaciones que escribe el analista y que ningún control produjo. Cubren lo que la lógica no previó. Viajan con la ficha y se copian al Gestor junto con las demás.",
