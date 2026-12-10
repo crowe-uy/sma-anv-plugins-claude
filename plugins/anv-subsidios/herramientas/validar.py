@@ -251,6 +251,27 @@ def nivel_de(ficha):
     return "C" if ficha.get("tipo") == "cooperativa" else "S"
 
 
+def regimen_de(ficha):
+    """El régimen de la cooperativa: `usuarios`, `propietarios` o None si no se sabe.
+
+    Vale el de `identificacion`, que es el que confirma la analista. Si falta,
+    se toma el que declara el F20 del propio cabezal, cuando todos sus
+    formularios dicen lo mismo.
+    """
+    regimen = (ficha.get("identificacion") or {}).get("regimen")
+    if regimen:
+        return regimen
+    versiones = ((ficha.get("documentos") or {}).get("f20") or {}).get("versiones") or []
+    if not versiones:
+        return None
+    filas = ((versiones[-1].get("datos") or {}).get("datos_institucionales") or {}).get("valor") or []
+    if isinstance(filas, dict):
+        filas = [filas]
+    declarados = {f.get("regimen") for f in filas if isinstance(f, dict) and f.get("regimen")}
+    declarados &= {"usuarios", "propietarios"}
+    return declarados.pop() if len(declarados) == 1 else None
+
+
 def aplica_a_la_ficha(cat, ficha):
     """Si el `aplica_a` del control alcanza a esta unidad.
 
@@ -264,7 +285,13 @@ def aplica_a_la_ficha(cat, ficha):
     if a in (None, "todas", "todos"):
         return True
     ident = ficha.get("identificacion") or {}
-    regimen = ident.get("regimen")
+    regimen = regimen_de(ficha)
+    # Sin régimen no se descarta nada. Un `no_aplica` es una conclusión, y
+    # «no sé de qué régimen es» no la sostiene: en un paquete de usuarios el
+    # régimen se escribió después de preevaluar y C16-C19 —todo el Cuadro de
+    # División— quedaron como «no aplica» sin que nadie los mirara.
+    if regimen is None:
+        return True
     if a == "usuarios":
         return regimen == "usuarios"
     if a == "propietarios":

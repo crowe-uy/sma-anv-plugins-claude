@@ -110,8 +110,7 @@ def resolver(ficha, val, solo=None):
         if not val.aplica_a_la_ficha(cat, ficha):
             veredictos[cid] = dict(base, estado="no_aplica", hallazgo=(
                 f"No se evalúa: el catálogo lo exige a «{cat.get('aplica_a')}» y "
-                f"esta cooperativa es de "
-                f"«{(ficha.get('identificacion') or {}).get('regimen')}»."))
+                f"esta cooperativa es de «{val.regimen_de(ficha)}»."))
             continue
 
         if mira_el_historico(cat) and ronda == 1:
