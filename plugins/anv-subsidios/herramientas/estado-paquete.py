@@ -326,9 +326,10 @@ def lecturas_sin_fundir(db: pathlib.Path, grupos: list[dict]) -> list[str]:
 def validacion(val, ruta: pathlib.Path, solo_extraccion: bool = False) -> tuple[list, list]:
     """(problemas, avisos) de una ficha.
 
-    Un aviso no es un error: un control que el catálogo agregó después del
-    análisis, una nota de estilo. Se muestra, pero no deja una ficha sin
-    terminar —antes sí, y la única salida que se ofrecía era rehacerla—.
+    Un aviso no es un error: un `hallazgo` vacío, una nota de estilo. Se
+    muestra, pero no deja una ficha sin terminar —antes sí, y la única salida
+    que se ofrecía era rehacerla—. El aviso de cobertura es la excepción, y
+    no se decide acá: lo mira `que_falta_evaluar`.
     """
     problemas, avisos, _notas = val.validar(str(ruta), solo_extraccion=solo_extraccion)
     return problemas, avisos
