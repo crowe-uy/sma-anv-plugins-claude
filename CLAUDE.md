@@ -27,36 +27,46 @@ la carpeta del paquete  →  leer cada página  →  resolver los controles  →
 Para instalar y para el detalle de cada carpeta están `README.md` (raíz) y
 `plugins/anv-subsidios/README.md`. Acá va lo que no se deduce leyéndolos.
 
-## Dónde se edita — leer esto antes de tocar nada
+## Dónde se edita
 
-**`plugins/anv-subsidios/` no se edita a mano.** Es el destino de publicación:
-`publicar.py --aplicar` hace `shutil.rmtree()` sobre esa carpeta antes de
-copiar, así que un cambio hecho ahí desaparece sin aviso en la próxima
-publicación.
+**El plugin se edita acá, en `plugins/anv-subsidios/`.** Ya no hay una copia
+aparte en `~/.claude/skills/`: el repo es la única fuente, y cada cambio va en
+su rama.
 
 | ruta | qué es | ¿git? |
 |---|---|---|
-| `~/.claude/skills/anv-subsidios/` | **donde se edita.** Claude Code lo carga como `anv-subsidios@skills-dir`: se prueba sin publicar nada | no |
-| `plugins/anv-subsidios/` | **destino de publicación.** Se borra y se reescribe entero | sí — es lo único versionado |
+| `plugins/anv-subsidios/` | el plugin: **donde se edita** | sí |
+| `tests/` | los tests, con datos sintéticos o anonimizados | sí |
 | `anv-subsidios/casos/`, `anv-subsidios/relevamiento/` | los datos de trabajo: paquetes reales y el procedimiento de la ANV | **no, a propósito** |
 
 El ciclo completo:
 
 ```bash
-# 1 · editar en ~/.claude/skills/anv-subsidios/   (está fuera del directorio
-#     del proyecto, así que escribir ahí puede pedir permiso)
+# 1 · editar en plugins/anv-subsidios/, en una rama
 
-# 2 · simular la publicación: revisa archivo por archivo que no salgan datos
-python publicar.py
+# 2 · probar el plugin sin instalarlo
+claude --plugin-dir ./plugins/anv-subsidios
 
-# 3 · publicar, y de paso fijar la versión en plugin.json
-python publicar.py --version 0.6.0 --aplicar
+# 3 · los tres chequeos, antes de cada commit
+python -m pytest
+python -m ruff check .
+python publicar.py            # la guarda: que no salga un dato de nadie
 
-# 4 · validar lo publicado, commitear, taguear
+# 4 · al cerrar una versión: fijarla, validar, commitear, taguear
+python publicar.py --version 0.7.0
 claude plugin validate --strict ./plugins/anv-subsidios
-claude plugin details anv-subsidios
 git add -A && git commit && claude plugin tag --push
 ```
+
+`publicar.py` no copia ni borra nada: revisa el plugin y los tests archivo por
+archivo y se planta si encuentra una cédula, un correo, una ruta de caso o un
+nombre del corpus.
+
+**Python**: cada cambio de comportamiento lleva su test. Los scripts de
+`herramientas/` tienen guión en el nombre, así que se cargan entre sí con
+`comun.cargar_herramienta("estado-paquete")`. Lo que `ruff` encontró en los
+scripts viejos está listado en `pyproject.toml`: quien toca un script lo limpia
+y lo saca de esa lista.
 
 El catálogo **viaja con el plugin**: ajustar un criterio es publicar una versión
 nueva, y los analistas la reciben con `claude plugin update`. Así nadie trabaja
@@ -296,16 +306,13 @@ Cosas que la documentación dice y el catálogo contradice. **Gana el catálogo.
   aparece —los `index.html`— es como catálogo embebido, no como control
   resuelto. Sigue `a_validar`, igual que C21–C25.
 - Los docstrings de `herramientas/*.py` muestran rutas del árbol de desarrollo
-  viejo (`analisis/`, `diseno/`, `visor/`). `publicar.py` aplana todo en
-  `herramientas/`: esas rutas ya no existen.
+  viejo (`analisis/`, `diseno/`, `visor/`). Esas rutas ya no existen: todo vive
+  en `herramientas/`.
 - Hay paquetes en `casos/` con fragmentos anteriores a 0.3.0 —`opus.json` y
   `sonnet.json` en vez de `lectura.json`, y un `db/manifiesto/<unidad>.json` por
   unidad—. Lo que consuma esas rutas tiene que tolerar las dos formas.
 - `catalogo/` y `referencia/` citan archivos que no viajan con el plugin
   (`registro-validacion-2026-11-27.md`, `hallazgos-*.md`): quedaron en la
   máquina donde se desarrolla.
-- El `README.md` raíz nombra tres barreras de datos personales; la segunda,
-  `sincronizar-plugin.py`, vivía en el árbol viejo y quedó obsoleta ahora que el
-  desarrollo pasa directo por `~/.claude/skills/`. Hoy las barreras son dos.
 - Hay paquetes del corpus con `db/gapev.json` y `db/manifiesto/<unidad>.json`,
   de convenciones que el pipeline ya no escribe. Se leen, no se generan.

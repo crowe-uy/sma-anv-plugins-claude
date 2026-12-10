@@ -1,38 +1,36 @@
 #!/usr/bin/env python3
-"""Lleva el plugin de donde se desarrolla al repo que se publica.
+"""La guarda de datos personales del repositorio.
 
-Uso:  python publicar.py            simula
-      python publicar.py --aplicar  copia
-      python publicar.py --version 0.2.0 --aplicar
+Uso:  python publicar.py                   revisa lo que se va a publicar
+      python publicar.py --version 0.7.0   además, fija la versión en plugin.json
 
-El desarrollo pasa en `~/.claude/skills/anv-subsidios/`, que Claude Code carga
-solo como `anv-subsidios@skills-dir`: se edita y se prueba sin publicar nada.
-Este script es el único camino de ahí al repo, para que no haya una copia que
-quedó atrás ni un archivo que alguien movió a mano.
-
-Lo importante que hace, además de copiar: **no deja salir datos de nadie.**
-Revisa archivo por archivo antes de escribir, y si encuentra algo que parece una
-cédula, un mail o una ruta de caso real, se planta y no publica.
+El plugin se edita acá mismo, en `plugins/anv-subsidios/`. Este script ya no
+copia nada: revisa archivo por archivo el plugin y los tests, y sale con error
+si encuentra algo que parece una cédula, un mail, una ruta de caso real o el
+nombre de una persona del corpus. Se corre antes de cada commit.
 """
+
+from __future__ import annotations
+
 import argparse
 import json
 import pathlib
 import re
-import shutil
 import sys
 
-ORIGEN = pathlib.Path.home() / ".claude/skills/anv-subsidios"
 REPO = pathlib.Path(__file__).resolve().parent
-DESTINO = REPO / "plugins/anv-subsidios"
+PLUGIN = REPO / "plugins/anv-subsidios"
+# Todo lo que se versiona y puede llevar un dato copiado de un caso.
+REVISAR = [PLUGIN, REPO / "tests"]
 
-# No se copia: artefactos, resultados de pruebas, nada generado.
-EXCLUIR_DIR = {"__pycache__", ".git", "node_modules", "results", "evals"}
+# No se revisa: artefactos, resultados de pruebas, nada generado.
+EXCLUIR_DIR = {"__pycache__", ".git", "node_modules", "results", "evals", ".pytest_cache", ".ruff_cache"}
 EXCLUIR_SUF = {".pyc", ".pyo", ".log"}
 
 # Una cédula uruguaya con puntos y guión. El ejemplo que sí viaja usa cédulas
 # sintéticas (1.234.567-0 y siguientes), así que se permiten explícitamente.
 CEDULA = re.compile(r"\b\d{1,3}\.\d{3}\.\d{3}-\d\b")
-CEDULAS_OK = {f"{n}.234.567-{n-1}" for n in range(1, 10)}
+CEDULAS_OK = {f"{n}.234.567-{n - 1}" for n in range(1, 10)}
 # Y las dos que usan `validar.py` y `normalizar-vocabulario.py` para explicar el
 # digito verificador: 9.876.543-8 es valida y 9.876.543-1 es el contraejemplo
 # —bien formada e imposible—. Verificado contra el corpus: cero coincidencias.
@@ -44,7 +42,7 @@ CASO = re.compile(r"casos[/\\]20\d\d-")
 
 # `.ps1` desde que el plugin trae `instalar.ps1`. Un formato que la guarda no
 # revisa es un formato por donde puede salir un dato sin que nadie lo vea.
-REVISABLES = {".md", ".json", ".yml", ".yaml", ".py", ".ps1", ".html", ".txt"}
+REVISABLES = {".md", ".json", ".yml", ".yaml", ".py", ".ps1", ".html", ".txt", ".toml"}
 
 # Un nombre de persona, como viene en los nombres de archivo del corpus:
 # «95_Nombre_Apellido_680-0003.jpg». Dos cosas, las dos aprendidas a golpes:
@@ -61,22 +59,31 @@ REVISABLES = {".md", ".json", ".yml", ".yaml", ".py", ".ps1", ".html", ".txt"}
 #     mas rapida de que alguien apague el chequeo.
 LETRA = "A-Za-zÁÉÍÓÚÑáéíóúñ"
 MAYUS = "A-ZÁÉÍÓÚÑ"
-NOMBRE_ARCHIVO = re.compile(
-    f"(?<![{LETRA}])[{MAYUS}][{LETRA}]{{2,}}_[{MAYUS}][{LETRA}]{{2,}}(?![{LETRA}])")
+NOMBRE_ARCHIVO = re.compile(f"(?<![{LETRA}])[{MAYUS}][{LETRA}]{{2,}}_[{MAYUS}][{LETRA}]{{2,}}(?![{LETRA}])")
 # Rotulos con que alguien separo los PDF del corpus: capitalizados, pero no
 # identifican a nadie. Explicitos y uno por uno, no por umbral.
 PARES_GENERICOS = {
-    "facturas_ute", "historia_laboral", "division_cuotas", "casa_socio",
-    "acta_asamblea", "cuadro_division", "declaracion_jurada",
-    "certificado_contador", "negativo_actividad", "consulta_actividad",
-    "recibo_sueldo", "libreta_matrimonio", "partida_nacimiento", "carne_salud",
+    "facturas_ute",
+    "historia_laboral",
+    "division_cuotas",
+    "casa_socio",
+    "acta_asamblea",
+    "cuadro_division",
+    "declaracion_jurada",
+    "certificado_contador",
+    "negativo_actividad",
+    "consulta_actividad",
+    "recibo_sueldo",
+    "libreta_matrimonio",
+    "partida_nacimiento",
+    "carne_salud",
 }
 # Donde esta el corpus: adentro de este repo, pero fuera de git —el
 # `.gitignore` bloquea `casos/`—. Se puede cambiar, no saltear en silencio.
 CORPUS = REPO / "anv-subsidios/casos"
 
 
-def nombres_del_corpus(casos: pathlib.Path):
+def nombres_del_corpus(casos: pathlib.Path) -> set[str]:
     """Los nombres de persona que aparecen en los nombres de archivo del corpus."""
     nombres = set()
     for f in casos.rglob("*"):
@@ -88,8 +95,12 @@ def nombres_del_corpus(casos: pathlib.Path):
     return nombres
 
 
-def revisar(p: pathlib.Path, nombres=frozenset()):
-    """Devuelve los motivos por los que este archivo no debería publicarse."""
+def revisar(p: pathlib.Path, nombres: frozenset[str] | set[str] = frozenset()) -> list[str]:
+    """Devuelve los motivos por los que este archivo no debería publicarse.
+
+    Revisa el texto entero del archivo, así que una clave de JSON armada con un
+    dato cae igual que un valor.
+    """
     if p.suffix.lower() not in REVISABLES:
         return []
     try:
@@ -97,10 +108,10 @@ def revisar(p: pathlib.Path, nombres=frozenset()):
     except (UnicodeDecodeError, OSError):
         return []
     motivos = []
-    ci = {c for c in CEDULA.findall(s)} - CEDULAS_OK
+    ci = set(CEDULA.findall(s)) - CEDULAS_OK
     if ci:
         motivos.append(f"cédulas que no son las del ejemplo: {sorted(ci)[:4]}")
-    mails = {m for m in MAIL.findall(s)} - MAILS_OK
+    mails = set(MAIL.findall(s)) - MAILS_OK
     if mails:
         motivos.append(f"mails: {sorted(mails)[:3]}")
     if CASO.search(s):
@@ -111,7 +122,8 @@ def revisar(p: pathlib.Path, nombres=frozenset()):
     return motivos
 
 
-def archivos(raiz):
+def archivos(raiz: pathlib.Path):
+    """Los archivos de `raiz` que se versionan, en orden."""
     for p in sorted(raiz.rglob("*")):
         if not p.is_file():
             continue
@@ -122,49 +134,43 @@ def archivos(raiz):
         yield p
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--aplicar", action="store_true")
-    ap.add_argument("--version", help="además, fija la versión en plugin.json")
-    ap.add_argument("--corpus", default=str(CORPUS),
-                    help="dónde está casos/, para cruzar nombres de persona")
-    ap.add_argument("--sin-corpus", action="store_true",
-                    help="publicar SIN cruzar nombres de persona, a sabiendas")
+def main() -> int:
+    ap = argparse.ArgumentParser(description="La guarda de datos personales del repositorio.")
+    ap.add_argument("--version", help="fija la versión en plugin.json")
+    ap.add_argument("--corpus", default=str(CORPUS), help="dónde está casos/, para cruzar nombres de persona")
+    ap.add_argument("--sin-corpus", action="store_true", help="revisar SIN cruzar nombres de persona, a sabiendas")
     args = ap.parse_args()
 
-    if not ORIGEN.is_dir():
-        sys.exit(f"No encuentro el plugin en {ORIGEN}")
-
-    manifiesto = json.loads((ORIGEN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
-    if args.version:
-        manifiesto["version"] = args.version
-        if args.aplicar:
-            (ORIGEN / ".claude-plugin/plugin.json").write_text(
-                json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"{manifiesto['name']} {manifiesto['version']}  ->  {DESTINO}")
+    ruta_manifiesto = PLUGIN / ".claude-plugin/plugin.json"
+    if not ruta_manifiesto.is_file():
+        sys.exit(f"No encuentro el plugin en {PLUGIN}")
+    manifiesto = json.loads(ruta_manifiesto.read_text(encoding="utf-8"))
+    print(f"{manifiesto['name']} {args.version or manifiesto['version']}")
 
     casos = pathlib.Path(args.corpus).expanduser()
+    nombres: set[str] = set()
     if casos.is_dir():
         nombres = nombres_del_corpus(casos)
         print(f"  corpus: {len(nombres)} nombres de persona para cruzar")
     elif args.sin_corpus:
-        nombres = frozenset()
         print(f"  SIN CRUZAR NOMBRES: no existe {casos}")
         print("     Lo pediste con --sin-corpus. Es justo el chequeo que dejó")
         print("     pasar ocho nombres de personas reales a la documentación.")
     else:
-        sys.exit(f"No encuentro el corpus en {casos}.\n"
-                 "El cruce de nombres de persona no puede correr sin él, y es el\n"
-                 "único que atrapa un nombre suelto en un comentario. Pasá\n"
-                 "--corpus <ruta>, o --sin-corpus si de verdad querés publicar\n"
-                 "sin ese chequeo.")
+        sys.exit(
+            f"No encuentro el corpus en {casos}.\n"
+            "El cruce de nombres de persona no puede correr sin él, y es el\n"
+            "único que atrapa un nombre suelto en un comentario. Pasá\n"
+            "--corpus <ruta>, o --sin-corpus si de verdad querés revisar\n"
+            "sin ese chequeo."
+        )
 
-    todos = list(archivos(ORIGEN))
+    todos = [p for raiz in REVISAR if raiz.is_dir() for p in archivos(raiz)]
     problemas = {}
     for p in todos:
-        m = revisar(p, nombres)
-        if m:
-            problemas[p.relative_to(ORIGEN).as_posix()] = m
+        motivos = revisar(p, nombres)
+        if motivos:
+            problemas[p.relative_to(REPO).as_posix()] = motivos
 
     if problemas:
         print("\nNO SE PUBLICA. Hay archivos con datos que no pueden salir:")
@@ -176,19 +182,14 @@ def main():
         print("script a propósito — no lo publiques 'por esta vez'.")
         return 1
 
-    print(f"  {len(todos)} archivos revisados, ninguno con datos personales"
-          + ("" if nombres else " (sin cruzar nombres)"))
-    if not args.aplicar:
-        print("  (simulación: pasá --aplicar para copiar)")
-        return 0
+    sin_cruce = "" if nombres else " (sin cruzar nombres)"
+    print(f"  {len(todos)} archivos revisados, ninguno con datos personales{sin_cruce}")
 
-    if DESTINO.exists():
-        shutil.rmtree(DESTINO)
-    for p in todos:
-        d = DESTINO / p.relative_to(ORIGEN)
-        d.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, d)
-    print(f"  copiados {len(todos)} archivos")
+    if args.version:
+        manifiesto["version"] = args.version
+        ruta_manifiesto.write_text(json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"  versión fijada en {args.version}")
+
     print("\n  Siguiente: claude plugin validate --strict ./plugins/anv-subsidios")
     print("             git add -A && git commit && claude plugin tag --push")
     return 0

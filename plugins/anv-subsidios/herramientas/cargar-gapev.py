@@ -34,8 +34,16 @@ el agente diga «no puedo»: peor que decir la verdad, que es que falta un dato.
 
 Simula por defecto.
 """
-import argparse, datetime, importlib.util, json, pathlib, re, shutil
-import subprocess, sys, tempfile
+import argparse
+import datetime
+import importlib.util
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 
 
 def iso(ddmmaaaa):
@@ -271,7 +279,7 @@ def main():
         shutil.rmtree(temporal, ignore_errors=True)
     cab, padron = g["cabezal"], g["padron"]
     problemas = [str(x) for x in (g.get("problemas") or [])]
-    sello = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    sello = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # De que archivo salio, de verdad. Estaba hardcodeado como "GAPEV.pdf", que es
     # falso en 4 de los 5 padrones del corpus —los reales se llaman `GAPEV

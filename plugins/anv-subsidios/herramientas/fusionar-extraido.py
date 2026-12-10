@@ -32,10 +32,11 @@ Simula por defecto.
 import argparse
 import datetime
 import hashlib
-import importlib.util
 import json
 import pathlib
 import sys
+
+from comun import cargar_herramienta
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 # Lo que el esquema admite en `identificacion`. `paquete.json` trae alguna clave
@@ -46,7 +47,7 @@ IDENT_OK = ("cooperativa", "departamento", "regimen", "mes_carga",
 
 
 def ahora():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def md5(p: pathlib.Path) -> str:
@@ -58,13 +59,7 @@ def md5(p: pathlib.Path) -> str:
 
 
 def cargar_validador():
-    ruta = RAIZ / "diseno" / "validar.py"
-    if not ruta.exists():
-        ruta = pathlib.Path(__file__).resolve().parent / "validar.py"
-    spec = importlib.util.spec_from_file_location("validar_mod", ruta)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return cargar_herramienta("validar")
 
 
 def archivos_de(ficha):
@@ -276,7 +271,7 @@ def main():
             if (previo.get("controles") or {}) and not args.forzar:
                 print(f"    {d.name}: YA ESTÁ EVALUADA "
                       f"({len(previo['controles'])} controles resueltos). No se pisa.")
-                print(f"        Si de verdad querés rehacerla, pasá --forzar.")
+                print("        Si de verdad querés rehacerla, pasá --forzar.")
                 fallos += 1
                 continue
         # Lo que carga un SCRIPT y no un lector —hoy `gapev`, que declara `lee:
@@ -304,7 +299,7 @@ def main():
         problemas, avisos, _ = val.validar(str(destino), solo_extraccion=True)
         if problemas + avisos:
             fallos += 1
-            print(f"        ✗ no valida:")
+            print("        ✗ no valida:")
             for x in (problemas + avisos)[:4]:
                 print(f"          {x}")
         else:

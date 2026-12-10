@@ -81,7 +81,8 @@ En la raíz:
 |---|---|
 | `.claude-plugin/marketplace.json` | la lista de plugins que publica este marketplace |
 | `plugins/anv-subsidios/` | el plugin |
-| `publicar.py` | lleva el plugin de la máquina donde se desarrolla a este repositorio, revisando que no se escape ningún dato personal. Sólo corre en esa máquina |
+| `publicar.py` | la guarda de datos personales: revisa el plugin y los tests archivo por archivo antes de cada commit |
+| `tests/`, `pyproject.toml` | los tests (`python -m pytest`) y la configuración del linter (`python -m ruff check .`) |
 
 Y dentro del plugin:
 
@@ -172,8 +173,15 @@ Lo que **no** está en este repositorio, y hay que pedirlo a quien lo mantiene:
 | el corpus de evaluación | los paquetes reales contra los que se validó cada control. **No puede salir de la máquina del analista** — es el motivo por el que no está acá |
 | los scripts de medición y el registro de decisiones | de dónde salen los números de la documentación, y por qué cada criterio quedó como quedó |
 
-Después de editar, el plugin se vuelve a publicar con `publicar.py --aplicar`
-desde la máquina donde se desarrolla, y se sube acá.
+Antes de cada commit corren tres chequeos, y los tres tienen que pasar:
+
+```bash
+python -m pytest          # los tests
+python -m ruff check .    # el estilo
+python publicar.py        # que no salga un dato de nadie
+```
+
+Para probar un cambio sin instalar nada: `claude --plugin-dir ./plugins/anv-subsidios`.
 
 ## Datos personales
 
@@ -181,14 +189,12 @@ Los paquetes traen **cédulas, recibos de sueldo, historias laborales de BPS,
 domicilios y composición del núcleo familiar de gente identificable.** No salen
 del disco del analista.
 
-Este repositorio se publica, así que entre los dos hay tres barreras:
+Este repositorio se publica, así que entre los dos hay dos barreras:
 
 1. el `.gitignore`, que bloquea `casos/` y cualquier imagen, PDF o planilla;
-2. `sincronizar-plugin.py`, que antes de copiar cruza el árbol entero del plugin
-   contra las cédulas y los nombres de archivo del corpus, y se planta si
-   encuentra alguno;
-3. `publicar.py`, que revisa archivo por archivo buscando cédulas, correos y
-   rutas de casos reales, y no publica nada si encuentra algo.
+2. `publicar.py`, que revisa archivo por archivo buscando cédulas, correos,
+   rutas de casos reales y nombres de personas del corpus, y sale con error si
+   encuentra algo.
 
 Para mostrar un caso afuera —un ejemplo, una consulta— está
 `generar-ficha.py --anonimizar`, que enmascara cédulas, RUC, correos, nombres,

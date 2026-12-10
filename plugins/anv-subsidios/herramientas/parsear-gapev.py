@@ -5,7 +5,11 @@ No decide nada: transcribe la tabla. Canta cualquier renglon que no sepa leer.
 Usa `pdftotext -table`, que es el unico modo que NO entrelaza las filas
 envueltas: con `-layout` la cola de una fila cae debajo de la fila siguiente.
 """
-import json, re, subprocess, sys, pathlib
+import json
+import pathlib
+import re
+import subprocess
+import sys
 
 pdf = sys.argv[1]
 salida = pathlib.Path(sys.argv[2])
@@ -162,6 +166,7 @@ try:
 except (ValueError, OSError):
     _ruta = pdf
 import hashlib
+
 _h = hashlib.md5()
 with _p.open("rb") as _f:
     for _t in iter(lambda: _f.read(1 << 20), b""):

@@ -1,0 +1,31 @@
+# Configuración de las herramientas de desarrollo. El plugin no es un paquete
+# instalable: los scripts se corren sueltos desde plugins/anv-subsidios/herramientas.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["anv-subsidios/casos", "anv-subsidios/relevamiento"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+# Lo que el linter encontró en los scripts que ya existían cuando se lo sumó.
+# No se tapa para siempre: el frente que toca un script lo limpia y lo saca de
+# acá. `B023` en fusionar-evaluado puede ser un error de verdad: revisar primero.
+[tool.ruff.lint.per-file-ignores]
+"plugins/anv-subsidios/herramientas/derivar-manifiesto.py" = ["E741"]
+"plugins/anv-subsidios/herramientas/estado-paquete.py" = ["E501", "E731"]
+"plugins/anv-subsidios/herramientas/fusionar-evaluado.py" = ["B023"]
+"plugins/anv-subsidios/herramientas/fusionar-extraido.py" = ["E702", "F841"]
+"plugins/anv-subsidios/herramientas/generar-ficha.py" = ["UP031"]
+"plugins/anv-subsidios/herramientas/migrar.py" = ["B905"]
+"plugins/anv-subsidios/herramientas/normalizar-vocabulario.py" = ["B905", "B007"]
+"plugins/anv-subsidios/herramientas/parsear-gapev.py" = ["B905", "E741", "E402"]
+"plugins/anv-subsidios/herramientas/preevaluar.py" = ["E702"]
+"plugins/anv-subsidios/herramientas/preparar-paquete.py" = ["F841"]
+"plugins/anv-subsidios/herramientas/render-pdfs.py" = ["UP031"]
+"plugins/anv-subsidios/herramientas/validar.py" = ["B905", "B007"]

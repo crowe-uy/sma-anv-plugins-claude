@@ -33,24 +33,19 @@ lo que decide si un control concluye o deriva.
 Simula por defecto.
 """
 import argparse
-import importlib.util
 import json
 import pathlib
 import re
 import sys
+
+from comun import cargar_herramienta
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 FICHA = re.compile(r"(?:cooperativa|socio-\d+)\.json")
 
 
 def cargar_validador():
-    ruta = RAIZ / "diseno" / "validar.py"
-    if not ruta.exists():
-        ruta = pathlib.Path(__file__).resolve().parent / "validar.py"
-    spec = importlib.util.spec_from_file_location("validar_mod", ruta)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return cargar_herramienta("validar")
 
 
 def en_ruta(doc, ruta):

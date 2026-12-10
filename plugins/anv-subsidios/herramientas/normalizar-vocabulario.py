@@ -388,8 +388,8 @@ def main():
     for k, v in cambios.most_common():
         print(f"      {v:>4}  {k}")
     if sin_mapear:
-        print(f"\n  valores que NO están en la tabla de variantes "
-              f"—hay que decidirlos a mano—:")
+        print("\n  valores que NO están en la tabla de variantes "
+              "—hay que decidirlos a mano—:")
         for k, v in sin_mapear.most_common(10):
             print(f"      {v:>4}  {k}")
     if sin_reparar:

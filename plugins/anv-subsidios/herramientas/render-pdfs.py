@@ -5,8 +5,9 @@ llegan sólo como PDF (P4) quedan ilegibles para el análisis con visión
 hasta que existen los renders por página, que es la convención del resto de
 los casos.
 """
-import sys
 import pathlib
+import sys
+
 import pymupdf
 
 DPI = 200

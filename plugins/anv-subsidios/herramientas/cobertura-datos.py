@@ -29,23 +29,18 @@ dos huecos en una ficha es la señal de que hay que rehacer la extracción.**
 """
 import argparse
 import collections
-import importlib.util
 import json
 import pathlib
 import sys
+
+from comun import cargar_herramienta
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 UMBRAL = 2          # huecos por ficha a partir de los cuales conviene rehacer
 
 
 def cargar_validador():
-    ruta = RAIZ / "diseno" / "validar.py"
-    if not ruta.exists():
-        ruta = pathlib.Path(__file__).resolve().parent / "validar.py"
-    spec = importlib.util.spec_from_file_location("validar_mod", ruta)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return cargar_herramienta("validar")
 
 
 def campos_de(ficha):

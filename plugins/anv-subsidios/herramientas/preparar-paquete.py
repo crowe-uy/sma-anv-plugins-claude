@@ -38,7 +38,7 @@ RENDER = re.compile(r"^(.*)-\d{4}$")
 
 
 def ahora():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def md5(p: pathlib.Path) -> str:
@@ -478,7 +478,7 @@ def main():
                 if di.get(k) is not None:
                     ident.setdefault(k, di[k])
             if ident.get("fecha_solicitud"):
-                print(f"    datos tomados de db/cooperativa.json, que ya estaba analizado")
+                print("    datos tomados de db/cooperativa.json, que ya estaba analizado")
         except (ValueError, OSError):
             pass
 

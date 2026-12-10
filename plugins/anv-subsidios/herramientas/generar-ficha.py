@@ -200,10 +200,27 @@ def recolectar_nombres(obj, tokens):
             recolectar_nombres(x, tokens)
 
 
+# Una clave del esquema: `fecha_solicitud`, `S01`, `f21.nucleo`. Todo lo demás
+# es una clave que alguien armó con un dato —el nombre de un integrante, una
+# cédula— y viaja igual que un valor.
+CLAVE_DEL_ESQUEMA = re.compile(r"[a-z][a-z0-9_.]*|[CS]\d\d")
+
+
+def anonimizar_clave(clave, ctx):
+    """Enmascara una clave de diccionario si no es una del esquema.
+
+    Las claves del esquema no se tocan: un nombre corto del corpus puede ser
+    parte de una (`sol` en `solicitud`) y enmascararla rompería la ficha.
+    """
+    if not isinstance(clave, str) or CLAVE_DEL_ESQUEMA.fullmatch(clave):
+        return clave
+    return anonimizar(clave, ctx)
+
+
 def anonimizar(obj, ctx):
     """Enmascara cédulas, RUC, mails y nombres, también dentro de texto libre."""
     if isinstance(obj, dict):
-        return {k: anonimizar(v, ctx) for k, v in obj.items()}
+        return {anonimizar_clave(k, ctx): anonimizar(v, ctx) for k, v in obj.items()}
     if isinstance(obj, list):
         return [anonimizar(x, ctx) for x in obj]
     if isinstance(obj, str):

@@ -18,13 +18,14 @@ También avisa de la deriva: si una ficha dice una fecha de solicitud distinta a
 la del paquete, alguien corrigió en un lado y no en el otro.
 """
 import argparse
-import importlib.util
+import datetime
 import json
 import os
-import datetime
 import pathlib
 import re
 import sys
+
+from comun import cargar_herramienta
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -115,7 +116,7 @@ def candado(db: pathlib.Path, tomar: bool = True):
     """
     f = db / ".sesion"
     yo = _yo()
-    ahora_dt = datetime.datetime.now(datetime.timezone.utc)
+    ahora_dt = datetime.datetime.now(datetime.UTC)
     if f.exists():
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
@@ -192,15 +193,7 @@ COMPARTIDOS = ("cooperativa", "departamento", "regimen", "mes_carga", "fecha_sol
 
 
 def cargar_validador():
-    """`validar.py` vive en diseno/ y se usa como módulo, no por subproceso:
-    así el estado se calcula en una sola pasada y sin arrancar 40 Python."""
-    ruta = RAIZ / "diseno" / "validar.py"
-    if not ruta.exists():                      # instalado, el plugin lo pone acá
-        ruta = pathlib.Path(__file__).resolve().parent / "validar.py"
-    spec = importlib.util.spec_from_file_location("validar_mod", ruta)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return cargar_herramienta("validar")
 
 
 def numero_de(nombre):
@@ -526,7 +519,7 @@ def imprimir(e):
                 print(f"        {cid}  {que[:74]}{extra}")
 
     if e["deriva"]:
-        print(f"\n    DERIVA — alguien corrigió en un lado y no en el otro:")
+        print("\n    DERIVA — alguien corrigió en un lado y no en el otro:")
         for d in e["deriva"][:6]:
             print(f"      {d}")
 

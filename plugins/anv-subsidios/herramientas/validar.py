@@ -311,7 +311,7 @@ def controles_por_documento(ficha):
     for tipo, doc in sorted((ficha.get("documentos") or {}).items()).__iter__():
         if not isinstance(doc, dict):
             continue
-        for cid in sorted((doc.get("controles") or {})):
+        for cid in sorted(doc.get("controles") or {}):
             if cid not in CATALOGO:
                 out.append(f"control  documentos.{tipo}.controles trae {cid!r}, "
                            f"que no esta en el catalogo")
@@ -1211,10 +1211,10 @@ def validar(ruta, solo_extraccion=False):
             return ([f"fragmento  tiene que ser un objeto con `documentos`; "
                      f"es {type(ficha).__name__}"], [], [])
         if not ficha["documentos"] and not diferidos_de(ficha):
-            return ([f"fragmento  `documentos` esta vacio y no difirio nada: no se "
-                     f"leyo ni se reconocio nada. Si de verdad no habia nada que "
-                     f"leer, eso se dice en el informe, no entregando un fragmento "
-                     f"vacio."], [], [])
+            return (["fragmento  `documentos` esta vacio y no difirio nada: no se "
+                     "leyo ni se reconocio nada. Si de verdad no habia nada que "
+                     "leer, eso se dice en el informe, no entregando un fragmento "
+                     "vacio."], [], [])
         # Un fragmento de lectura PUEDE no extraer nada y ser correcto: pasa con
         # un cabezal cuyos unicos documentos son el Acta y el F20, que son los
         # dos manuscritos y van los dos a la pasada cara. Exigirle `documentos`

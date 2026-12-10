@@ -25,3 +25,7 @@ evals/
 # Sistema
 Thumbs.db
 .DS_Store
+
+# Herramientas de desarrollo
+.pytest_cache/
+.ruff_cache/
