@@ -340,6 +340,19 @@ El evaluador **no abre un solo documento**: lee la ficha. El fusionador deriva `
 y los erraba en la mitad de los casos— y recalcula por su cuenta C06, C17 y S08, cantando
 si el agente concluyó otra cosa.
 
+**Si el catálogo sumó controles después de evaluar** —S31 en las fichas de antes de
+0.5.0—, `estado-paquete.py` lo dice y los nombra: no rehagas la unidad, evaluá sólo esos.
+
+```bash
+python "<plugin>/herramientas/preevaluar.py" "<paquete>" --unidad <u> --solo S31 --aplicar
+# el agente evaluador: en `para_el_agente` ve sólo esos
+python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
+```
+
+`fusionar-evaluado.py` lee la ronda `solo` en `mecanico.json` y deja el resto de la ficha
+como estaba. Distinto es **una evaluación a medias** —le faltan controles que su propia
+ronda abarcaba—: ahí sí se evalúa la unidad.
+
 **Si corregís una extracción después de evaluar**, no relances el evaluador entero:
 
 ```bash

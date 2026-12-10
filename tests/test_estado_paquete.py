@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
-import os
 import pathlib
 
 import pytest
+import sintetico as s
+from sintetico import IDENT, escribir, ficha, mecanico_de, paquete
 
-IDENT = {"cooperativa": "COOPERATIVA EJEMPLO (DEPARTAMENTO)", "departamento": "DEPARTAMENTO",
-         "regimen": "propietarios", "mes_carga": "2026-12", "fecha_solicitud": "2026-11-20"}
+COMPLETO = "nada: el paquete está completo"
 
 
 @pytest.fixture(scope="module")
@@ -18,52 +17,133 @@ def ep(herramienta):
 
 
 @pytest.fixture(scope="module")
-def catalogo(herramienta) -> dict:
-    return herramienta("validar").CATALOGO
+def val(herramienta):
+    return herramienta("validar")
 
 
-def ficha(catalogo: dict, unidad: str, sin: tuple[str, ...] = (), evaluada: bool = True) -> dict:
-    """Una ficha mínima que valida: todos los controles del nivel, en revisión."""
-    nivel = "C" if unidad == "cooperativa" else "S"
-    ident = dict(IDENT, **({} if nivel == "C" else {"socio": int(unidad.split("-")[1])}))
-    controles = {cid: {"estado": "revision_humana", "efecto": c.get("efecto"),
-                       "decide": c.get("decide"), "hallazgo": "Sintético."}
-                 for cid, c in catalogo.items() if cid.startswith(nivel) and cid not in sin}
-    return {"schema_version": "1.2", "tipo": "cooperativa" if nivel == "C" else "socio",
-            "generado": "2026-12-01T00:00:00Z", "actualizado": "2026-12-01T00:00:00Z",
-            "identificacion": ident, "estado": {"resultado": "en_analisis", "ronda": 1},
-            "documentos": {}, "controles": controles if evaluada else {}}
+@pytest.fixture(scope="module")
+def catalogo(val) -> dict:
+    return val.CATALOGO
 
 
-def escribir(ruta: pathlib.Path, datos: dict, mtime: float | None = None) -> None:
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps(datos), encoding="utf-8")
-    if mtime is not None:
-        os.utime(ruta, (mtime, mtime))
-
-
-def paquete(tmp_path: pathlib.Path, ident: dict | None = None, leidas: tuple[str, ...] = ()) -> pathlib.Path:
-    """`db/paquete.json` con un socio, y la lectura hecha de las unidades que se pidan."""
-    escribir(tmp_path / "db/paquete.json",
-             {"identificacion": IDENT if ident is None else ident, "inventario": {"socios": [99]}})
-    for u in leidas:
-        escribir(tmp_path / f"db/extraido/{u}/lectura.json", {"documentos": {}, "diferidos": []}, 1000)
-    return tmp_path
+def terminado(raiz: pathlib.Path, catalogo: dict, socio: dict | None = None) -> pathlib.Path:
+    """Cabezal y socio evaluados enteros, el manifiesto y el visor."""
+    escribir(raiz / "db/cooperativa.json", ficha(catalogo, "cooperativa"), 2000)
+    escribir(raiz / "db/socio-99.json", socio or ficha(catalogo, "socio-99"), 2000)
+    escribir(raiz / "db/manifiesto.json", {"archivos": []}, 2000)
+    (raiz / "index.html").write_text("", encoding="utf-8")
+    return raiz
 
 
 def test_un_aviso_no_deja_la_ficha_sin_terminar(ep, catalogo, tmp_path) -> None:
     raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
-    escribir(raiz / "db/cooperativa.json", ficha(catalogo, "cooperativa"), 2000)
-    # S31 llegó al catálogo después: la ficha no lo trae y eso es un aviso.
-    escribir(raiz / "db/socio-99.json", ficha(catalogo, "socio-99", sin=("S31",)), 2000)
-    escribir(raiz / "db/manifiesto.json", {"archivos": []}, 2000)
-    (raiz / "index.html").write_text("", encoding="utf-8")
+    socio = ficha(catalogo, "socio-99")
+    socio["controles"]["S04"]["hallazgo"] = ""          # un aviso, no un problema
+    terminado(raiz, catalogo, socio)
     e = ep.estado(raiz)
     assert e["socios"]["hechos"] == [99]
     assert e["socios"]["con_avisos"] == [99]
     assert not e["socios"]["invalidos"]
-    assert e["siguiente"] == "nada: el paquete está completo"
+    assert e["siguiente"] == COMPLETO
 
+
+# --- 1 · nunca «completo» con controles aplicables sin evaluar ---------------
+
+def test_un_cabezal_con_un_control_de_veinte_no_esta_completo(ep, catalogo, tmp_path) -> None:
+    raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
+    solo_c01 = tuple(c for c in catalogo if c.startswith("C") and c != "C01")
+    solo_s01 = tuple(c for c in catalogo if c.startswith("S") and c != "S01")
+    terminado(raiz, catalogo, ficha(catalogo, "socio-99", sin=solo_s01))
+    escribir(raiz / "db/cooperativa.json", ficha(catalogo, "cooperativa", sin=solo_c01), 2000)
+    e = ep.estado(raiz)
+    assert e["siguiente"] != COMPLETO
+    assert e["socios"]["hechos"] == []
+    assert "C02" in e["siguiente"] and "S02" in e["siguiente"]
+
+
+def test_una_evaluacion_a_medias_manda_a_evaluar(ep, catalogo, tmp_path) -> None:
+    # El juicio no trajo S04-S06, que la ronda le había dejado al agente.
+    raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
+    terminado(raiz, catalogo, ficha(catalogo, "socio-99", sin=("S04", "S05", "S06")))
+    escribir(raiz / "db/evaluado/socio-99/mecanico.json", mecanico_de(catalogo, "socio-99"), 1500)
+    e = ep.estado(raiz)
+    assert e["socios"]["a_medias"] == {99: ["S04", "S05", "S06"]}
+    assert e["socios"]["hechos"] == []
+    assert e["siguiente"].startswith("evaluar 1 socio(s)")
+    assert "--solo" not in e["siguiente"]
+
+
+def test_lo_que_el_catalogo_sumo_despues_se_evalua_solo(ep, catalogo, tmp_path) -> None:
+    # Se evaluó entera, y después el catálogo sumó S31: la ronda no lo conocía.
+    raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
+    terminado(raiz, catalogo, ficha(catalogo, "socio-99", sin=("S31",)))
+    escribir(raiz / "db/evaluado/socio-99/mecanico.json",
+             mecanico_de(catalogo, "socio-99", sin=("S31",)), 1500)
+    e = ep.estado(raiz)
+    assert e["socios"]["catalogo_nuevo"] == {99: ["S31"]}
+    assert e["socios"]["hechos"] == []
+    assert e["siguiente"] != COMPLETO
+    assert "S31" in e["siguiente"] and "--solo S31" in e["siguiente"]
+
+
+def test_sin_mecanico_lo_que_falta_es_del_catalogo(ep, catalogo, tmp_path) -> None:
+    # Fichas de antes de `db/evaluado/`: no hay ronda que diga qué abarcó.
+    raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
+    terminado(raiz, catalogo, ficha(catalogo, "socio-99", sin=("S31",)))
+    e = ep.estado(raiz)
+    assert e["socios"]["catalogo_nuevo"] == {99: ["S31"]}
+    assert "--solo S31" in e["siguiente"]
+
+
+def test_el_cabezal_tambien(ep, catalogo, tmp_path) -> None:
+    raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
+    terminado(raiz, catalogo)
+    escribir(raiz / "db/cooperativa.json", ficha(catalogo, "cooperativa", sin=("C25",)), 2000)
+    escribir(raiz / "db/evaluado/cooperativa/mecanico.json",
+             mecanico_de(catalogo, "cooperativa", sin=("C25",)), 1500)
+    e = ep.estado(raiz)
+    assert e["cabezal"]["catalogo_nuevo"] == ["C25"]
+    assert "cooperativa" in e["siguiente"] and "--solo C25" in e["siguiente"]
+
+
+def test_evaluar_solo_lo_nuevo_de_punta_a_punta(ep, val, tmp_path) -> None:
+    raiz = s.analizado(tmp_path)
+    assert ep.estado(raiz)["siguiente"] == COMPLETO
+    # Lo que habría quedado si S31 hubiera llegado al catálogo después.
+    ficha_p = raiz / "db/socio-99.json"
+    vieja = s.leer(ficha_p)
+    del vieja["controles"]["S31"]
+    vieja["controles"]["S04"]["hallazgo"] = "Lo que dijo la ronda anterior."
+    s.escribir(ficha_p, vieja)
+    mec_p = raiz / "db/evaluado/socio-99/mecanico.json"
+    mec = s.leer(mec_p)
+    mec["controles"].pop("S31", None)
+    mec["para_el_agente"] = [c for c in mec["para_el_agente"] if c != "S31"]
+    s.escribir(mec_p, mec)
+    assert s.correr("generar-ficha", str(raiz)).returncode == 0
+    e = ep.estado(raiz)
+    assert e["socios"]["catalogo_nuevo"] == {99: ["S31"]}
+
+    # Lo que manda hacer: preevaluar sólo eso, el agente, y fundir.
+    r = s.correr("preevaluar", str(raiz), "--unidad", "socio-99", "--solo", "S31", "--aplicar")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert s.leer(mec_p)["para_el_agente"] == ["S31"]
+    s.juicio_del_agente(raiz, "socio-99", hallazgo="Lo nuevo.")
+    r = s.correr("fusionar-evaluado", str(raiz), "--unidad", "socio-99", "--aplicar")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+    escrita = s.leer(ficha_p)
+    assert escrita["controles"]["S31"]["hallazgo"] == "Lo nuevo."
+    # El resto quedó como estaba: no se rehízo la unidad.
+    assert escrita["controles"]["S04"]["hallazgo"] == "Lo que dijo la ronda anterior."
+    assert set(escrita["controles"]) == set(vieja["controles"]) | {"S31"}
+    problemas, avisos, _ = val.validar(str(ficha_p))
+    assert problemas + avisos == []
+    assert s.correr("generar-ficha", str(raiz)).returncode == 0
+    assert ep.estado(raiz)["siguiente"] == COMPLETO
+
+
+# --- lo que ya estaba --------------------------------------------------------
 
 def test_falta_fundir_el_juicio(ep, catalogo, tmp_path) -> None:
     raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))

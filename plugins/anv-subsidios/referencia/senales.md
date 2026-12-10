@@ -207,11 +207,33 @@ python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --a
 
 ### `con avisos, que no bloquean`
 
-Un aviso no es un error. El caso típico es `cobertura`: el catálogo agregó un control
-después del análisis y la ficha no lo trae. La ficha está terminada; el visor muestra
-ese control sin evaluar y lo resuelve la analista. `validar.py --avisos <ficha>` los
-lista. Lo que sí deja una ficha sin terminar es un **problema**, y ahí el estado dice
-`corregir las fichas que no validan`.
+Un aviso no es un error: un `hallazgo` vacío, un valor fuera del vocabulario.
+`validar.py --avisos <ficha>` los lista. Lo que sí deja una ficha sin terminar es un
+**problema**, y ahí el estado dice `corregir las fichas que no validan`.
+
+La excepción es `cobertura` —la ficha no trae un control que el catálogo le exige—:
+`validar.py` la dice como aviso, pero el estado **nunca da «completo» con un control
+aplicable sin evaluar**. Separa dos casos por lo que dice `mecanico.json` de la unidad:
+
+### `evaluados a medias` · `evaluar N socio(s) cuya evaluación quedó a medias`
+
+Faltan controles que la ronda de la unidad abarcaba —`preevaluar.py` los resolvió o se
+los dejó al agente—: el juicio vino incompleto. Se evalúa la unidad de nuevo.
+
+### `evaluar sólo los controles que el catálogo sumó después de evaluar`
+
+La unidad se evaluó entera y el catálogo sumó controles después: su ronda no los conocía.
+Es S31 en las fichas de antes de 0.5.0. **No se rehace la unidad**: se abre una ronda
+sólo con esos.
+
+```bash
+python "<plugin>/herramientas/preevaluar.py" "<paquete>" --unidad <u> --solo S31 --aplicar
+# el agente evaluador, que ve sólo esos en `para_el_agente`
+python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
+```
+
+Una ficha sin `mecanico.json` —de antes de `db/evaluado/`— no tiene ronda que diga qué
+abarcó: todo lo que le falta cae en este caso, que evalúa justo eso.
 
 ### `pedirle a la analista: fecha_solicitud…`
 

@@ -17,8 +17,11 @@ depende de cuántos agentes salieron.
 También avisa de la deriva: si una ficha dice una fecha de solicitud distinta a
 la del paquete, alguien corrigió en un lado y no en el otro.
 
-Tres reglas que no se ven en el código de un vistazo:
+Las reglas que no se ven en el código de un vistazo:
 
+  - **nunca se dice «completo» con un control aplicable sin evaluar**: si la
+    unidad quedó a medias se evalúa, y si el catálogo lo sumó después se
+    evalúa sólo eso (ver `que_falta_evaluar`);
   - **un aviso de `validar.py` no deja una ficha sin terminar**; un problema sí;
   - **falta fundir** cuando un agente ya escribió —`lectura.json`, `juicio.json`—
     algo más nuevo que la ficha: se funde, no se relanza el agente;
@@ -279,6 +282,91 @@ def validacion(val, ruta: pathlib.Path, solo_extraccion: bool = False) -> tuple[
     return problemas, avisos
 
 
+def leer_json(p: pathlib.Path) -> dict | None:
+    """El JSON de `p`, o None si no está o no se puede leer."""
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def controles_sin_evaluar(val, ficha: dict) -> list[str]:
+    """Los controles que el catálogo le exige a esta unidad y la ficha no trae.
+
+    Es la cuenta de `validar.cobertura()`, que la dice como aviso. Acá decide
+    algo más: si la unidad está terminada.
+    """
+    nivel = val.nivel_de(ficha)
+    controles = ficha.get("controles") or {}
+    return [cid for cid, cat in sorted(val.CATALOGO.items())
+            if cid.startswith(nivel) and val.aplica_a_la_ficha(cat, ficha)
+            and cid not in controles]
+
+
+def que_falta_evaluar(val, ficha: dict, mecanico: dict | None) -> tuple[list[str], list[str]]:
+    """(a_medias, del_catalogo): los controles sin evaluar, según por qué faltan.
+
+    **Nunca se dice «completo» con un control aplicable sin evaluar.** Pero no
+    es lo mismo que falte porque la unidad no terminó de evaluarse que porque
+    el catálogo lo sumó después, y lo que hay en disco alcanza para separarlos:
+
+      a_medias      la última ronda lo abarcaba —su `mecanico.json` lo resolvió
+                    o se lo dejó al agente en `para_el_agente`— y no llegó a la
+                    ficha: el juicio vino incompleto o no se fundió. Falta
+                    evaluar la unidad.
+      del_catalogo  la última ronda no lo conocía. `preevaluar.py` recorre el
+                    catálogo entero y cada control queda resuelto o en
+                    `para_el_agente`, así que lo que no figura en ninguno de los
+                    dos no existía cuando corrió: es S31 en las fichas de antes
+                    de 0.5.0. Se evalúa sólo eso (`preevaluar.py --solo`):
+                    rehacer la unidad tiraría un juicio que sigue valiendo.
+
+    Sin `mecanico.json` —fichas de antes de `db/evaluado/`— no hay ronda que
+    diga qué abarcó, y lo que falta se trata como del catálogo: evaluar sólo
+    eso es exactamente el trabajo pendiente, y no rehace lo que ya está.
+    """
+    faltan = controles_sin_evaluar(val, ficha)
+    if not faltan or mecanico is None:
+        return [], faltan
+    ronda = set(mecanico.get("controles") or {}) | set(mecanico.get("para_el_agente") or [])
+    return [c for c in faltan if c in ronda], [c for c in faltan if c not in ronda]
+
+
+def lista_corta(xs: list, n: int = 6) -> str:
+    """`a b c (+4)`: una lista que entra en un renglón."""
+    xs = [str(x) for x in xs]
+    return " ".join(xs[:n]) + (f" (+{len(xs) - n})" if len(xs) > n else "")
+
+
+def evaluar_lo_nuevo(nuevos: dict[str, list[str]]) -> str:
+    """El renglón que manda a evaluar sólo lo que el catálogo sumó, por grupo."""
+    grupos: dict[tuple[str, ...], list[str]] = {}
+    for u, cids in nuevos.items():
+        grupos.setdefault(tuple(cids), []).append(u)
+    partes = [f"{lista_corta(us, 8)}: preevaluar.py --unidad <u> --solo {' '.join(cids)} --aplicar"
+              for cids, us in sorted(grupos.items())]
+    return ("evaluar sólo los controles que el catálogo sumó después de evaluar, sin "
+            "rehacer las unidades: " + "; ".join(partes)
+            + "; después, por unidad, el agente evaluador —ve sólo esos en "
+              "`para_el_agente`— y fusionar-evaluado.py --unidad <u> --aplicar, que "
+              "deja el resto de la ficha como estaba")
+
+
+def cierre(out: dict) -> str:
+    """Lo que falta cuando todas las fichas están evaluadas: el último tramo."""
+    nuevos = {}
+    if out["cabezal"]["catalogo_nuevo"]:
+        nuevos["cooperativa"] = out["cabezal"]["catalogo_nuevo"]
+    for n, cids in sorted(out["socios"]["catalogo_nuevo"].items()):
+        nuevos[out["socios"]["unidad"].get(n, f"socio-{n}")] = cids
+    if nuevos:
+        return evaluar_lo_nuevo(nuevos)
+    if not out["visor"]:
+        return "generar el visor: generar-ficha.py"
+    return "nada: el paquete está completo"
+
+
 def estado(raiz: pathlib.Path):
     db = raiz / "db"
     val = cargar_validador()
@@ -293,9 +381,13 @@ def estado(raiz: pathlib.Path):
                        "archivos": 0, "sin_clasificar": 0, "avisos": []},
         "grupos": [],
         "cabezal": {"existe": False, "evaluado": False, "valida": False,
-                    "problemas": [], "avisos": []},
+                    "problemas": [], "avisos": [], "a_medias": [], "catalogo_nuevo": []},
+        # `a_medias` y `catalogo_nuevo` son {socio: [controles sin evaluar]};
+        # `unidad`, el nombre de la ficha de cada socio, que puede venir con
+        # cero adelante (`socio-01`).
         "socios": {"esperados": [], "hechos": [], "extraidos": [],
-                   "faltan": [], "invalidos": [], "con_avisos": []},
+                   "faltan": [], "invalidos": [], "con_avisos": [],
+                   "a_medias": {}, "catalogo_nuevo": {}, "unidad": {}},
         "visor": (raiz / "index.html").exists(),
         "deriva": [],
         "consultas": {},
@@ -345,6 +437,10 @@ def estado(raiz: pathlib.Path):
         out["cabezal"]["valida"] = not p
         out["cabezal"]["problemas"] = p[:4]
         out["cabezal"]["avisos"] = av[:4]
+        if out["cabezal"]["evaluado"]:
+            a_medias, nuevos = que_falta_evaluar(
+                val, doc_coop, leer_json(db / "evaluado/cooperativa/mecanico.json"))
+            out["cabezal"]["a_medias"], out["cabezal"]["catalogo_nuevo"] = a_medias, nuevos
         # Lo que la analista ya cargo sale de la lista: pedirle de nuevo un dato
         # que ya puso es la forma mas rapida de que deje de leer estas listas.
         out["cargados"] += quitar_cargados(
@@ -368,6 +464,7 @@ def estado(raiz: pathlib.Path):
             # llena el evaluador. Evaluado = tiene controles que no son sólo los
             # que decidió la analista: eso es lo que deja una re-extracción.
             evaluada = ficha_evaluada(ficha)
+            out["socios"]["unidad"][n] = f.stem
             p, av = validacion(val, f, solo_extraccion=not evaluada)
             if p:
                 out["socios"]["invalidos"].append(n)
@@ -376,7 +473,15 @@ def estado(raiz: pathlib.Path):
             if not evaluada:
                 out["socios"]["extraidos"].append(n)
                 continue
-            if not p:
+            # Evaluada no es terminada: le alcanza un control. Terminada es
+            # que no le falte ninguno de los que el catálogo le exige.
+            a_medias, nuevos = que_falta_evaluar(
+                val, ficha, leer_json(db / "evaluado" / f.stem / "mecanico.json"))
+            if a_medias:
+                out["socios"]["a_medias"][n] = a_medias
+            elif nuevos:
+                out["socios"]["catalogo_nuevo"][n] = nuevos
+            elif not p:
                 out["socios"]["hechos"].append(n)
             for k in COMPARTIDOS:
                 esperado, tiene = ident.get(k), (ficha.get("identificacion") or {}).get(k)
@@ -391,7 +496,8 @@ def estado(raiz: pathlib.Path):
                 out["deriva"].append(f"cooperativa: {k} dice {tiene!r} y el paquete {esperado!r}")
 
     hechos = (set(out["socios"]["hechos"]) | set(out["socios"]["invalidos"])
-              | set(out["socios"]["extraidos"]))
+              | set(out["socios"]["extraidos"]) | set(out["socios"]["a_medias"])
+              | set(out["socios"]["catalogo_nuevo"]))
     out["socios"]["faltan"] = [n for n in out["socios"]["esperados"] if n not in hechos]
 
     out["atrasadas"] = fichas_atrasadas(db)
@@ -443,18 +549,22 @@ def estado(raiz: pathlib.Path):
             + "  (fusionar-evaluado.py --unidad <u> --aplicar; no hace falta "
               "relanzar el evaluador)")
     elif (out["cabezal"]["valida"] and out["cabezal"]["evaluado"]
+          and not out["cabezal"]["a_medias"]
           and not out["socios"]["faltan"]
           and not out["socios"]["invalidos"] and not out["socios"]["extraidos"]
-          and out["visor"]):
-        # Terminado. El manifiesto y lo extraido son MEDIOS para producir las
-        # fichas, no requisitos de un paquete que ya las tiene: los 4 paquetes
-        # analizados con el pipeline anterior no tienen manifiesto y estan bien.
+          and not out["socios"]["a_medias"]):
+        # Todas las fichas evaluadas: queda el último tramo —lo que el catálogo
+        # sumó, el visor—, que decide `cierre()`. El manifiesto y lo extraido
+        # son MEDIOS para producir las fichas, no requisitos de un paquete que
+        # ya las tiene: los 4 paquetes analizados con el pipeline anterior no
+        # tienen manifiesto y estan bien.
         #
-        # `extraidos` SI es requisito: una ficha con `controles: {}` existe
-        # pero no esta hecha, y sin este chequeo el paquete se daba por
-        # completo con seis socios extraidos y sin evaluar. El orquestador
+        # `extraidos` y `a_medias` SI son requisito: una ficha con
+        # `controles: {}`, o con uno solo, existe pero no esta hecha. Sin esto
+        # el paquete se daba por completo con seis socios extraidos y sin
+        # evaluar, o con un cabezal de un control en veinte. El orquestador
         # obedece este renglon, asi que un falso «completo» corta la corrida.
-        out["siguiente"] = "nada: el paquete está completo"
+        out["siguiente"] = cierre(out)
     elif out["cabezal"]["existe"] and not out["cabezal"]["valida"]:
         out["siguiente"] = "el cabezal no valida: revisarlo antes de seguir"
     elif out["socios"]["invalidos"]:
@@ -501,21 +611,32 @@ def estado(raiz: pathlib.Path):
         out["siguiente"] = ("evaluar el cabezal: preevaluar.py --unidad "
                             "cooperativa, el agente evaluador, y "
                             "fusionar-evaluado.py")
-    elif out["socios"]["extraidos"]:
-        e = out["socios"]["extraidos"]
-        out["siguiente"] = (f"evaluar {len(e)} socio(s) ya extraído(s) "
-                            f"(preevaluar.py + agente evaluador + "
-                            f"fusionar-evaluado.py): " +
-                            " ".join(str(x) for x in e[:18]))
+    elif out["cabezal"]["a_medias"]:
+        out["siguiente"] = (f"evaluar el cabezal: la evaluación quedó a medias —faltan "
+                            f"{lista_corta(out['cabezal']['a_medias'])}, que su ronda "
+                            f"abarcaba—: preevaluar.py --unidad cooperativa, el agente "
+                            f"evaluador, y fusionar-evaluado.py")
+    elif out["socios"]["extraidos"] or out["socios"]["a_medias"]:
+        e, m = out["socios"]["extraidos"], out["socios"]["a_medias"]
+        partes = []
+        if e:
+            partes.append(f"evaluar {len(e)} socio(s) ya extraído(s) "
+                          f"(preevaluar.py + agente evaluador + "
+                          f"fusionar-evaluado.py): " +
+                          " ".join(str(x) for x in e[:18]))
+        if m:
+            partes.append(f"evaluar {len(m)} socio(s) cuya evaluación quedó a medias "
+                          f"—les faltan controles que su ronda abarcaba— (preevaluar.py "
+                          f"+ agente evaluador + fusionar-evaluado.py): "
+                          + " ".join(f"{n} ({lista_corta(c, 4)})" for n, c in sorted(m.items())[:18]))
+        out["siguiente"] = "; ".join(partes)
     elif out["socios"]["faltan"]:
         f = out["socios"]["faltan"]
         out["siguiente"] = (f"evaluar {len(f)} socio(s): " +
                             " ".join(str(x) for x in f[:18]) +
                             (f"  (+{len(f) - 18} en la próxima tanda)" if len(f) > 18 else ""))
-    elif not out["visor"]:
-        out["siguiente"] = "generar el visor: generar-ficha.py"
     else:
-        out["siguiente"] = "nada: el paquete está completo"
+        out["siguiente"] = cierre(out)
     return out
 
 
@@ -570,6 +691,10 @@ def imprimir(e):
         cabezal = f"no valida: {c['problemas'][0] if c['problemas'] else ''}"
     else:
         cabezal = "ok" if c["evaluado"] else "extraído, sin evaluar"
+        if c.get("a_medias"):
+            cabezal = f"evaluado a medias: faltan {lista_corta(c['a_medias'])}"
+        elif c.get("catalogo_nuevo"):
+            cabezal = f"le faltan los que el catálogo sumó después: {lista_corta(c['catalogo_nuevo'])}"
         if c.get("avisos"):
             cabezal += f"  ({len(c['avisos'])} aviso(s), no bloquean)"
     print(f"    cabezal      {tilde(c['existe'] and c['valida'])}  {cabezal}")
@@ -580,6 +705,12 @@ def imprimir(e):
     print(f"    socios       {len(s['hechos'])}/{len(s['esperados'])}{extra_e}"
           + (f"  faltan: {unir(str(x) for x in s['faltan'])}" if s["faltan"] else "")
           + (f"  NO VALIDAN: {unir(str(x) for x in s['invalidos'])}" if s["invalidos"] else ""))
+    if s.get("a_medias"):
+        print(f"                    evaluados a medias: "
+              f"{unir(f'{n} ({lista_corta(x, 4)})' for n, x in sorted(s['a_medias'].items()))}")
+    if s.get("catalogo_nuevo"):
+        print(f"                    sin los controles que el catálogo sumó después: "
+              f"{unir(f'{n} ({lista_corta(x, 4)})' for n, x in sorted(s['catalogo_nuevo'].items()))}")
     if s.get("con_avisos"):
         print(f"                    con avisos, que no bloquean: {unir(str(x) for x in s['con_avisos'])}"
               f"  (validar.py --avisos <ficha>)")

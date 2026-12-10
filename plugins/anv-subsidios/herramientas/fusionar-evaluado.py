@@ -215,7 +215,12 @@ def fundir(ficha, mecanico, juicio, val, db=None):
     campos_previos = ficha.get("campos_analista") or {}
     mec = (mecanico or {}).get("controles") or {}
     jui = (juicio or {}).get("controles") or {}
+    # Una ronda `preevaluar.py --solo` abarca sólo esos controles: lo demás de
+    # la ficha lo resolvió una ronda anterior y sigue valiendo.
+    solo = set((mecanico or {}).get("solo") or [])
     for cid in sorted(set(mec) | set(jui)):
+        if solo and cid not in solo:
+            continue
         if cid in mec and cid in jui:
             choques.append(f"{cid}: lo resolvieron el script y el agente "
                            f"({mec[cid].get('estado')} / {jui[cid].get('estado')}). "
@@ -256,6 +261,8 @@ def fundir(ficha, mecanico, juicio, val, db=None):
         if motivo:
             controles[cid] = con_lo_del_catalogo(c, val.CATALOGO.get(cid))
             conservados.append(_conservado(cid, c, motivo, None))
+        elif solo and cid not in solo and cid in val.CATALOGO:
+            controles[cid] = con_lo_del_catalogo(c, val.CATALOGO[cid])
     campos = fundir_campos(campos_previos, (mecanico or {}).get("campos_analista") or {})
     return controles, campos, choques, discrepancias, conservados
 
@@ -458,8 +465,13 @@ def main():
             continue
 
         n_mec = len((mecanico or {}).get("controles") or {})
-        print(f"    {d.name}: {len(controles)} control(es) "
-              f"({n_mec} del script, {len(controles) - n_mec} del agente)")
+        solo = (mecanico or {}).get("solo") or []
+        if solo:
+            print(f"    {d.name}: ronda sólo de {' '.join(solo)} · {len(controles)} control(es) "
+                  f"en la ficha; los que la ronda no abarca quedan como estaban")
+        else:
+            print(f"    {d.name}: {len(controles)} control(es) "
+                  f"({n_mec} del script, {len(controles) - n_mec} del agente)")
         if conservados:
             print(f"        {len(conservados)} control(es) que decidió la analista quedan como estaban:")
             for x in conservados:
