@@ -24,7 +24,11 @@ Las reglas que no se ven en el código de un vistazo:
     evalúa sólo eso (ver `que_falta_evaluar`);
   - **un aviso de `validar.py` no deja una ficha sin terminar**; un problema sí;
   - **falta fundir** cuando un agente ya escribió —`lectura.json`, `juicio.json`—
-    algo más nuevo que la ficha: se funde, no se relanza el agente;
+    algo que la ficha no tiene: se funde, no se relanza el agente. Se compara
+    CONTENIDO, con la huella que dejan los fusionadores en `fundido.json`;
+  - **un juicio sólo se funde sobre la lectura en que se hizo**: si la ficha se
+    refundió después, o si choca con `mecanico.json`, se evalúa de nuevo;
+  - **un visor que no trae las fichas de `db/` no está terminado**: se regenera;
   - **la fecha de solicitud no frena la lectura**: se pide en paralelo y recién
     bloquea al fundir, que es cuando la ficha la necesita.
 """
@@ -36,7 +40,7 @@ import pathlib
 import re
 import sys
 
-from comun import cargar_herramienta, ficha_evaluada
+from comun import TOLERANCIA_COPIA, cargar_herramienta, ficha_evaluada, huella_lectura, leer_fundido
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -213,7 +217,7 @@ def numero_de(nombre):
 
 
 def fichas_atrasadas(db: pathlib.Path):
-    """Unidades cuyo fragmento extraido es MAS NUEVO que su ficha.
+    """Unidades cuya lectura no es la que está fundida en su ficha.
 
     Pasa cuando se reanuda un extractor despues de haber fundido: su correccion
     queda en el fragmento y nunca llega a la ficha. Paso de verdad en P4
@@ -223,9 +227,14 @@ def fichas_atrasadas(db: pathlib.Path):
     cosas validan, cada una por su lado.
 
     Se arregla sin perder nada, porque las capas estan separadas y los
-    fusionadores no pisan lo que decidio la analista:
-        fusionar-extraido.py <paquete> --unidad <u> --forzar --aplicar
-        fusionar-evaluado.py <paquete> --unidad <u> --aplicar
+    fusionadores no pisan lo que decidio la analista: se refunde la lectura
+    (con `--forzar` si estaba evaluada) y, si estaba evaluada, se la evalúa de
+    nuevo —su juicio era de la lectura anterior—.
+
+    Se compara por CONTENIDO: la huella de los fragmentos contra la que dejó
+    `fusionar-extraido.py` en `fundido.json`. Por fecha, una copia del paquete
+    que no preservara las fechas mandaba a `--forzar` una ficha al día. Sólo
+    las fichas de antes de `fundido.json` se miran por fecha, con margen.
     """
     out = []
     extraido = db / "extraido"
@@ -237,29 +246,72 @@ def fichas_atrasadas(db: pathlib.Path):
         ficha = db / (carpeta.name + ".json")
         if not ficha.exists():
             continue              # todavia no se fundio: eso lo dice `lecturas_sin_fundir`
-        frag = [f for f in carpeta.glob("*.json")]
-        if frag and max(f.stat().st_mtime for f in frag) > ficha.stat().st_mtime:
+        ahora = huella_lectura(db, carpeta.name)
+        if ahora is None:
+            continue
+        fundida = leer_fundido(db, carpeta.name).get("lectura")
+        if fundida:
+            if ahora != fundida:
+                out.append(carpeta.name)
+            continue
+        frag = list(carpeta.glob("*.json"))
+        if max(f.stat().st_mtime for f in frag) > ficha.stat().st_mtime + TOLERANCIA_COPIA:
             out.append(carpeta.name)
     return out
 
 
-def evaluaciones_sin_fundir(db: pathlib.Path) -> list[str]:
-    """Unidades cuyo `juicio.json` es más nuevo que su ficha.
+def rondas_sin_fundir(db: pathlib.Path, unidades: list[str], val) -> tuple[list[str], dict[str, str]]:
+    """(para fundir, para evaluar de nuevo): las unidades con un juicio que su ficha no tiene.
 
     El evaluador terminó y nadie corrió `fusionar-evaluado.py`: pasa cuando la
-    sesión se corta entre las dos cosas. Sin esto la ficha seguía con
-    `controles: {}` y el estado mandaba a evaluar otra vez, que es pagar el
-    agente dos veces por algo que ya está en el disco.
+    sesión se corta entre las dos cosas. Si el juicio se puede fundir, se
+    funde: relanzar el agente sería pagarlo dos veces. Si no —choca con
+    `mecanico.json`, o se hizo sobre otra lectura—, mandarlo a fundir era un
+    bucle: el fusionador no escribía y el estado volvía a decir lo mismo. Esas
+    se evalúan de nuevo. Lo decide `fusionar-evaluado.ronda()`, la misma
+    función con que el fusionador rechaza.
     """
-    out = []
-    evaluado = db / "evaluado"
-    if not evaluado.is_dir():
-        return out
-    for carpeta in sorted(evaluado.iterdir()):
-        juicio, ficha = carpeta / "juicio.json", db / (carpeta.name + ".json")
-        if juicio.is_file() and ficha.is_file() and juicio.stat().st_mtime > ficha.stat().st_mtime:
-            out.append(carpeta.name)
-    return out
+    fe = cargar_herramienta("fusionar-evaluado")
+    fundir, de_nuevo = [], {}
+    for u in unidades:
+        r = fe.ronda(db, u, val)
+        if not r["pendiente"]:
+            continue
+        if r["motivo"]:
+            de_nuevo[u] = r["motivo"]
+        else:
+            fundir.append(u)
+    return fundir, de_nuevo
+
+
+def visor_al_dia(raiz: pathlib.Path) -> bool | None:
+    """Si `index.html` trae las fichas que hay en `db/`; None si no hay visor.
+
+    El visor lleva las fichas adentro. Si alguna cambió después de generarlo
+    —se refundió, se evaluó de nuevo—, la analista ve la de antes, y guardar
+    desde ahí pisa lo que se fundió después. Se compara el contenido; con un
+    `index.html` que no se deja leer así —de otra versión, anonimizado— se
+    compara la fecha.
+    """
+    html = raiz / "index.html"
+    if not html.exists():
+        return None
+    db = raiz / "db"
+    fichas = [p for p in [db / "cooperativa.json", *sorted(db.glob("socio-*.json"))] if p.exists()]
+    try:
+        m = re.search(r'<script id="datos" type="application/json">(.*?)</script>',
+                      html.read_text(encoding="utf-8"), re.S)
+        datos = json.loads(m.group(1)) if m else None
+    except (OSError, ValueError):
+        datos = None
+    if not isinstance(datos, dict) or datos.get("anonimizado") or not isinstance(datos.get("fichas"), list):
+        return all(html.stat().st_mtime >= p.stat().st_mtime for p in fichas)
+    embebidas = {}
+    for f in datos["fichas"]:
+        if isinstance(f, dict):
+            f = dict(f)
+            embebidas[f.pop("_archivo", None)] = f
+    return all(embebidas.get(p.name) == leer_json(p) for p in fichas)
 
 
 def lecturas_sin_fundir(db: pathlib.Path, grupos: list[dict]) -> list[str]:
@@ -364,6 +416,9 @@ def cierre(out: dict) -> str:
         return evaluar_lo_nuevo(nuevos)
     if not out["visor"]:
         return "generar el visor: generar-ficha.py"
+    if out.get("visor_al_dia") is False:
+        return ("regenerar el visor: generar-ficha.py — alguna ficha cambió después de "
+                "generarlo, y guardar desde ese visor pisaría lo que se fundió después")
     return "nada: el paquete está completo"
 
 
@@ -501,11 +556,18 @@ def estado(raiz: pathlib.Path):
     out["socios"]["faltan"] = [n for n in out["socios"]["esperados"] if n not in hechos]
 
     out["atrasadas"] = fichas_atrasadas(db)
+    # Una unidad con la lectura sin fundir no tiene ronda que mirar todavía:
+    # primero se refunde, y recién ahí se sabe si su juicio sirve.
+    con_ficha = ((["cooperativa"] if coop.exists() else [])
+                 + [out["socios"]["unidad"][n] for n in sorted(out["socios"]["unidad"])])
+    para_fundir, out["reevaluar"] = rondas_sin_fundir(
+        db, [u for u in con_ficha if u not in out["atrasadas"]], val)
     out["falta_fundir"] = {
         "extraccion": out["atrasadas"],
-        "evaluacion": [u for u in evaluaciones_sin_fundir(db) if u not in out["atrasadas"]],
+        "evaluacion": para_fundir,
         "lectura": lecturas_sin_fundir(db, out["grupos"]),
     }
+    out["visor_al_dia"] = visor_al_dia(raiz)
     out["desfasado"] = inventario_al_dia(raiz, out["inventario"] or {})
     out["sin_leer"] = paginas_sin_leer(db, val)
 
@@ -536,16 +598,29 @@ def estado(raiz: pathlib.Path):
             + " ".join(sorted(out["sin_leer"]))
             + "  (cobertura-datos.py las lista)")
     elif fundir["extraccion"]:
+        # Si estaba evaluada, su juicio es de la lectura anterior: después de
+        # refundir se EVALÚA de nuevo. Fundir el juicio que hay —lo que esto
+        # recomendaba antes— dejaba la ficha «completa» con veredictos viejos.
         out["siguiente"] = (
-            f"falta fundir: {len(fundir['extraccion'])} unidad(es) con el fragmento "
-            f"leído más nuevo que su ficha: " + " ".join(fundir["extraccion"])
+            f"falta fundir: {len(fundir['extraccion'])} unidad(es) con una lectura "
+            f"que su ficha no tiene: " + " ".join(fundir["extraccion"])
             + "  (fusionar-extraido.py --unidad <u> --aplicar —con --forzar si ya "
-              "estaba evaluada: no pisa lo de la analista—, cargar-gapev.py --aplicar, "
-              "y si estaba evaluada, fusionar-evaluado.py --unidad <u> --aplicar)")
+              "estaba evaluada: no pisa lo de la analista—, cargar-gapev.py --aplicar; "
+              "y si estaba evaluada, evaluarla de nuevo: preevaluar.py --unidad <u> "
+              "--aplicar, el agente evaluador y fusionar-evaluado.py --unidad <u> "
+              "--aplicar, porque su juicio es de la lectura anterior)")
+    elif out["reevaluar"]:
+        r = out["reevaluar"]
+        out["siguiente"] = (
+            f"evaluar de nuevo {len(r)} unidad(es): su juicio no se puede fundir — "
+            + "; ".join(f"{u}: {m}" for u, m in sorted(r.items())[:4])
+            + (f" (+{len(r) - 4})" if len(r) > 4 else "")
+            + "  (preevaluar.py --unidad <u> --aplicar, el agente evaluador y "
+              "fusionar-evaluado.py --unidad <u> --aplicar)")
     elif fundir["evaluacion"]:
         out["siguiente"] = (
-            f"falta fundir: {len(fundir['evaluacion'])} unidad(es) con el juicio del "
-            f"evaluador más nuevo que su ficha: " + " ".join(fundir["evaluacion"])
+            f"falta fundir: {len(fundir['evaluacion'])} unidad(es) con un juicio del "
+            f"evaluador que su ficha no tiene: " + " ".join(fundir["evaluacion"])
             + "  (fusionar-evaluado.py --unidad <u> --aplicar; no hace falta "
               "relanzar el evaluador)")
     elif (out["cabezal"]["valida"] and out["cabezal"]["evaluado"]
@@ -714,7 +789,8 @@ def imprimir(e):
     if s.get("con_avisos"):
         print(f"                    con avisos, que no bloquean: {unir(str(x) for x in s['con_avisos'])}"
               f"  (validar.py --avisos <ficha>)")
-    print(f"    visor        {tilde(e['visor'])}")
+    print(f"    visor        {tilde(e['visor'] and e.get('visor_al_dia') is not False)}"
+          + ("  de antes de la última versión de alguna ficha" if e.get("visor_al_dia") is False else ""))
 
     porsocio = e.get("consultas_por_socio") or {}
     n_socio = sum(len(v) for v in porsocio.values())
@@ -750,14 +826,20 @@ def imprimir(e):
               "que ese documento no existe.")
     fundir = e.get("falta_fundir") or {}
     if fundir.get("extraccion"):
-        print("\n    \u2717 falta fundir: " + str(len(fundir["extraccion"])) + " ficha(s) con el "
-              "fragmento extraído más nuevo: " + " ".join(fundir["extraccion"]))
-        print("      Alguien volvió a correr un extractor después de fundir. Lo que "
+        print("\n    \u2717 falta fundir: " + str(len(fundir["extraccion"])) + " ficha(s) con una "
+              "lectura que no tienen: " + " ".join(fundir["extraccion"]))
+        print("      Alguien volvió a correr un lector después de fundir. Lo que "
               "corrigió no está en la ficha.")
+    for u, motivo in sorted((e.get("reevaluar") or {}).items()):
+        print(f"\n    \u2717 {u}: su juicio no se puede fundir —{motivo}—. "
+              "Hay que evaluarla de nuevo.")
     if fundir.get("evaluacion"):
-        print("\n    \u2717 falta fundir: " + str(len(fundir["evaluacion"])) + " ficha(s) con el "
-              "juicio del evaluador más nuevo: " + " ".join(fundir["evaluacion"]))
+        print("\n    \u2717 falta fundir: " + str(len(fundir["evaluacion"])) + " ficha(s) con un "
+              "juicio del evaluador que no tienen: " + " ".join(fundir["evaluacion"]))
         print("      El evaluador terminó y no se corrió fusionar-evaluado.py.")
+    if e.get("visor_al_dia") is False:
+        print("\n    \u2717 el visor es de antes de la última versión de alguna ficha: "
+              "generar-ficha.py lo pone al día.")
     if fundir.get("lectura"):
         print("\n    \u00b7 leído y sin fundir todavía: " + " ".join(fundir["lectura"]))
     print(f"\n    siguiente: {e['siguiente']}")

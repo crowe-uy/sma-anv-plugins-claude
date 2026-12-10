@@ -160,6 +160,8 @@ def test_falta_fundir_la_lectura(ep, catalogo, tmp_path) -> None:
     raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
     escribir(raiz / "db/cooperativa.json", ficha(catalogo, "cooperativa"), 2000)
     escribir(raiz / "db/socio-99.json", ficha(catalogo, "socio-99", evaluada=False), 500)
+    # Sin `fundido.json` se mira la fecha, y una relectura llega horas después.
+    escribir(raiz / "db/extraido/socio-99/lectura.json", {"documentos": {}, "diferidos": []}, 50_000)
     e = ep.estado(raiz)
     assert e["falta_fundir"]["extraccion"] == ["socio-99"]
     assert e["siguiente"].startswith("falta fundir")

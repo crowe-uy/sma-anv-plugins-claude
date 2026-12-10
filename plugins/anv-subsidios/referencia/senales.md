@@ -176,7 +176,7 @@ La ficha no se escribe: mirá por qué la relectura lo nombró distinto antes de
 
 ## `estado-paquete.py`
 
-### `✗ falta fundir: N ficha(s) con el fragmento extraído más nuevo`
+### `✗ falta fundir: N ficha(s) con una lectura que no tienen`
 
 Alguien volvió a correr un lector **después** de fundir, y lo que corrigió no está en
 la ficha. **No se nota solo**: las dos cosas validan, cada una por su lado.
@@ -185,25 +185,64 @@ Pasó en P4: un extractor reabrió el F20, descubrió que la `X` estaba agregada
 sobre el escaneo y lo escribió en su fragmento; el evaluador leyó la ficha vieja y dijo,
 con razón, que ese dato no estaba.
 
+Se compara **contenido**, no fechas: `fusionar-extraido.py` deja en
+`db/evaluado/<unidad>/fundido.json` la huella de los fragmentos que fundió. Copiar el
+paquete sin preservar las fechas no dispara esto. Las fichas fundidas antes de que
+existiera `fundido.json` se miran por fecha, con diez minutos de margen.
+
 Se arregla sin perder nada, porque las capas están separadas:
 
 ```bash
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad <u> --forzar --aplicar
+python "<plugin>/herramientas/cargar-gapev.py"      "<paquete>" --aplicar
+# si estaba evaluada: su juicio es de la lectura anterior, así que se evalúa de nuevo
+python "<plugin>/herramientas/preevaluar.py"        "<paquete>" --unidad <u> --aplicar
+# el agente evaluador
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
 ```
 
-El juicio del evaluador vive en `db/evaluado/<unidad>/` y vuelve a aplicarse entero. Lo
-que decidió la analista no se pisa en ninguno de los dos pasos. Si la ficha todavía no
-estaba evaluada, alcanza con el primero, sin `--forzar`.
+**No fundas el juicio que había**: es de la lectura anterior, y la ficha quedaría
+«completa» con veredictos viejos. `fusionar-evaluado.py` lo rechaza, y `preevaluar.py`
+lo aparta a `juicio-anterior.json` al abrir la ronda nueva. Lo que decidió la analista
+no se pisa en ningún paso. Si la ficha todavía no estaba evaluada, alcanza con los dos
+primeros, sin `--forzar`.
 
-### `✗ falta fundir: N ficha(s) con el juicio del evaluador más nuevo`
+### `evaluar de nuevo N unidad(es): su juicio no se puede fundir`
+
+Hay un `juicio.json` que la ficha no tiene, pero fundirlo estaría mal:
+
+- **choca con `mecanico.json`**: el agente resolvió un control que ya había resuelto el
+  script —no era de su `para_el_agente`—;
+- **se hizo sobre otra lectura**: la ficha se volvió a fundir después de abrir la ronda.
+
+`fusionar-evaluado.py` no lo funde —antes el choque no escribía, el juicio seguía ahí y
+el estado repetía «falta fundir» sin salida—. Se abre otra ronda: `preevaluar.py`, el
+agente evaluador y `fusionar-evaluado.py`.
+
+La ronda dice sobre qué lectura se hizo sin pedírselo al agente: `preevaluar.py` anota
+la huella en `mecanico.json` (`lectura`), y el `juicio.json` que el agente escribe al
+lado es de esa ronda.
+
+### `✗ falta fundir: N ficha(s) con un juicio del evaluador que no tienen`
 
 El evaluador terminó y no se corrió `fusionar-evaluado.py` —la sesión se cortó en el
-medio—. **No relances el evaluador**: su trabajo está en el disco.
+medio—. **No relances el evaluador**: su trabajo está en el disco, y es de la lectura que
+tiene la ficha.
 
 ```bash
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --unidad <u> --aplicar
 ```
+
+Si `mecanico.json` es de antes de que la analista cargara un dato de GAPEV/SIGB, el
+control no vuelve a `pendiente_dato`: queda en revisión humana, como lo deja el visor
+cuando ella lo carga, y el fusionador lo canta. Para que lo juzgue el evaluador hace
+falta otra ronda.
+
+### `regenerar el visor`
+
+Todas las fichas están evaluadas, pero `index.html` lleva adentro una versión anterior
+de alguna —se refundió, se evaluó de nuevo—. La analista vería la de antes, y guardar
+desde ahí pisaría lo nuevo. `generar-ficha.py` lo pone al día.
 
 ### `con avisos, que no bloquean`
 

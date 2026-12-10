@@ -28,6 +28,11 @@ donde la analista carga lo que encontró en GAPEV.
 Medido: resuelve ~7 de los 30 controles de un socio y ~12 de los 25 de un
 cabezal de propietarios. Lo que queda es juicio, y para eso está el agente.
 
+Cada corrida **abre una ronda de evaluación**: `mecanico.json` lleva la huella de
+la lectura que tiene la ficha (`lectura`), y un `juicio.json` de una ronda sobre
+otra lectura se aparta a `juicio-anterior.json`. Así el juicio que escriba el
+agente dice sobre qué lectura se hizo, sin pedírselo.
+
 **`--solo`** abre una ronda que abarca sólo esos controles: es para los que el
 catálogo sumó después de evaluar la unidad —S31 en las fichas de antes de
 0.5.0—. `para_el_agente` lista sólo esos, así que el evaluador no rehace el
@@ -41,13 +46,44 @@ import json
 import pathlib
 import sys
 
-from comun import cargar_herramienta
+from comun import cargar_herramienta, huella_lectura, leer_fundido
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
 
 def cargar_validador():
     return cargar_herramienta("validar")
+
+
+def apartar_juicio_de_otra_lectura(carpeta: pathlib.Path, lectura: str | None, aplicar: bool) -> bool:
+    """Aparta a `juicio-anterior.json` un `juicio.json` que no es de esta lectura.
+
+    `preevaluar.py` abre la ronda y anota en `mecanico.json` sobre qué lectura
+    se hace (`lectura`, la huella de lo que la ficha tiene fundido). Todo
+    `juicio.json` que quede al lado lo escribió el agente en esta ronda, así
+    que es de esa lectura: el juicio dice sobre qué lectura se hizo sin
+    pedirle nada al agente. Para que eso sea cierto, el de una ronda sobre
+    OTRA lectura no puede quedar ahí: si quedaba, `fusionar-evaluado.py` lo
+    fundía sobre la lectura nueva y la ficha quedaba «completa» con
+    veredictos viejos. Se aparta, no se borra: sirve para comparar.
+
+    Si la ronda anterior era de la MISMA lectura, su juicio sigue valiendo y
+    se queda: la skill corre `preevaluar.py` para todo el paquete en cada
+    tanda, y un juicio todavía sin fundir no tiene por qué pagarse dos veces.
+    Una ronda vieja sin `lectura` no dice de cuál era, y se aparta.
+    """
+    juicio = carpeta / "juicio.json"
+    if not juicio.exists():
+        return False
+    try:
+        viejo = json.loads((carpeta / "mecanico.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        viejo = {}
+    if isinstance(viejo, dict) and "lectura" in viejo and viejo["lectura"] == lectura:
+        return False
+    if aplicar:
+        juicio.replace(carpeta / "juicio-anterior.json")
+    return True
 
 
 def mira_el_historico(cat):
@@ -158,13 +194,18 @@ def main():
               f"({' · '.join(f'{k} {n}' for k, n in sorted(por.items())) or '—'})"
               f"  ·  {len(quedan)} para el agente"
               + (f"  (sólo {' '.join(solo)})" if solo else ""))
+        destino = db / "evaluado" / f.stem
+        lectura = leer_fundido(db, f.stem).get("lectura") or huella_lectura(db, f.stem)
+        if apartar_juicio_de_otra_lectura(destino, lectura, args.aplicar):
+            print(f"{'':18}el juicio.json que había es de otra lectura: "
+                  + ("queda en juicio-anterior.json" if args.aplicar else "se apartaría"))
         if not args.aplicar:
             continue
-        destino = db / "evaluado" / f.stem
         destino.mkdir(parents=True, exist_ok=True)
         (destino / "mecanico.json").write_bytes(
             (json.dumps({"controles": ver, "campos_analista": campos,
-                         "para_el_agente": quedan, **({"solo": solo} if solo else {})},
+                         "para_el_agente": quedan, **({"solo": solo} if solo else {}),
+                         "lectura": lectura},
                         ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
     print(f"\n  {total_v} control(es) resueltos sin gastar un token · "

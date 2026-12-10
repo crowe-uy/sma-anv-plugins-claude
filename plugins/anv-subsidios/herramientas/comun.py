@@ -6,12 +6,15 @@ cargador; ahora todos llaman a `cargar_herramienta`.
 
 Y las marcas de lo que tocó la analista, que tienen que leer igual los dos
 fusionadores y `estado-paquete.py`: las de cada control y las de la ficha
-entera.
+entera. Y la huella de lo que se fundió en cada ficha.
 """
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 import importlib.util
+import json
 import pathlib
 import sys
 from types import ModuleType
@@ -135,3 +138,84 @@ def ficha_evaluada(ficha: dict) -> bool:
     campos = ficha.get("campos_analista") or {}
     return any(lo_decidio_la_analista(c, campos.get(cid)) is None
                for cid, c in (ficha.get("controles") or {}).items())
+
+
+# --- lo que se fundió en cada ficha ------------------------------------------
+#
+# Una ficha se arma en dos pasos: `fusionar-extraido.py` funde lo que leyó el
+# lector y `fusionar-evaluado.py` le suma la ronda de evaluación —el
+# `mecanico.json` de `preevaluar.py` y el `juicio.json` del agente—. Si faltaba
+# fundir algo, o si un juicio era de la lectura que tiene la ficha, se decidía
+# comparando fechas de archivo: una copia sin preservarlas lo daba vuelta y
+# mandaba a `--forzar`, y un juicio hecho sobre la lectura anterior se fundía
+# igual.
+#
+# Ahora se compara CONTENIDO. Cada fusionador deja en
+# `db/evaluado/<unidad>/fundido.json` la huella de lo que fundió:
+#
+#   lectura   la de los fragmentos de `db/extraido/<unidad>/` que están en la
+#             ficha (la escribe `fusionar-extraido.py`);
+#   juicio    la del `juicio.json` que está en la ficha, o null si la ficha
+#             todavía no tiene ninguno (la escribe `fusionar-evaluado.py`).
+#
+# Vive en `db/evaluado/` y no al lado de los fragmentos porque ahí todo `*.json`
+# se toma por un fragmento, ni suelto en `db/` porque ahí todo `*.json` se toma
+# por una ficha; y se archiva con el resto de la corrida en
+# `preparar-paquete.py --rehacer`. La ficha no lo lleva: su esquema no tiene
+# dónde, y no hace falta que lo tenga.
+
+FUNDIDO = "fundido.json"
+
+# Sin huella —fichas fundidas antes de que existiera `fundido.json`— se sigue
+# mirando la fecha, pero con margen: una copia deja todos los archivos de `db/`
+# a segundos unos de otros, y una relectura de verdad llega horas después de
+# fundir. Diez minutos no los cruza una copia.
+TOLERANCIA_COPIA = 600
+
+
+def huella(obj) -> str:
+    """Huella del CONTENIDO de un objeto JSON: no cambia con el formato ni con la fecha del archivo."""
+    texto = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
+
+
+def huella_lectura(db: pathlib.Path, unidad: str) -> str | None:
+    """Huella de lo que leyeron los lectores de una unidad, o None si no leyó nadie.
+
+    Es la de todos sus fragmentos juntos, `{nombre de archivo: contenido}`: la
+    misma que calcula `fusionar-extraido.py` sobre lo que funde.
+    """
+    carpeta = pathlib.Path(db) / "extraido" / unidad
+    archivos = sorted(carpeta.glob("*.json")) if carpeta.is_dir() else []
+    if not archivos:
+        return None
+    fragmentos: dict = {}
+    for p in archivos:
+        try:
+            fragmentos[p.name] = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            # Un fragmento roto también es contenido: si lo arreglan, cambia.
+            fragmentos[p.name] = hashlib.sha256(p.read_bytes()).hexdigest()
+        except OSError:
+            fragmentos[p.name] = None
+    return huella(fragmentos)
+
+
+def leer_fundido(db: pathlib.Path, unidad: str) -> dict:
+    """Lo que dice `fundido.json` de una unidad; {} si no hay (ficha de antes de que existiera)."""
+    p = pathlib.Path(db) / "evaluado" / unidad / FUNDIDO
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def anotar_fundido(db: pathlib.Path, unidad: str, **campos) -> None:
+    """Suma `campos` a `fundido.json` de la unidad, con la fecha."""
+    p = pathlib.Path(db) / "evaluado" / unidad / FUNDIDO
+    d = leer_fundido(db, unidad)
+    d.update(campos)
+    d["fecha"] = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

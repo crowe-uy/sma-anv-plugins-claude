@@ -32,8 +32,11 @@ datos que ella corrigió (`origen: "analista"`), los `campos_analista` con algo
 suyo, los controles que ella decidió, sus observaciones libres, el `anulado`,
 la bitácora y la fecha de `generado`. Lo
 del evaluador se descarta —se apoyaba en la lectura vieja— y por eso una ficha
-evaluada pide `--forzar`. Si un dato corregido no tiene dónde quedar porque la
-relectura no trae su documento o su versión, la unidad no se escribe.
+evaluada pide `--forzar`, y después hay que evaluarla de nuevo. Qué lectura quedó
+en la ficha se anota, por su huella, en `db/evaluado/<unidad>/fundido.json`.
+
+Si un dato corregido no tiene dónde quedar porque la relectura no trae su
+documento o su versión, la unidad no se escribe.
 
 Simula por defecto.
 """
@@ -45,10 +48,12 @@ import pathlib
 import sys
 
 from comun import (
+    anotar_fundido,
     campo_con_trabajo,
     cargar_herramienta,
     con_lo_del_catalogo,
     ficha_evaluada,
+    huella_lectura,
     lo_decidio_la_analista,
     marcas_de_la_ficha,
 )
@@ -384,6 +389,11 @@ def main():
         if not args.aplicar:
             continue
         escribir(destino, ficha)
+        # Qué lectura quedó en la ficha, y que ya no tiene juicio fundido: lo
+        # del evaluador se descartó. Con esto `estado-paquete.py` sabe por
+        # contenido si falta fundir, y `fusionar-evaluado.py` no funde sobre
+        # esta lectura un juicio hecho sobre otra.
+        anotar_fundido(db, d.name, lectura=huella_lectura(db, d.name), juicio=None)
         problemas, avisos, _ = val.validar(str(destino), solo_extraccion=True)
         if problemas + avisos:
             fallos += 1
