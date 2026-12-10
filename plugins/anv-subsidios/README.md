@@ -11,7 +11,7 @@ persona lo haya mirado.
 
 | | |
 |---|---|
-| `catalogo/` | `documentos.yml` (qué documentos hay, qué campos y de qué tipo) y `controles.yml` (los 56 controles, C01–C25 y S01–S31, con criterio y texto de observación) |
+| `catalogo/` | `documentos.yml` (qué documentos hay, qué campos y de qué tipo, y qué se le exige a cada integrante según su situación) y `controles.yml` (los 56 controles, C01–C25 y S01–S31, con criterio, texto de observación, qué documentos requiere cada uno y quién es el dueño de cada falta) |
 | `esquema/` | el esquema de la ficha y sus migraciones |
 | `herramientas/` | preparar y mirar el paquete (`preparar-paquete.py`, `estado-paquete.py`, `render-pdfs.py`), fundir lo que escriben los agentes (`fusionar-extraido.py`, `derivar-manifiesto.py`), chequear (`validar.py`, `cobertura-datos.py`, `normalizar-vocabulario.py`, `migrar.py`) y el visor (`generar-ficha.py` + `plantilla.html`, `abrir-paquete.py`) |
 | `protocolo.md` | las reglas que lee cada agente antes de abrir un documento |

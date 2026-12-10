@@ -20,6 +20,33 @@
 #   remedia_con  documento que subsana la observación de este control. Tiene
 #                que declarar `subsana` en documentos.yml: el documento que el
 #                control EXIGE no va acá (tests/test_catalogo.py lo verifica)
+#   requiere     documentos (claves de documentos.yml) sin los cuales el control
+#                NO SE EVALÚA: si falta uno, el control queda sin dato, no
+#                observado. NO van acá los documentos cuya ausencia ES el
+#                hallazgo del control. S13 no requiere `cedulas` —que falte una
+#                cédula es justo lo que observa— y sí requiere `f21`, porque sin
+#                el núcleo declarado no sabe de quién pedirla. S21 requiere
+#                `bps_hln` y `recibos` porque compara los dos, y que falte
+#                cualquiera lo observa otro control. `[]` = no le falta nada
+#                para evaluarse.
+#
+#                `paquete` no va: no es un documento, y sin `fecha_solicitud`
+#                el pipeline no funde. Un `campo_analista` suple al documento
+#                externo que nombra: S03 requiere `sigb`, y si la analista carga
+#                el tipo de trámite a mano se evalúa igual.
+#
+#                Quién observa que falte cada documento lo dice `lo_observa`, en
+#                el bloque `exigibilidad` de documentos.yml. Ese control nunca
+#                puede requerir el documento que observa —no lo vería faltar—,
+#                y el test lo chequea.
+#   cede_a       la falta que este control también vería y que informa OTRO, para
+#                que salga UNA observación por falta y no dos. Cada entrada es
+#                `control` —el dueño— y `falta`, dicha en una frase. El control
+#                que cede no cambia su criterio ni deja de evaluarse: sólo no
+#                emite esa observación. El dueño es el más específico, el que
+#                nombra ese documento y esa falta en su criterio y en su
+#                observación: los tickets de Abitab son de S24, no de S02. Sin
+#                ciclos.
 #   ayuda        texto del relevamiento que se le muestra al analista
 #   nota         por qué el criterio dice lo que dice (auditoría)
 #
@@ -29,7 +56,18 @@
 #     desvinculación, renuncia) con su documentación. Falso positivo.
 #   - S10 detiene ante cualquier diferencia de padrón, pero la sección 6
 #     permite tramitar sin actualizarlo si el divorcio está en trámite.
+#     (09/12/2026: resuelto con la analista. S10 pasó a `efecto: observa`: una
+#     diferencia de padrón se observa y ya no detiene el trámite, así que el
+#     caso del divorcio en trámite se observa pero no frena a nadie.)
 #   - S05 y S10 comparan lo mismo con efectos distintos (observa vs detiene).
+#     (09/12/2026: resuelto. Los dos observan, y S05 le cede la falta a S10
+#     con `cede_a`: el cruce es el mismo y sale una sola observación.)
+#   - S23 cuenta los meses cubiertos por perceptor, no por ingreso: un ingreso
+#     sin un solo comprobante pasa si la misma persona tiene los meses
+#     cubiertos por los recibos de otro. Lo encontró una analista con las
+#     asignaciones familiares de un socio. (09/12/2026:
+#     `exigibilidad.ingreso_declarado`, en documentos.yml, lo declara por
+#     renglón del F21; ningún script lo usa todavía para decidir.)
 #   - C17 tolera 0,5% de desvío en los porcentajes y C19 exige coincidencia
 #     exacta de la cuota, que se calcula a partir de esos porcentajes.
 #   - C21-C25 nunca pasaron por validación con la analista.
@@ -46,6 +84,7 @@ controles:
     nombre: Remitente es la casilla oficial de la cooperativa
     documento: correo
     entradas: [correo.remitente, gapev.correo_oficial, cert_notarial.autoridades]
+    requiere: []
     tipo: lectura
     fuente: externo
     sistema: GAPEV
@@ -75,6 +114,7 @@ controles:
     nombre: Formato de los adjuntos
     documento: correo
     entradas: [correo.adjuntos]
+    requiere: []
     tipo: regla
     fuente: documento
     aplica_a: todas
@@ -100,6 +140,7 @@ controles:
     documento: gapev
     campo: cert_autoridades
     entradas: [gapev.cert_autoridades, cert_notarial.autoridades, paquete.fecha_solicitud]
+    requiere: [gapev]
     tipo: regla
     fuente: documento
     sistema: GAPEV
@@ -152,6 +193,7 @@ controles:
     documento: gapev
     campo: cert_regularidad
     entradas: [gapev.cert_regularidad, constancia_regularizacion_mvot.constancia, paquete.fecha_solicitud]
+    requiere: [gapev]
     tipo: regla
     fuente: documento
     sistema: GAPEV
@@ -193,6 +235,7 @@ controles:
     documento: gapev
     campo: autoridades
     entradas: [gapev.autoridades, acta.firmas, f20.firmas_autoridades, f21.firmas, cert_notarial.autoridades]
+    requiere: [gapev]
     tipo: mixto
     fuente: documento
     sistema: GAPEV
@@ -225,12 +268,14 @@ controles:
     documento: acta_asamblea
     campo: fecha
     entradas: [acta.fecha, paquete.fecha_solicitud]
+    requiere: [acta_asamblea]
     tipo: regla
     fuente: documento
     aplica_a: todas
     efecto: observa
     decide: regla
     alcance: skill
+    remedia_con: acta_refrendo
     umbral: 60 días corridos hasta la fecha de envío del correo
     estado: validado
     criterio: >
@@ -247,6 +292,7 @@ controles:
     nombre: Formalidades del libro de actas
     documento: acta_asamblea
     entradas: [acta.encabezado, acta.formalidades]
+    requiere: [acta_asamblea]
     tipo: lectura
     fuente: documento
     aplica_a: todas
@@ -268,6 +314,7 @@ controles:
     documento: acta_asamblea
     campo: firmas
     entradas: [acta.firmas]
+    requiere: [acta_asamblea]
     tipo: lectura
     fuente: documento
     aplica_a: todas
@@ -286,12 +333,14 @@ controles:
     documento: acta_asamblea
     campo: socios
     entradas: [acta.socios]
+    requiere: [acta_asamblea]
     tipo: lectura
     fuente: documento
     aplica_a: todas
     efecto: observa
     decide: regla
     alcance: skill
+    remedia_con: acta_refrendo
     estado: validado
     criterio: >
       El acta debe listar individualmente a cada socio solicitante. Alcanza con el
@@ -305,6 +354,7 @@ controles:
     documento: acta_asamblea
     campo: votacion
     entradas: [acta.votacion, gapev.cantidad_socios.activos]
+    requiere: [acta_asamblea, gapev]
     tipo: mixto
     fuente: documento
     sistema: GAPEV
@@ -340,7 +390,8 @@ controles:
   - id: C11
     nombre: Categorización del trámite en el Acta
     documento: acta_asamblea
-    entradas: [acta.categorizacion, acta.socios, sigb.tipo_subsidio]
+    entradas: [acta.categorizacion, acta.socios, sigb.socios]
+    requiere: [acta_asamblea, sigb]
     tipo: mixto
     fuente: externo
     sistema: SIGB
@@ -348,6 +399,7 @@ controles:
     efecto: observa
     decide: regla
     alcance: skill
+    remedia_con: acta_refrendo
     campo_analista: Tipo de trámite de cada socio según el historial de subsidios de SIGB (Nueva / Renovación / Modificación)
     campo_analista_tipo: texto
     estado: validado
@@ -359,8 +411,8 @@ controles:
       Cuando el Acta menciona un tipo de trámite para un socio —nueva solicitud,
       renovación o modificación: `menciona_nueva`, `menciona_renovacion`,
       `menciona_modificacion` de `acta.categorizacion`— tiene que ser el que
-      registra SIGB para ese socio (`sigb.tipo_subsidio`). Si no coinciden, se
-      observa el Acta.
+      registra SIGB para ese socio (la columna `tipo` de su renglón en
+      `sigb.socios`). Si no coinciden, se observa el Acta.
     observacion: >
       El Acta no categoriza correctamente el trámite del socio [N]: [no aclara que
       corresponde a una Modificación de subsidio vigente / lo menciona como
@@ -375,11 +427,18 @@ controles:
       reemplaza a `sigb.historial_subsidios`, que no estaba declarada en ningún
       documento.
 
+      **Acordado con analista el 09/12/2026**: el documento SIGB trae un
+      renglón por socio —«Socio 43: MODIFICACIÓN, al día SI»—, y la entrada
+      pasó de `sigb.tipo_subsidio` a `sigb.socios`, la tabla con `socio`,
+      `tipo` y `al_dia`. El remedio de la observación —«deben enviar acta
+      refrendada»— es `acta_refrendo` (`remedia_con`).
+
   - id: C12
     nombre: Formato oficial del F20 sin alteraciones
     documento: f20
     campo: formato
     entradas: [f20.formato]
+    requiere: [f20]
     tipo: regla
     fuente: documento
     aplica_a: todas
@@ -401,6 +460,7 @@ controles:
     nombre: Datos institucionales y de autoridades en el F20
     documento: f20
     entradas: [f20.datos_institucionales, f20.firmas_autoridades]
+    requiere: [f20]
     tipo: lectura
     fuente: documento
     aplica_a: todas
@@ -425,6 +485,7 @@ controles:
     documento: f20
     campo: socios
     entradas: [f20.socios]
+    requiere: [f20]
     tipo: lectura
     fuente: documento
     aplica_a: todas
@@ -445,6 +506,8 @@ controles:
     documento: f20
     campo: socios
     entradas: [acta.socios, f20.socios, paquete.socios_con_documentacion]
+    # requiere: que falte el Acta o el F20 de un socio es justo lo que observa.
+    requiere: []
     tipo: regla
     fuente: documento
     aplica_a: todas
@@ -481,11 +544,18 @@ controles:
       criterio admitía que el Acta tuviera más socios que los solicitantes. No: en
       el F20 van únicamente los que solicitan y los tres conjuntos coinciden.
 
+      **Validado con analista el 09/12/2026**: el criterio queda como está. Si el
+      Acta aprueba a más socios que los que mandaron documentación, se observa.
+      En esto el catálogo se aparta del relevamiento a propósito: el relevamiento
+      admitía un Acta con más socios que los solicitantes, y la analista confirmó
+      que no.
+
   - id: C16
     nombre: Cuadro de División de Cuotas sin alterar
     documento: cuadro_division
     campo: formato
     entradas: [cuadro.formato]
+    requiere: [cuadro_division]
     tipo: regla
     fuente: documento
     aplica_a: usuarios
@@ -506,6 +576,7 @@ controles:
     documento: cuadro_division
     campo: encabezado
     entradas: [cuadro.encabezado]
+    requiere: [cuadro_division]
     tipo: regla
     fuente: documento
     aplica_a: usuarios
@@ -529,6 +600,7 @@ controles:
     documento: cuadro_division
     campo: unidades
     entradas: [cuadro.unidades, gapev.padron]
+    requiere: [cuadro_division, gapev]
     tipo: regla
     fuente: documento
     sistema: GAPEV
@@ -555,6 +627,7 @@ controles:
     documento: cuadro_division
     campo: encabezado
     entradas: [cuadro.encabezado, sigb.cuota_prestamo]
+    requiere: [cuadro_division, sigb]
     tipo: regla
     fuente: externo
     sistema: SIGB
@@ -594,6 +667,8 @@ controles:
     documento: planilla_casa_socio
     campo: unidades
     entradas: [planilla_casa_socio.unidades, paquete.primera_vez]
+    # requiere: que falte la planilla es justo lo que observa.
+    requiere: []
     tipo: lectura
     fuente: documento
     aplica_a: propietarios_primera_vez
@@ -615,6 +690,7 @@ controles:
     nombre: El reenvío modifica únicamente lo observado
     documento: todos
     entradas: [documento.version_actual, historico.documento.version_previa, historico.observaciones]
+    requiere: []
     tipo: regla
     fuente: documento
     aplica_a: todas
@@ -640,6 +716,7 @@ controles:
     documento: cert_notarial_autoridades
     campo: otorgamiento
     entradas: [cert_notarial.otorgamiento]
+    requiere: [cert_notarial_autoridades]
     tipo: lectura
     fuente: documento
     aplica_a: todas
@@ -665,6 +742,7 @@ controles:
     documento: cert_notarial_autoridades
     campo: persona_juridica
     entradas: [cert_notarial.persona_juridica]
+    requiere: [cert_notarial_autoridades]
     tipo: regla
     fuente: documento
     aplica_a: todas
@@ -688,6 +766,7 @@ controles:
     documento: cert_notarial_autoridades
     campo: autoridades
     entradas: [cert_notarial.autoridades]
+    requiere: [cert_notarial_autoridades]
     tipo: lectura
     fuente: documento
     aplica_a: todas
@@ -711,6 +790,7 @@ controles:
     nombre: Vigencia del poder que acredita el Certificado Notarial
     documento: cert_notarial_autoridades
     entradas: [cert_notarial.vigencia, cert_notarial.otorgamiento]
+    requiere: [cert_notarial_autoridades]
     tipo: regla
     fuente: documento
     aplica_a: todas
@@ -753,6 +833,7 @@ controles:
     nombre: Pertenencia de los documentos al socio
     documento: todos
     entradas: [archivo.ruta, documento.controles, acta.socios, f20.socios]
+    requiere: []
     tipo: mixto
     fuente: documento
     aplica_a: todos
@@ -784,6 +865,16 @@ controles:
     nombre: Legibilidad e integridad de los archivos
     documento: todos
     entradas: [archivo.naturaleza, documento.controles]
+    requiere: []
+    cede_a:
+      - control: S24
+        falta: >-
+          un comprobante de ingreso que es un ticket de Abitab o Redpagos, o una
+          captura de transferencia bancaria
+      - control: S15
+        falta: >-
+          una cédula sin chip a la que le falta el reverso, o en cuya foto no se
+          distingue el chip ni el ñandú
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -809,7 +900,11 @@ controles:
     # declarada (09/12/2026). Lo que el documento SIGB no trae es la fecha de
     # otorgamiento que mide los 3 meses de una Modificación: esa sigue saliendo
     # del `campo_analista`.
-    entradas: [acta.categorizacion, sigb.tipo_subsidio]
+    # Desde el 09/12/2026 la entrada es `sigb.socios`: el documento SIGB trae un
+    # renglón por socio con el tipo de trámite y si está al día (acordado con
+    # la analista). `tipo_subsidio` no existe más.
+    entradas: [acta.categorizacion, sigb.socios]
+    requiere: [sigb]
     tipo: regla
     fuente: externo
     sistema: SIGB
@@ -835,7 +930,11 @@ controles:
     nombre: Datos del Formulario F21
     documento: f21
     campo: encabezado
-    entradas: [f21.encabezado]
+    # La entrada baja a las dos COLUMNAS que se exigen desde el 09/12/2026, igual
+    # que en S08: así `cobertura-datos.py` ve el hueco en la que falta, y un
+    # encabezado sin departamento ni fecha no se lee como incompleto.
+    entradas: [f21.encabezado.cooperativa, f21.encabezado.numero_socio]
+    requiere: [f21]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -844,17 +943,28 @@ controles:
     alcance: skill
     estado: validado
     criterio: >
-      Deben constar departamento, fecha, motivo de la declaración, nombre de la
-      cooperativa y número de socio.
+      Deben constar el nombre de la cooperativa y el número de socio. El
+      departamento, la fecha y el motivo de la declaración no se observan: si
+      faltan, el encabezado igual cumple.
     observacion: >
       El Formulario F21 está incompleto en sus datos de encabezado. Deben completar
-      departamento, fecha, motivo, cooperativa y número de socio.
+      [el nombre de la cooperativa / el número de socio].
+    nota: >
+      **Corregido con analista el 09/12/2026.** El criterio exigía también
+      departamento, fecha y motivo de la declaración, y la observación los
+      pedía. La analista los dejó fuera: lo exigible del encabezado del F21 es
+      el nombre de la cooperativa y el número de socio.
 
   - id: S05
     nombre: Composición completa del núcleo familiar
     documento: f21
     campo: nucleo
     entradas: [f21.nucleo, gapev.padron]
+    requiere: [f21, gapev]
+    cede_a:
+      - control: S10
+        falta: >-
+          un integrante del padrón social que el F21 no declara
     tipo: regla
     fuente: documento
     sistema: GAPEV
@@ -876,11 +986,18 @@ controles:
     observacion: >
       El Formulario F21 no declara la totalidad de los integrantes registrados en el
       padrón social. Deben incluirlos a todos o actualizar el padrón ante el MVOT.
+    nota: >
+      **Resuelto con analista el 09/12/2026.** S05 y S10 hacen el mismo cruce
+      —S05 en un solo sentido— y tenían efectos distintos (ver RIESGOS
+      CONOCIDOS). S10 pasó a observar, y la falta la informa S10: S05 le cede
+      con `cede_a`, para que salga una sola observación. S05 no se borra ni
+      cambia su criterio.
 
   - id: S06
     nombre: Cada ingreso bajo la cédula de quien lo percibe
     documento: f21
     entradas: [f21.ingresos, f21.nucleo]
+    requiere: [f21]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -903,6 +1020,7 @@ controles:
     documento: f21
     campo: egresos
     entradas: [f21.egresos]
+    requiere: [f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -934,6 +1052,7 @@ controles:
     # el formulario declara las suyas —`total_nominal`, `total_egresos`—. Son
     # el contraste de la suma de los renglones, que es manuscrita.
     entradas: [f21.egresos, f21.ingresos.nominal, f21.totales]
+    requiere: [f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -955,6 +1074,7 @@ controles:
     documento: f21
     campo: firmas
     entradas: [f21.firmas, gapev.titular]
+    requiere: [f21, gapev]
     tipo: lectura
     fuente: documento
     sistema: GAPEV
@@ -983,18 +1103,21 @@ controles:
     documento: f21
     campo: nucleo
     entradas: [f21.nucleo, gapev.padron, comprobante_tramite_mvot.comprobante]
+    requiere: [f21, gapev]
     tipo: regla
     fuente: documento
     sistema: GAPEV
     aplica_a: todos
-    efecto: detiene
+    efecto: observa
     decide: regla
     alcance: skill
     remedia_con: comprobante_tramite_mvot
     estado: validado
     criterio: >
       Se cruza integrante por integrante — cantidad, nombres, cédulas y parentesco —
-      contra el padrón social del MVOT. Ante diferencia se detiene el trámite. El
+      contra el padrón social del MVOT. Ante diferencia se observa, en los dos
+      sentidos: el F21 declara a alguien que no está en el padrón, o el padrón
+      tiene a alguien que el F21 no declara. No detiene el trámite. El
       analista manda mail al MVOT solicitando confirmación de que el socio inició el
       trámite de actualización, y controla regularmente si se actualizó en GAPEV.
       Con comprobante del trámite hay plazo hasta el último día hábil del mes.
@@ -1025,11 +1148,22 @@ controles:
       la columna vacía como diferencia podía frenar a un socio con el padrón
       correcto.
 
+      **Corregido con analista el 09/12/2026: S10 observa, no detiene.** Una
+      diferencia entre el núcleo del F21 y el padrón de GAPEV se observa en los
+      dos sentidos y el trámite sigue. En esto el catálogo se aparta del
+      relevamiento —«se detiene el trámite hasta que el socio regularice»— a
+      propósito, por validación con la analista. Lo demás queda en pie: el cruce
+      es por cédula, el comprobante del trámite ante el MVOT es lo que subsana
+      (`remedia_con`), y un reenvío del F21 que quita a un integrante ya
+      declarado no se acepta (lo observa S11). S05 hace el mismo cruce en un
+      solo sentido y le cede la falta a éste (`cede_a`): sale una observación.
+
   - id: S11
     nombre: No se retiran integrantes ya declarados
     documento: f21
     campo: nucleo
     entradas: [f21.nucleo, historico.f21.nucleo, comprobante_tramite_mvot.comprobante]
+    requiere: [f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1054,6 +1188,12 @@ controles:
     nombre: El reenvío modifica únicamente lo observado
     documento: todos
     entradas: [documento.version_actual, historico.documento.version_previa, historico.observaciones]
+    requiere: []
+    cede_a:
+      - control: S11
+        falta: >-
+          un F21 reenviado que retira a un integrante declarado en la entrega
+          anterior
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1077,6 +1217,15 @@ controles:
     documento: cedulas
     campo: listado
     entradas: [cedulas.listado, f21.nucleo]
+    # requiere: la cédula que falta es el hallazgo; el F21 dice de quién pedirla.
+    requiere: [f21]
+    cede_a:
+      - control: S02
+        falta: >-
+          una cédula que llegó ilegible o con recortes
+      - control: S15
+        falta: >-
+          el reverso que falta de una cédula sin chip
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1092,12 +1241,20 @@ controles:
     observacion: >
       Falta la cédula de identidad de [Nombre], declarado como integrante del núcleo
       familiar. Cuentan con 10 días para presentarla.
+    nota: >
+      **Validado con analista el 09/12/2026**: el plazo de 10 días para la
+      cédula faltante queda en la observación, como está.
+
+      Lo que S13 ve y no informa (`cede_a`): una cédula que llegó ilegible o con
+      recortes la informa S02, que pide reenviarla —el plazo es para la que
+      falta—, y el reverso de una cédula sin chip lo pide S15.
 
   - id: S14
     nombre: Vigencia de las cédulas
     documento: cedulas
     campo: listado
     entradas: [cedulas.listado, paquete.fecha_solicitud, comprobante_agenda_cedula.agenda]
+    requiere: [cedulas]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1119,6 +1276,7 @@ controles:
     documento: cedulas
     campo: listado
     entradas: [cedulas.listado]
+    requiere: [cedulas]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1148,6 +1306,8 @@ controles:
     documento: bps
     campo: documentos
     entradas: [bps.documentos, f21.nucleo, paquete.fecha_solicitud]
+    # requiere: que falte el respaldo de BPS es el hallazgo; el F21 dice quién es mayor.
+    requiere: [f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1168,6 +1328,10 @@ controles:
     documento: bps_hln
     campo: emision
     entradas: [bps_hln.emision, bps_hln.vinculos, paquete.fecha_solicitud]
+    # requiere: juzga si la HLN que llegó está completa. Que no haya llegado
+    # ninguna lo observa S16 —o S18, si el integrante está amparado por el
+    # seguro—: S22 dice «lo dicen S16 y S17», y de los dos el dueño es S16.
+    requiere: [bps_hln]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1222,6 +1386,15 @@ controles:
     # 09/12/2026 con la excepción del seguro de desempleo: son dos de las señales
     # de amparo que enumera S31.
     entradas: [bps_negativo.negativo, paquete.fecha_solicitud, bps_hln.aportes, bps_hln.vinculos, recibos.meses, f21.ingresos, liquidacion_presuntiva.solicitud]
+    # requiere: juzga el Negativo que llegó. Que falte lo observa S16
+    # (`exigibilidad.sin_actividad`); la Historia Laboral de un amparado la
+    # pide éste cuando el Negativo llegó y marca la actividad del seguro.
+    requiere: [bps_negativo]
+    cede_a:
+      - control: S20
+        falta: >-
+          la actividad que el Negativo registra y el F21 no declara, cuando es
+          un ingreso de verdad
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1266,12 +1439,15 @@ controles:
     documento: bps_consulta_actividad
     campo: consulta
     entradas: [bps_consulta.consulta, bps_hln.vinculos, f21.ingresos]
+    # requiere: la Consulta que falta es el hallazgo; el F21 dice quién es jubilado.
+    requiere: [f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
+    remedia_con: constancia_egreso
     estado: validado
     criterio: >
       Se exige Consulta de Actividad por Persona para jubilados, aportantes a otras
@@ -1293,6 +1469,7 @@ controles:
     documento: bps_hln
     campo: aportes
     entradas: [bps_hln.aportes, f21.ingresos, recibos.meses]
+    requiere: [bps_hln, f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1316,6 +1493,7 @@ controles:
     documento: bps_hln
     campo: aportes
     entradas: [bps_hln.aportes, recibos.nominal, recibos.actividad]
+    requiere: [bps_hln, recibos]
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1340,6 +1518,12 @@ controles:
     documento: bps_hln
     campo: situacion
     entradas: [bps_hln.situacion, certificado_contador.certificado]
+    requiere: [bps_hln]
+    cede_a:
+      - control: S26
+        falta: >-
+          el Certificado de Contador que falta de quien la HLN muestra socio
+          cooperativista, colaborador o empresa abierta
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1365,10 +1549,30 @@ controles:
       control no se presenta como si le faltara un dato. La ausencia de la señal
       es la respuesta: el certificado no es exigible.
 
+      **09/12/2026: la falta la informa S26** (`cede_a`). Los dos observaban el
+      Certificado que falta, y S26 se dispara por la HLN **o** por el F21, así
+      que es el que la ve siempre. S22 sigue evaluándose —dice si la HLN hace
+      exigible el certificado—, pero no emite esa observación.
+
   - id: S23
     nombre: Cantidad y consecutividad de los recibos
     documento: recibos
     entradas: [recibos.meses, recibos.actividad, recibos.nominal, recibos.comprobante, bps_hln.vinculos, bps_hln.aportes, certificado_contador.certificado, declaracion_informales.ingreso_declarado]
+    # requiere: los comprobantes que faltan son el hallazgo; el F21 dice de qué ingresos.
+    requiere: [f21]
+    cede_a:
+      - control: S26
+        falta: >-
+          los comprobantes de un ingreso independiente o societario, que cubre
+          el Certificado de Contador
+      - control: S27
+        falta: >-
+          los comprobantes de un ingreso informal, que cubre la Declaración
+          Jurada de Ingresos Informales
+      - control: S31
+        falta: >-
+          los comprobantes de un integrante amparado por el seguro por
+          desempleo, que sustituye la Liquidación Presuntiva
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1462,11 +1666,24 @@ controles:
       prosa: el mismo vínculo llega como «25 - Personal en seguro por desempleo»
       y como «Personal en seguro por desempleo», sin número.
 
+      **09/12/2026: el ruteo pasó a datos.** Qué comprobante corresponde a cada
+      situación —y qué deja de pedirse— está ahora en el bloque `exigibilidad`
+      de documentos.yml, con este control como `lo_observa` de los recibos. Y
+      ahí se declara **por renglón de ingreso del F21**, no por perceptor: una
+      analista encontró un socio al que le faltaban todos los recibos de
+      asignación familiar sin que nada lo observara, porque los meses de la
+      misma persona ya estaban cubiertos por sus recibos de sueldo. El criterio
+      de arriba no cambió; lo que cambia es que la exigencia de cada ingreso
+      queda escrita (`exigibilidad.ingreso_declarado`). Y los comprobantes que
+      cubren la Presuntiva, el Certificado o la DJ no los informa S23 sino el
+      control de ese papel (`cede_a`).
+
   - id: S24
     nombre: Validez del comprobante de ingreso
     documento: recibos
     campo: comprobante
     entradas: [recibos.comprobante]
+    requiere: [recibos]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1490,12 +1707,14 @@ controles:
     documento: recibos
     campo: conceptos
     entradas: [recibos.conceptos, bps_hln.aportes]
+    requiere: [recibos]
     tipo: regla
     fuente: documento
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
+    remedia_con: constancia_sueldo
     estado: validado
     criterio: >
       No se computan aguinaldo ni salario vacacional, y los recibos con licencia no
@@ -1513,6 +1732,9 @@ controles:
     documento: certificado_contador
     campo: certificado
     entradas: [certificado_contador.certificado, bps_hln.situacion, f21.ingresos]
+    # requiere: el Certificado que falta es el hallazgo, y lo dispara la HLN o el
+    # F21, cualquiera de los dos: no requiere ninguno.
+    requiere: []
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1564,6 +1786,8 @@ controles:
     # el formulario oficial sin modificaciones y con el Art. 239, y eso es lo que
     # registra ese campo.
     entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_informales.formato, declaracion_pension_alimenticia.ingreso_declarado, declaracion_pension_alimenticia.declarante, f21.ingresos, f21.nucleo, bps_negativo.negativo]
+    # requiere: la DJ que falta es el hallazgo; «el control mira el F21 primero».
+    requiere: [f21]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1606,32 +1830,45 @@ controles:
     # `servicios.promedios` se sumó el 09/12/2026: «coherentes con los egresos
     # del F21» se mide con el promedio por servicio, no factura por factura.
     entradas: [servicios.facturas, servicios.promedios, f21.egresos]
+    # requiere: las facturas que faltan son el hallazgo.
+    requiere: []
     tipo: regla
     fuente: documento
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
-    umbral: 3 recibos consecutivos de UTE y OSE; telefonía no obligatoria
+    umbral: 3 recibos consecutivos de UTE y OSE —OSE no, si está incluida en los gastos comunes—; telefonía no obligatoria
     estado: validado
     criterio: >
       Últimos 3 recibos consecutivos de UTE y OSE. ANTEL y telefonía móvil no son
       obligatorios. Debe ser la factura, no el detalle de consumo, y los montos
       deben ser coherentes con los egresos del F21.
+
+      Si OSE está incluida en los gastos comunes de la cooperativa, no se piden
+      recibos de OSE, y tampoco un comprobante de los gastos comunes. La señal
+      es la misma que usa S07: en `f21.egresos` el casillero de OSE queda vacío
+      y se marca GG.CC. UTE no admite esa excepción.
     observacion: >
       Faltan los recibos de [servicio] de los últimos 3 meses.
+    nota: >
+      **Corregido con analista el 09/12/2026**: la excepción de OSE incluida en
+      los gastos comunes, que S07 ya admitía para el F21, vale también para los
+      recibos. No se piden los de OSE ni un comprobante de los gastos comunes.
 
   - id: S29
     nombre: Titularidad de los servicios
     documento: servicios
     campo: titularidad
     entradas: [servicios.titularidad, f21.nucleo]
+    requiere: [servicios, f21]
     tipo: regla
     fuente: documento
     aplica_a: todos
     efecto: observa
     decide: regla
     alcance: skill
+    remedia_con: comprobante_titularidad_servicio
     estado: validado
     criterio: >
       El titular de la factura debe integrar el núcleo familiar. Si está a nombre de
@@ -1639,10 +1876,18 @@ controles:
       titularidad, o un comprobante de que el titular no vive en esa vivienda:
       contrato de otro servicio a su nombre (UTE, OSE) o contrato de arrendamiento.
       En recibos de OSE o ANTEL descargados de la web no figura el titular.
+
+      La exigencia vale únicamente para UTE y OSE. ANTEL y telefonía móvil no se
+      observan por titularidad.
     observacion: >
       El servicio de [servicio] figura a nombre de una persona que no integra el
       núcleo familiar. Deben gestionar el cambio de titularidad o acreditar que
       dicha persona reside en otro domicilio.
+    nota: >
+      **Precisado con analista el 09/12/2026**: que el titular integre el núcleo
+      se exige sólo en UTE y OSE; una factura de ANTEL o de telefonía móvil a
+      nombre de un tercero no se observa. El comprobante que remedia la
+      observación es `comprobante_titularidad_servicio` (`remedia_con`).
 
   - id: S30
     nombre: Control de morosidad
@@ -1653,7 +1898,14 @@ controles:
     # trae UN valor por documento, mientras que este control es por socio.
     # `f20.socios` entra por su columna `con_convenio`: es la marca «C/Convenio»
     # que la cooperativa completa socio por socio, y el criterio la exceptúa.
-    entradas: [sigb.al_dia, f20.socios]
+    #
+    # 09/12/2026, con la analista: `f20.socios` SALIÓ de las entradas, porque se
+    # eliminó la excepción por convenio de pago. Y el problema de «un valor por
+    # documento» quedó resuelto: el documento SIGB trae un renglón por socio
+    # (`sigb.socios`) con su `al_dia`, y la tolerancia de cuotas la aplica la
+    # analista al anotarlo, así que el `campo_analista` ya no pide cuotas.
+    entradas: [sigb.socios]
+    requiere: [sigb]
     tipo: regla
     fuente: externo
     sistema: SIGB
@@ -1661,22 +1913,36 @@ controles:
     efecto: observa
     decide: regla
     alcance: skill
-    campo_analista: Cuotas vencidas impagas consecutivas (SIGB 7.26) y si mantiene convenio de pago vigente
-    campo_analista_tipo: texto
-    umbral: hasta 3 cuotas vencidas impagas consecutivas
+    campo_analista: ¿El socio está al día con la cuota en SIGB, con la tolerancia de cuotas ya aplicada?
+    campo_analista_tipo: valido
+    umbral: el «al día» SÍ/NO que la analista anota en SIGB para ese socio, con la tolerancia de cuotas ya aplicada
     estado: validado
     criterio: >
-      El analista consulta SIGB mediante la función 7.26 (Posición por Garantía). Se
-      toleran hasta 3 cuotas impagas consecutivas, o que aún se visualice el
-      beneficio de buen pagador. Si registra más de 3 consecutivas se observa, salvo
-      que mantenga convenio de pago vigente.
+      El control mira únicamente si el socio está al día con la cuota: el «al
+      día» SÍ/NO que la analista anota en el documento de SIGB, en el renglón de
+      ESE socio (la columna `al_dia` de `sigb.socios`). Si dice NO, se observa.
+
+      La tolerancia la aplica ella al anotarlo, no el control: consulta SIGB con
+      la función 7.26 (Posición por Garantía) y tolera hasta 3 cuotas impagas
+      consecutivas, o que aún se visualice el beneficio de buen pagador.
     observacion: >
       El socio [N] registra más de 3 cuotas vencidas impagas consecutivas. Debe
       regularizar su situación antes de poder otorgarse el subsidio.
+    nota: >
+      **Corregido con analista el 09/12/2026.** Se eliminó la excepción por
+      convenio de pago: el criterio decía «se observa, salvo que mantenga
+      convenio de pago vigente», y por eso entraba la marca «C/Convenio» del
+      F20. Ahora el control mira sólo el «al día» de SIGB para ese socio, que
+      la analista anota con la tolerancia ya aplicada. El `campo_analista` pasó
+      a preguntar eso mismo, por sí o por no, para cuando el documento SIGB no
+      lo trae.
   - id: S31
     nombre: Liquidación Presuntiva por Seguro de Desempleo
     documento: liquidacion_presuntiva
     entradas: [f21.ingresos, recibos.actividad, recibos.nominal, bps_hln.vinculos, bps_hln.aportes, liquidacion_presuntiva.solicitud, liquidacion_presuntiva.nominal]
+    # requiere: la Presuntiva que falta es el hallazgo, y la señal de amparo sale
+    # del F21, de los recibos o de la HLN: no requiere ninguno.
+    requiere: []
     tipo: regla
     fuente: documento
     aplica_a: todos
