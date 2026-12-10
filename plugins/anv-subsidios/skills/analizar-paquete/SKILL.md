@@ -371,6 +371,16 @@ python "<plugin>/herramientas/abrir-paquete.py" "<paquete>"
 Lo segundo lo sirve desde localhost, que es lo que le permite al visor **escribir las
 fichas solo**, sin pedir carpeta ni descargar nada. Con doble clic no puede.
 
+El visor lleva las fichas adentro. Si alguna cambia después de generarlo —se refundió,
+se evaluó de nuevo—, `siguiente:` dice **«regenerar el visor»** y no «completo»: guardar
+desde uno viejo pisaría lo nuevo.
+
+**Una lectura nueva sobre una ficha ya evaluada** se refunde y se **evalúa de nuevo**
+—`siguiente:` lo dice entero—: su juicio era de la lectura anterior, y
+`fusionar-evaluado.py` no lo funde. Si la relectura deja sin lugar un dato que corrigió
+la analista, `siguiente:` pide `--apartar`, y el dato queda en `db/sin-lugar/<unidad>.json`
+hasta que ella lo vuelve a cargar.
+
 ---
 
 ## Re-analizar un paquete ya hecho
