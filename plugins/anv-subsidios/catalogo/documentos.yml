@@ -2,6 +2,8 @@
 #
 # Define QUÉ documentos se analizan, QUÉ campos trae cada uno y DE QUÉ TIPO es
 # cada columna. Es la contraparte de controles.yaml, que define qué se juzga.
+# Y en el bloque `exigibilidad`, antes de `documentos`, CUÁLES se le exigen a
+# cada integrante según su situación, y qué control observa que falten.
 # Derivado del inventario real de 11 fichas (P14 y P1).
 #
 #   forma       tabla   -> lista de filas; cada columna es un atributo
@@ -357,6 +359,462 @@ estructura:
         etiqueta: Núcleo familiar declarado en la versión anterior
         tipo: texto
 
+# ------------------------------------------------------------------------------
+# Qué documento se le exige a cada integrante, según su situación.
+#
+# Hasta el 09/12/2026 esto vivía en prosa, repartido en los criterios de S16 a
+# S31: que al amparado por el seguro de paro se le pide la Liquidación Presuntiva
+# y no los recibos, que al socio cooperativista se le pide el Certificado de
+# Contador, que a un jubilado se le pide la Consulta de Actividad. Para saber
+# qué papel faltaba había que leer seis criterios, y cada control contaba lo
+# suyo sin ver a los demás: una analista encontró un socio al que le faltaban
+# todos los recibos de asignación familiar sin que nada lo observara, porque
+# S23 contaba meses por persona y los del sueldo ya los cubrían.
+#
+# Esto NO cambia qué se exige: pasa a datos lo que ya dicen los criterios, y
+# cada fila nombra en `segun` los controles donde está escrito. Si un criterio
+# cambia, cambia acá también. Hoy lo leen sólo el guardia de `validar.py` y
+# `tests/test_catalogo.py`: ningún script decide todavía con esta tabla.
+#
+#   ventanas      los períodos con que se mide «el mes de la solicitud», «los
+#                 últimos 3 o 6 meses», «el último año». Son distintos y conviven
+#                 a propósito (ver la nota de S31): una señal o una exigencia
+#                 nombra la suya.
+#   hogar         lo que se le exige a la ficha entera, no a un integrante.
+#   situaciones   lo que se le exige a un integrante —o a un renglón de ingreso
+#                 del F21— según en qué situación está.
+#
+# Cada situación:
+#
+#   unidad           integrante | renglon_f21. Los comprobantes de ingreso se
+#                    exigen por RENGLÓN del F21: un integrante con un sueldo y una
+#                    asignación familiar debe los de los dos (S06: cada ingreso en
+#                    su renglón).
+#   se_reconoce_por  las señales. Cada una nombra un `campo` del diccionario, con
+#                    la misma sintaxis que las `entradas` de controles.yml, y dice
+#                    qué valor la dispara (`valores`, del vocabulario o del tipo
+#                    declarado de esa columna) o, cuando no es un valor, qué hay
+#                    que mirar (`condicion`). `ventana`, si la señal tiene que caer
+#                    en un período. Alcanza con una.
+#   dentro_de        otra situación que tiene que darse también: `sin_actividad`
+#                    es de un mayor de 18.
+#   salvo_si         situaciones que, si se dan, la descartan: un ingreso que el
+#                    F21 declara como unipersonal no es informal (S26, S27).
+#   exige            `documento` (o `uno_de`), `cantidad`, si van `consecutivos`,
+#                    en qué `ventana`, qué `tipo_comprobante` de
+#                    `recibos.comprobante.tipo` vale, y `lo_observa`: el control
+#                    que informa que falte. `presentado_si` dice otra forma en que
+#                    cuenta como llegado; `no_lo_sustituye`, un papel que se le
+#                    parece y no sirve.
+#   deja_de_pedirse  documentos que esa situación cubre con otro papel. Vale para
+#                    lo que la situación cubre: el Negativo es de la persona, los
+#                    recibos son del ingreso.
+#
+# Cómo se combinan. Un integrante puede estar en varias situaciones a la vez, y
+# debe la unión de lo que exigen, menos lo que alguna deja de pedir. Si dos
+# exigen el mismo documento vale la cantidad mayor —un dependiente con ingreso
+# variable cae en `dependiente_fijo` y en `ingreso_variable`, y debe 6— y los
+# `tipo_comprobante` se suman.
+#
+# `lo_observa` y `requiere` (controles.yml) se miran entre sí: el control que
+# informa que falta un documento no puede requerirlo, porque no lo vería faltar.
+#
+# Una celda que el catálogo no llena dice literalmente `a_validar`, y una fila en
+# duda lleva `estado: a_validar`; las dos con una `nota` que dice qué hay que
+# preguntarle a la analista. Con una fila así no se observa a nadie: se pregunta.
+exigibilidad:
+
+  ventanas:
+    mes_solicitud:
+      descripcion: el mes calendario de la fecha de solicitud
+      segun: [S18]
+    comprobantes:
+      descripcion: >-
+        los últimos 3 meses completos contados desde la fecha de solicitud, o los
+        últimos 6 si el ingreso es variable
+      segun: [S23, S31]
+    variabilidad:
+      descripcion: los últimos 6 meses contados desde la fecha de solicitud, mirados en la HLN
+      segun: [S23]
+    hln:
+      descripcion: el último año contado desde la fecha de solicitud
+      segun: [S17, S20, S21]
+
+  hogar:
+    - documento: f21
+      por: ficha
+      cantidad: 1
+      lo_observa: a_validar
+      segun: [S04, S05, S06, S07, S08, S09]
+      nota: >
+        Que el F21 se exige no está en duda: S04 a S11 lo leen. Lo que el
+        catálogo no dice es qué control informa que no haya llegado: ninguno lo
+        nombra, y hoy cada uno quedaría sin dato por su lado. Preguntar con qué
+        observación se le pide a la cooperativa el F21 de un socio que no lo
+        mandó.
+    - documento: cedulas
+      por: integrante
+      lo_observa: S13
+      segun: [S13]
+      nota: De todos los integrantes del núcleo, incluidos niños y bebés.
+    - documento: servicios
+      servicio: ute
+      por: ficha
+      cantidad: 3
+      consecutivos: true
+      lo_observa: S28
+      segun: [S28]
+    - documento: servicios
+      servicio: ose
+      por: ficha
+      cantidad: 3
+      consecutivos: true
+      lo_observa: S28
+      segun: [S28, S07]
+      salvo:
+        - campo: f21.egresos.ose
+          condicion: >-
+            el casillero quedó vacío y marcado GG.CC.: OSE va incluida en los gastos
+            comunes de la cooperativa. El literal queda en `f21.egresos.nota`
+      nota: >
+        Validado con la analista el 09/12/2026: si OSE va incluida en los gastos
+        comunes no se piden sus recibos, y tampoco un comprobante de los gastos
+        comunes. Es la misma señal que S07 ya admitía en el F21. UTE no tiene
+        esa excepción. ANTEL y la telefonía móvil no son obligatorios (S28), por
+        eso no tienen fila.
+
+  situaciones:
+
+    mayor_18:
+      nombre: Mayor de 18 años a la fecha de solicitud
+      unidad: integrante
+      estado: validado
+      segun: [S16]
+      se_reconoce_por:
+        - campo: cedulas.listado.nacimiento
+          condicion: cumplió 18 años antes de la fecha de solicitud
+        - campo: gapev.padron.nacimiento
+          condicion: lo mismo, cuando no llegó la cédula
+        - campo: f21.nucleo.menor
+          valores: [false]
+          condicion: sólo si no hay fecha de nacimiento ni en la cédula ni en el padrón
+      exige:
+        - uno_de: [bps_hln, bps_negativo, bps_consulta_actividad]
+          lo_observa: S16
+      nota: >
+        Es el piso: a un mayor de 18 que no presentó ningún respaldo de BPS lo
+        observa S16. Cuál de los tres corresponde lo dicen las situaciones que
+        siguen: `sin_actividad` pide el Negativo, `consulta_actividad` la
+        Consulta y `seguro_desempleo` la Historia Laboral.
+
+    sin_actividad:
+      nombre: Mayor de 18 sin actividad
+      unidad: integrante
+      estado: validado
+      dentro_de: mayor_18
+      salvo_si: [consulta_actividad, seguro_desempleo]
+      segun: [S16, S18, S19]
+      se_reconoce_por:
+        - campo: f21.ingresos
+          condicion: el F21 no le declara ningún ingreso
+        - campo: bps_hln.vinculos.egreso
+          condicion: la HLN registra el egreso y la persona no está activa en otro empleo (S19)
+      exige:
+        - documento: bps_negativo
+          cantidad: 1
+          ventana: mes_solicitud
+          lo_observa: S16
+      nota: >
+        El Negativo tiene que ser del mes de la solicitud y declarar que no hay
+        actividad (S18). Si llegó y marca actividad, eso lo juzga S18, no esta
+        fila; si la actividad es un ingreso que el F21 no declara, lo informa
+        S20.
+
+    consulta_actividad:
+      nombre: Jubilado, pensionista, aportante a otra caja o vínculo sin egreso
+      unidad: integrante
+      estado: validado
+      segun: [S19]
+      se_reconoce_por:
+        - campo: f21.ingresos.condicion_actividad
+          valores: [jubilado, pensionista, pasivo]
+        - campo: f21.ingresos
+          condicion: declara aportes a una caja que no es el BPS
+        - campo: bps_hln.vinculos.sin_egreso
+          valores: [true]
+          estado: a_validar
+          nota: >
+            S19 pide la Consulta para «vínculos sin fecha de egreso», y lo que
+            sigue en su criterio —pedir constancia de que ya no trabaja ahí—
+            habla de un empleo que el socio da por terminado. Pero un empleo
+            vigente también tiene el vínculo sin egreso. Preguntar si la Consulta
+            se pide sólo cuando el F21 no declara ese empleo, o a todo el que
+            tenga un vínculo abierto.
+      exige:
+        - documento: bps_consulta_actividad
+          cantidad: 1
+          lo_observa: S19
+      nota: >
+        `pasivo` está porque es como el BPS escribe a jubilados y pensionistas
+        sin distinguirlos, y S19 pide lo mismo para los dos (ver
+        `f21.ingresos.condicion_actividad`). El ingreso de la jubilación o la
+        pensión debe además sus comprobantes: eso es `ingreso_declarado`. Si la
+        Consulta llegó sin fecha de egreso, se pide la constancia de egreso
+        (`remedia_con` de S19).
+
+    dependiente_fijo:
+      nombre: Dependiente con ingreso fijo
+      unidad: renglon_f21
+      estado: validado
+      segun: [S23, S20]
+      se_reconoce_por:
+        - campo: f21.ingresos.categoria
+          condicion: un empleo en relación de dependencia (obrero privado, empleo público)
+        - campo: recibos.comprobante.tipo
+          valores: [recibo_sueldo]
+          condicion: presentó algún recibo de sueldo de ese empleo
+        - campo: bps_hln.aportes.empresa
+          condicion: aportes de una empresa en un mes de la ventana (S20)
+          ventana: comprobantes
+      exige:
+        - documento: recibos
+          cantidad: 3
+          consecutivos: true
+          ventana: comprobantes
+          tipo_comprobante: [recibo_sueldo]
+          lo_observa: S23
+        - documento: bps_hln
+          estado: a_validar
+          lo_observa: S16
+          nota: >
+            S20, S21 y S23 leen la Historia Laboral de quien trabaja —contra los
+            recibos, por la variabilidad, por el vínculo funcional—, pero ningún
+            criterio dice que al dependiente se le exija la HLN y no alcance con
+            otro respaldo de BPS. Preguntar si la HLN es obligatoria para todo el
+            que declara un empleo.
+      nota: >
+        «Fijo» es lo que no es variable: si el mismo renglón cae también en
+        `ingreso_variable`, vale la cantidad mayor y van 6. Los meses que pagó el
+        BPS por un subsidio se cubren con su comprobante (`otros_subsidios_bps`).
+
+    ingreso_variable:
+      nombre: Ingreso variable, jornalero o zafral
+      unidad: renglon_f21
+      estado: validado
+      segun: [S23]
+      se_reconoce_por:
+        - campo: bps_hln.aportes.imponible
+          condicion: los imponibles de esos meses varían
+          ventana: variabilidad
+        - campo: recibos.actividad.jornalero
+          valores: [true]
+        - campo: f21.ingresos.frecuencia
+          valores: [jornal]
+        - campo: recibos.actividad.variable
+          valores: [true]
+          estado: a_validar
+          nota: >
+            Un comentario del diccionario dice que S23 bifurca por
+            `recibos.actividad.variable`; el criterio de S23 (09/12) dice que la
+            variabilidad se verifica en la HLN y que, si la HLN no alcanza,
+            decide la analista. Preguntar si lo que el lector marca en el recibo
+            alcanza para pedir 6 cuando no hay HLN.
+        - campo: bps_hln.vinculos.vinculo_funcional_codigo
+          valores: [13]
+          estado: a_validar
+          nota: >
+            La regla del codificador nombra al 13 «temporario/zafral» y S23 pide
+            6 a los zafrales, pero ningún criterio dice que el vínculo 13 alcance
+            para pedir 6. Preguntar.
+      exige:
+        - documento: recibos
+          cantidad: 6
+          consecutivos: true
+          ventana: comprobantes
+          lo_observa: S23
+      nota: >
+        La variabilidad se verifica en la HLN (S23). Si la HLN no alcanza para
+        decidirlo, decide la analista: la falta de los comprobantes no es motivo
+        para darla por variable ni por fija.
+
+    seguro_desempleo:
+      nombre: Amparado por el seguro por desempleo (vínculo funcional 25)
+      unidad: integrante
+      estado: validado
+      segun: [S31, S18, S23]
+      se_reconoce_por:
+        - campo: f21.ingresos.condicion_actividad
+          valores: [seguro_paro]
+        - campo: f21.ingresos.concepto
+          condicion: un concepto de seguro de desempleo
+        - campo: recibos.actividad.prestacion
+          condicion: «Subsidio por Desempleo», en un recibo de un mes de la ventana
+          ventana: comprobantes
+        - campo: recibos.nominal.concepto
+          condicion: «Subsidio por Desempleo», en un recibo de un mes de la ventana
+          ventana: comprobantes
+        - campo: bps_hln.aportes.concepto
+          condicion: seguro de desempleo, en un aporte de un mes de la ventana
+          ventana: comprobantes
+        - campo: bps_hln.vinculos.vinculo_funcional_codigo
+          valores: [25]
+          ventana: comprobantes
+          condicion: >-
+            el tramo de `alta` a `egreso` se superpone con la ventana. Si el
+            vínculo no trae fechas, lo sitúa un aporte de la misma empresa en un
+            mes de la ventana; sin fechas y sin aporte no alcanza, y va a
+            revisión humana
+        - campo: liquidacion_presuntiva.solicitud.periodo_amparo_desde
+          condicion: el período de amparo se superpone con la ventana
+          ventana: comprobantes
+      exige:
+        - documento: liquidacion_presuntiva
+          cantidad: 1
+          lo_observa: S31
+          presentado_si:
+            - campo: recibos.comprobante.tipo
+              valores: [liquidacion_presuntiva]
+          no_lo_sustituye:
+            - campo: recibos.comprobante.tipo
+              valores: [comprobante_bps]
+        - documento: bps_hln
+          cantidad: 1
+          lo_observa: S18
+      deja_de_pedirse: [recibos, bps_negativo]
+      nota: >
+        Cuenta la situación actual: el amparo vigente, o dentro de la ventana de
+        comprobantes. Un seguro de paro cerrado hace años no se controla (S31).
+        La Presuntiva sustituye a los recibos de ese integrante —tampoco se le
+        piden los de antes del seguro—, y el comprobante de pago del BPS no la
+        sustituye a ella. El Negativo le marca actividad porque cobra de BPS: lo
+        que se le pide es la Historia Laboral (S18). S18 la pide cuando llegó un
+        Negativo que marca la actividad del seguro; si no llegó ningún papel de
+        BPS, lo que falta lo informa S16, que es el piso de `mayor_18`.
+
+    otros_subsidios_bps:
+      nombre: Otro subsidio del BPS (vínculo funcional 23, 24, 113, 21/22 o 31)
+      unidad: integrante
+      estado: validado
+      segun: [S23, S31]
+      se_reconoce_por:
+        - campo: bps_hln.vinculos.vinculo_funcional_codigo
+          valores: [21, 22, 23, 24, 31, 113]
+          ventana: comprobantes
+          condicion: el BPS pagó el subsidio en meses de la ventana
+      exige:
+        - documento: recibos
+          ventana: comprobantes
+          tipo_comprobante: [comprobante_bps, recibo_sueldo]
+          lo_observa: S23
+      nota: >
+        Esta fila dice qué comprobante vale, no cuántos: la cantidad es la del
+        ingreso, 3 o 6. Los meses que pagó el BPS van con su comprobante de pago
+        y el resto con recibo de la empresa, mezclados. No lleva Liquidación
+        Presuntiva: eso es sólo el 25 (S31), y BPS agrupa 23, 24 y 25 con la
+        misma marca, así que son fáciles de confundir.
+
+    independiente_societario:
+      nombre: Independiente o societario
+      unidad: integrante
+      estado: validado
+      segun: [S26, S22, S23]
+      se_reconoce_por:
+        - campo: bps_hln.vinculos.vinculo_funcional_codigo
+          valores: [4]
+        - campo: bps_hln.situacion.socio_cooperativista
+          valores: [true]
+        - campo: bps_hln.situacion.empresa_abierta
+          valores: [true]
+        - campo: f21.ingresos
+          condicion: declara un ingreso como empresa unipersonal o monotributista
+      exige:
+        - documento: certificado_contador
+          cantidad: 1
+          lo_observa: S26
+      deja_de_pedirse: [recibos]
+      nota: >
+        Tenga o no actividad, aunque no registre aportes en el período (S22,
+        S26). El Certificado hace de comprobante del último trimestre: no se le
+        piden además recibos de sueldo por ese ingreso. Si además tiene un
+        empleo, ese renglón sigue debiendo los suyos (S23: «un perceptor cuyo
+        único ingreso está cubierto…»). Una DJ de ingresos informales no
+        reemplaza al Certificado.
+
+    ingreso_informal:
+      nombre: Ingreso informal
+      unidad: renglon_f21
+      estado: validado
+      salvo_si: [independiente_societario]
+      segun: [S27, S23]
+      se_reconoce_por:
+        - campo: f21.ingresos
+          condicion: >-
+            el renglón declara un ingreso informal; lo dice `tipo_ocupacion` o
+            `categoria`, en texto libre
+      exige:
+        - documento: declaracion_informales
+          cantidad: 1
+          lo_observa: S27
+        - documento: bps_negativo
+          cantidad: 1
+          ventana: mes_solicitud
+          lo_observa: S16
+      deja_de_pedirse: [recibos]
+      nota: >
+        La DJ cubre ese ingreso (S23), y el Negativo es el que confirma que no
+        hay actividad formal por ese concepto (S27). Si el F21 declara el ingreso
+        como unipersonal o monotributista no es informal: corresponde el
+        Certificado de Contador (S26), no la DJ.
+
+    ingreso_declarado:
+      nombre: Asignación familiar, jubilación, pensión u otro ingreso del F21
+      unidad: renglon_f21
+      estado: validado
+      segun: [S23, S06]
+      se_reconoce_por:
+        - campo: f21.ingresos
+          condicion: cada renglón con un ingreso, sea cual sea su concepto
+      exige:
+        - documento: recibos
+          cantidad: 3
+          consecutivos: true
+          ventana: comprobantes
+          lo_observa: S23
+      nota: >
+        **Cada renglón de ingreso del F21 necesita su comprobante**, no cada
+        persona. S23 cuenta meses por perceptor, y una analista encontró un
+        socio al que le faltaban todos los recibos de asignación familiar sin
+        que nada lo observara: los meses de la misma persona ya estaban
+        cubiertos por sus recibos de sueldo. El relevamiento lo pide así —«para
+        enfermedad, maternidad o asignación familiar, los últimos 3 recibos»,
+        citado en la nota de S23—, y S06 exige un renglón por ingreso.
+
+        Es la fila general: si otra situación cubre ese renglón con otro papel
+        —la Presuntiva, el Certificado, la DJ— manda ésa (`deja_de_pedirse`), y
+        si es variable van 6.
+
+    pension_alimenticia:
+      nombre: Pensión alimenticia
+      unidad: renglon_f21
+      estado: a_validar
+      segun: [S27]
+      se_reconoce_por:
+        - campo: f21.ingresos.concepto
+          condicion: una cuota alimentaria
+      exige:
+        - documento: declaracion_pension_alimenticia
+          cantidad: 1
+          lo_observa: S27
+      deja_de_pedirse: a_validar
+      nota: >
+        El diccionario declara la DJ por Pensión Alimenticia y S27 la lee por
+        decisión del equipo, no porque una analista lo validara (ver la salvedad
+        de S27). Falta preguntar tres cosas: si la DJ es el comprobante de ese
+        ingreso o se piden además los recibos o la sentencia; si con la DJ deja
+        de pedirse lo de `ingreso_declarado`; y si a quien la cobra se le pide el
+        Negativo, como al que declara un ingreso informal. No es la pensión del
+        BPS: ésa es `ingreso_declarado`.
+
 documentos:
 
   todos:
@@ -528,7 +986,8 @@ documentos:
           titular:      {tipo: booleano}
         ayuda: >
           S05 y S10 lo cruzan integrante por integrante contra `f21.nucleo`: cantidad,
-          nombres, cédulas y parentesco. S10 `detiene` ante cualquier diferencia.
+          nombres, cédulas y parentesco. S10 observa cualquier diferencia, en los dos
+          sentidos, y S05 le cede la falta; hasta el 09/12/2026 S10 detenía el trámite.
       titular:
         etiqueta: Titular del núcleo
         forma: pares
@@ -570,6 +1029,13 @@ documentos:
       `sigb.posicion_garantia`, que no estaban declarados en ningún lado: el
       guardia de catálogo no las miraba porque `sigb` no era un documento, y un
       evaluador que las siguiera no encontraba nada.
+
+      **Acordado con la analista el 09/12/2026**: el régimen y la cuota del
+      préstamo van arriba, una sola vez, y después un renglón por socio con el
+      tipo de trámite y si está al día —«Socio 43: MODIFICACIÓN, al día SI»—.
+      Por eso `al_dia` (un booleano suelto) y `tipo_subsidio` (una tabla de
+      socio y tipo) pasaron a ser una sola tabla, `socios`. Lo leen C11, S03 y
+      S30.
     campos:
       regimen:
         etiqueta: Régimen según SIGB
@@ -588,30 +1054,29 @@ documentos:
         # que no se ve como error.
         unidad: UR
         regla: el renglón «Cuota préstamo sigb», con la coma decimal pasada a punto
-      al_dia:
-        etiqueta: ¿Está al día con la cuota?
-        forma: escalar
-        tipo: booleano
-        regla: el renglón «Al día con cuota?»; SI es true, NO es false
-        ayuda: >
-          Entrada de S30. Dice si está al día, no cuántas cuotas debe: el umbral de
-          S30 —hasta 3 cuotas vencidas impagas consecutivas— sigue necesitando la
-          consulta 7.26 que carga la analista.
-      tipo_subsidio:
-        etiqueta: Tipo de subsidio por socio
+      socios:
+        etiqueta: Tipo de trámite y morosidad por socio
         forma: tabla
         columnas:
-          socio: {tipo: numero}
-          tipo:  {tipo: texto, valores: [nueva, renovacion, modificacion]}
+          socio:  {tipo: numero}
+          tipo:   {tipo: texto, valores: [nueva, renovacion, modificacion]}
+          # SI es true, NO es false. Es lo que anota la analista con la
+          # tolerancia de cuotas ya aplicada: S30 no cuenta cuotas.
+          al_dia: {tipo: booleano}
+        regla: >-
+          un renglón por socio, «Socio 43: MODIFICACIÓN, al día SI». El formato
+          viejo —un solo «Tipo de subs» y un solo «Al día con cuota?» para todo
+          el documento— se lee como un renglón con `socio` vacío, que vale para
+          un paquete de un solo socio
         ayuda: >
-          C11 lo cruza contra lo que menciona el Acta (`acta.categorizacion`) y S03
-          contra el plazo de una Modificación.
+          C11 cruza `tipo` contra lo que menciona el Acta (`acta.categorizacion`),
+          S03 lo usa para el plazo de una Modificación, y S30 observa al socio
+          cuyo `al_dia` es false.
         nota: >
-          El único ejemplo real (09/12/2026) trae UN solo valor para todo el
-          documento —«Tipo de subs: MODIFICACIÓN»—, sin decir de qué socio. La
-          tabla por socio es lo que C11 y S03 necesitan, porque cada socio tiene
-          su propio historial de subsidios. Falta acordar con las analistas cómo
-          escriben el renglón por socio.
+          Acordado con la analista el 09/12/2026. El único ejemplo real que había
+          traía UN solo valor para todo el documento —«Tipo de subs:
+          MODIFICACIÓN»—, sin decir de qué socio, y C11, S03 y S30 son por socio:
+          cada uno tiene su propio historial de subsidios y su propia deuda.
 
   certificado_autoridades:
     nombre: Certificado de Autoridades
@@ -807,7 +1272,7 @@ documentos:
           socio:                 {tipo: numero}
           # «Menciona nueva solicitud». La pidió la analista el 09/12/2026: con
           # las tres menciones el tipo que declara el Acta se cruza contra
-          # `sigb.tipo_subsidio`, y si no coinciden C11 observa. Con sólo dos, una
+          # `sigb.socios.tipo`, y si no coinciden C11 observa. Con sólo dos, una
           # solicitud nueva era la ausencia de las otras y no se podía distinguir
           # de un Acta que no dice nada.
           menciona_nueva:        {tipo: booleano}
@@ -826,6 +1291,65 @@ documentos:
           pagina_completa:            {tipo: booleano}
           impresion_pegada_al_libro:  {tipo: booleano}
           legible:                    {tipo: booleano}
+
+  acta_refrendo:
+    nombre: Acta que refrenda o da vigencia a la anterior
+    nivel: cooperativa
+    orden: 20.5
+    aporta: cooperativa
+    versionable: true
+    subsana: acta_asamblea
+    nota: >
+      Una nueva Acta de Asamblea cuyo objeto es refrendar una anterior: darle
+      vigencia, aclarar la categorización del trámite o detallar a los socios.
+      Remedia C06 («deben enviar nueva acta dando vigencia a la anterior»), C09
+      (el Acta no detalla a cada socio) y C11 («deben enviar acta refrendada»).
+
+      **Es un documento aparte, y no una instancia ni una versión de
+      `acta_asamblea`**, a propósito. Como instancia sería un Acta que aprueba
+      socios, y un refrendo no los repite: C09 y C15 la leerían como un Acta que
+      no aprueba a nadie. Como versión reemplazaría los datos del Acta que
+      refrenda —los socios, la votación—, que son justamente los que siguen
+      valiendo. Y `remedia_con` tiene que nombrar a un documento que declare
+      `subsana`: el Acta no se puede subsanar a sí misma.
+
+      **A validar:** qué controles del Acta se le aplican al refrendo —los 60
+      días de C06, las formalidades del libro de C07, las firmas de C08— no lo
+      dice el catálogo. Hay que preguntárselo a la analista; hasta entonces se
+      transcribe lo que trae y ningún control lo juzga.
+    campos:
+      encabezado:
+        etiqueta: Encabezado
+        forma: pares
+        columnas:
+          acta_numero: {tipo: texto}
+          folio:       {tipo: texto}
+          fecha:       {tipo: fecha}
+      refrenda:
+        etiqueta: Acta que refrenda
+        forma: pares
+        columnas:
+          acta_numero:      {tipo: texto}
+          fecha:            {tipo: fecha}
+          da_vigencia:      {tipo: booleano}
+          objeto_declarado: {tipo: texto}
+      socios:
+        etiqueta: Socios que detalla o categoriza
+        forma: tabla
+        columnas:
+          socio: {tipo: numero}
+          # Las mismas tres menciones que `acta_asamblea.categorizacion`: lo que
+          # C11 cruza contra `sigb.socios.tipo`.
+          menciona_nueva:        {tipo: booleano}
+          menciona_renovacion:   {tipo: booleano}
+          menciona_modificacion: {tipo: booleano}
+      firmas:
+        etiqueta: Firmas
+        forma: tabla
+        columnas:
+          rol:     {tipo: texto, valores: [presidente, vicepresidente, secretario, tesorero, integrante, socio_titular, socio]}
+          nombre:  {tipo: texto}
+          firmada: {tipo: booleano}
 
   f20:
     nombre: Formulario F20
@@ -1330,6 +1854,34 @@ documentos:
           vinculo_sin_egreso:      {tipo: booleano}
           codigo_verificador:      {tipo: texto}
 
+  constancia_egreso:
+    nombre: Constancia de egreso de una empresa
+    nivel: socio
+    orden: 43.5
+    aporta: socio
+    versionable: true
+    subsana: bps_consulta_actividad
+    nota: >
+      Remedia S19 cuando la Consulta de Actividad no trae fecha de egreso de una
+      empresa: documentación que confirme que la persona ya no trabaja ahí. El
+      catálogo no dice qué papel sirve —una constancia del empleador, la
+      liquidación de egreso—, así que `tipo` queda en texto libre: lo que llegó,
+      como lo nombra el documento. La otra salida que admite S19, la Consulta
+      actualizada con la fecha de egreso, es una versión nueva de
+      `bps_consulta_actividad`, no este documento.
+    campos:
+      egreso:
+        etiqueta: Egreso
+        forma: pares
+        columnas:
+          tipo:         {tipo: texto}
+          nombre:       {tipo: texto}
+          ci:           {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          empresa:      {tipo: texto}
+          ruc:          {tipo: texto, formato: "12 o 14 dígitos, sin puntos ni guiones", regla: "como lo imprime el documento; se compara por los últimos 12"}
+          fecha_egreso: {tipo: fecha}
+          emitido:      {tipo: fecha}
+
   recibos:
     nombre: Recibos de ingresos
     nivel: socio
@@ -1523,6 +2075,32 @@ documentos:
           ci:      {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
           mes:     {tipo: texto, formato: "AAAA-MM"}
           nominal: {tipo: moneda}
+
+  constancia_sueldo:
+    nombre: Carta de RRHH o contrato con el sueldo a percibir
+    nivel: socio
+    orden: 50.7
+    aporta: socio
+    versionable: true
+    subsana: recibos
+    nota: >
+      Remedia S25: si la actividad empezó a mitad de mes, ese recibo no se
+      promedia, y si es el único que hay se pide una carta de RRHH o el contrato
+      de trabajo con el sueldo a percibir.
+    campos:
+      constancia:
+        etiqueta: Constancia
+        forma: pares
+        columnas:
+          tipo:           {tipo: texto, valores: [carta_rrhh, contrato_trabajo, otro]}
+          nombre:         {tipo: texto}
+          ci:             {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          empleador:      {tipo: texto}
+          ruc:            {tipo: texto, formato: "12 o 14 dígitos, sin puntos ni guiones", regla: "como lo imprime el documento; se compara por los últimos 12"}
+          fecha_ingreso:  {tipo: fecha}
+          sueldo_nominal: {tipo: moneda}
+          emitido:        {tipo: fecha}
+          firmada:        {tipo: booleano}
 
   certificado_contador:
     nombre: Certificado de Contador
@@ -1757,7 +2335,8 @@ documentos:
         etiqueta: Titularidad por servicio
         forma: tabla
         columnas:
-          # S29 controla que el titular del servicio integre el nucleo.
+          # S29 controla que el titular del servicio integre el nucleo. Sólo en
+          # UTE y OSE (09/12/2026): ANTEL y la móvil no se observan por esto.
           servicio: {tipo: texto, valores: [ute, ose, telefonia, otro]}
           cuenta:         {tipo: texto}
           titular:        {tipo: texto}
@@ -1777,6 +2356,33 @@ documentos:
           cuenta:   {tipo: texto}
           promedio: {tipo: moneda}
           meses:    {tipo: numero}
+
+  comprobante_titularidad_servicio:
+    nombre: Comprobante de titularidad del servicio
+    nivel: socio
+    orden: 53.5
+    aporta: socio
+    versionable: true
+    subsana: servicios
+    nota: >
+      Remedia S29, cuando una factura de UTE u OSE está a nombre de alguien que
+      no integra el núcleo: el comprobante del cambio de titularidad, o uno de
+      que el titular no vive en esa vivienda —un contrato de otro servicio a su
+      nombre, o un contrato de arrendamiento—. `servicio` es el servicio cuya
+      titularidad se observó, con el vocabulario de `servicios.facturas`: S29
+      sólo observa UTE y OSE, pero el canon es el mismo para que el cruce sea
+      un join.
+    campos:
+      comprobante:
+        etiqueta: Comprobante
+        forma: pares
+        columnas:
+          tipo:      {tipo: texto, valores: [cambio_titularidad, contrato_otro_servicio, contrato_arrendamiento, otro]}
+          servicio:  {tipo: texto, valores: [ute, ose, telefonia, otro]}
+          titular:   {tipo: texto}
+          ci:        {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          domicilio: {tipo: texto}
+          fecha:     {tipo: fecha}
 
   comprobante_tramite_mvot:
     nombre: Comprobante de trámite de padrón ante el MVOT

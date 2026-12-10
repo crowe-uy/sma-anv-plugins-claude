@@ -651,12 +651,230 @@ def catalogo_coherente() -> list[str]:
     Mira las `entradas` de todas las clases, el `documento` y el `campo` de cada
     control, y su `remedia_con`. Lo exige tambien `tests/test_catalogo.py`, sin
     lista de excepciones.
+
+    Desde el 09/12/2026 mira tambien quien debe que y quien lo observa: el
+    `requiere` y el `cede_a` de cada control, y el bloque `exigibilidad` de
+    documentos.yml. Que cada señal y cada documento resuelvan contra el
+    diccionario, que los `valores` esten en el vocabulario de su columna, que
+    ningun `lo_observa` requiera lo que observa —no lo veria faltar—, que no haya
+    ciclos, y que ninguna celda `a_validar` quede sin la nota que dice que
+    preguntar. Todavia ningun script decide con esto: por eso el guardia, para
+    que el dia que alguno lo haga la tabla ya este sana.
     """
     problemas = []
     for cid, cat in sorted(CATALOGO.items()):
         for e in (cat.get("entradas") or []):
             problemas += _entrada_incoherente(cid, str(e))
         problemas += _control_incoherente(cid, cat)
+
+    def mal(donde: str, texto: str) -> str:
+        return f"catálogo  {donde}: {texto}"
+
+    def con_paginas(doc) -> bool:
+        # Un documento `sin_paginas` —el correo, el cuadro `bps`— nunca llega en
+        # el paquete: requerirlo o exigirlo deja algo sin resolver para siempre.
+        return doc in DOCUMENTOS and not DOCUMENTOS[doc].get("sin_paginas")
+
+    def ciclo(grafo: dict) -> list | None:
+        """Un ciclo de `grafo` ({nodo: {nodos}}), o None."""
+        hechos, en_curso = set(), []
+
+        def visitar(nodo):
+            en_curso.append(nodo)
+            for otro in sorted(grafo.get(nodo, ())):
+                if otro in en_curso:
+                    return en_curso[en_curso.index(otro):] + [otro]
+                if otro not in hechos and (hallado := visitar(otro)):
+                    return hallado
+            hechos.add(en_curso.pop())
+            return None
+
+        for nodo in sorted(grafo):
+            if nodo not in hechos and (hallado := visitar(nodo)):
+                return hallado
+        return None
+
+    # --- requiere y cede_a, control por control ----------------------------
+    cede = {}
+    for cid, cat in sorted(CATALOGO.items()):
+        req = cat.get("requiere")
+        if not isinstance(req, list):
+            problemas.append(mal(cid, "no declara `requiere`: es una lista, `[]` si no le "
+                                      "falta nada para evaluarse"))
+        else:
+            problemas += [mal(cid, f"`requiere` nombra '{d}', que no es un documento con "
+                                   f"páginas de documentos.yml") for d in req if not con_paginas(d)]
+        for c in cat.get("cede_a") or []:
+            dueno = c.get("control") if isinstance(c, dict) else None
+            if dueno not in CATALOGO or dueno == cid:
+                problemas.append(mal(cid, f"`cede_a` nombra '{dueno}', que no es otro control "
+                                          f"del catálogo"))
+                continue
+            if not str(c.get("falta") or "").strip():
+                problemas.append(mal(cid, f"`cede_a: {dueno}` no dice qué falta le cede"))
+            cede.setdefault(cid, set()).add(dueno)
+    if hallado := ciclo(cede):
+        problemas.append(mal("cede_a", f"hay un ciclo, {' -> '.join(hallado)}: ninguno de "
+                                       f"esos controles quedaría como dueño de la falta"))
+
+    # --- el bloque `exigibilidad` de documentos.yml ------------------------
+    exig = _DOCS.get("exigibilidad")
+    if not isinstance(exig, dict):
+        return problemas + [mal("documentos.yml", "no declara el bloque `exigibilidad`")]
+    ventanas = exig.get("ventanas") or {}
+    situaciones = exig.get("situaciones") or {}
+
+    def columna(campo: str) -> dict | None:
+        """La declaración de la columna —o del campo escalar— que nombra `campo`."""
+        clase, doc, resto = resolver_entrada(campo)
+        if clase in (None, "paquete", "estructura") or doc not in DOCUMENTOS:
+            return None
+        raiz, _, col = resto.partition(".")
+        decl = (DOCUMENTOS[doc].get("campos") or {}).get(raiz) or {}
+        if col:
+            return (decl.get("columnas") or {}).get(col)
+        return decl if decl.get("forma") == "escalar" else None
+
+    def valores_ok(donde: str, campo: str, valores) -> list[str]:
+        """Que `valores` estén en el vocabulario de la columna, o sean de su tipo."""
+        spec = columna(campo)
+        if spec is None:
+            return [mal(donde, f"'{campo}' no baja a una columna, y los valores necesitan una")]
+        if not isinstance(valores, list) or not valores:
+            return [mal(donde, f"los valores de '{campo}' van en una lista no vacía")]
+        canon, tipo = spec.get("valores"), spec.get("tipo", "texto")
+        malos = [v for v in valores if (v not in canon if canon else not TIPOS[tipo](v))]
+        return [mal(donde, f"'{campo}' no admite {v!r}: " + (f"el vocabulario es {', '.join(map(str, canon))}"
+                                                            if canon else f"es de tipo {tipo}"))
+                for v in malos]
+
+    def sin_nota(donde: str, fila: dict) -> list[str]:
+        if fila.get("estado") not in (None, "validado", "a_validar"):
+            return [mal(donde, f"`estado: {fila['estado']}` no es validado ni a_validar")]
+        dudosa = fila.get("estado") == "a_validar" or "a_validar" in fila.values()
+        if dudosa and not str(fila.get("nota") or "").strip():
+            return [mal(donde, "está a_validar y no tiene la `nota` que dice qué preguntar")]
+        return []
+
+    def claves(donde: str, fila: dict, permitidas: set) -> list[str]:
+        return [mal(donde, f"clave desconocida `{k}`") for k in fila if k not in permitidas]
+
+    def segun(donde: str, ids) -> list[str]:
+        return [mal(donde, f"`segun` nombra '{i}', que no es un control") for i in ids or []
+                if i not in CATALOGO]
+
+    def senal(donde: str, s) -> list[str]:
+        if not isinstance(s, dict) or not s.get("campo"):
+            return [mal(donde, "una señal sin `campo`")]
+        out = (claves(donde, s, {"campo", "valores", "condicion", "ventana", "estado", "nota"})
+               + sin_nota(donde, s))
+        resuelve = _entrada_incoherente(donde, str(s["campo"]))
+        out += resuelve
+        if "valores" not in s and not s.get("condicion"):
+            out.append(mal(donde, f"la señal sobre '{s['campo']}' no dice qué la dispara "
+                                  f"(`valores` o `condicion`)"))
+        if "valores" in s and not resuelve:
+            out += valores_ok(donde, str(s["campo"]), s["valores"])
+        if s.get("ventana") and s["ventana"] not in ventanas:
+            out.append(mal(donde, f"`ventana: {s['ventana']}` no está en `exigibilidad.ventanas`"))
+        return out
+
+    exige_claves = {"documento", "uno_de", "cantidad", "consecutivos", "ventana", "tipo_comprobante",
+                    "servicio", "por", "lo_observa", "presentado_si", "no_lo_sustituye", "salvo",
+                    "segun", "estado", "nota"}
+    # Qué vocabulario restringe cada clave, y de qué documento es.
+    restringe = {"tipo_comprobante": ("recibos", "recibos.comprobante.tipo"),
+                 "servicio": ("servicios", "servicios.facturas.servicio")}
+
+    def exigencia(donde: str, e, hogar: bool) -> list[str]:
+        if not isinstance(e, dict):
+            return [mal(donde, "una exigencia tiene que ser un mapa")]
+        out = claves(donde, e, exige_claves) + sin_nota(donde, e) + segun(donde, e.get("segun"))
+        docs = [e["documento"]] if "documento" in e else list(e.get("uno_de") or [])
+        if ("documento" in e) == ("uno_de" in e) or not docs:
+            out.append(mal(donde, "va `documento` o `uno_de`, uno de los dos"))
+        out += [mal(donde, f"'{d}' no es un documento con páginas de documentos.yml")
+                for d in docs if not con_paginas(d)]
+        cant = e.get("cantidad")
+        if cant not in (None, "a_validar") and not (type(cant) is int and cant > 0):
+            out.append(mal(donde, f"`cantidad: {cant!r}` no es un entero positivo"))
+        if "consecutivos" in e and not isinstance(e["consecutivos"], bool):
+            out.append(mal(donde, "`consecutivos` es true o false"))
+        if e.get("ventana") and e["ventana"] not in ventanas:
+            out.append(mal(donde, f"`ventana: {e['ventana']}` no está en `exigibilidad.ventanas`"))
+        if hogar and e.get("por") not in ("ficha", "integrante"):
+            out.append(mal(donde, "en `hogar`, `por` es ficha o integrante"))
+        if not hogar and "por" in e:
+            out.append(mal(donde, "`por` es sólo de `hogar`: una situación ya dice su `unidad`"))
+        for clave, (doc, campo) in restringe.items():
+            if clave in e:
+                if docs != [doc]:
+                    out.append(mal(donde, f"`{clave}` es sólo para `{doc}`"))
+                vals = e[clave] if isinstance(e[clave], list) else [e[clave]]
+                out += valores_ok(f"{donde} `{clave}`", campo, vals)
+        dueno = e.get("lo_observa")
+        if dueno is None:
+            out.append(mal(donde, "no dice quién observa que falte (`lo_observa`, o `a_validar`)"))
+        elif dueno != "a_validar" and dueno not in CATALOGO:
+            out.append(mal(donde, f"`lo_observa: {dueno}` no es un control"))
+        elif dueno != "a_validar":
+            requiere = CATALOGO[dueno].get("requiere") or []
+            out += [mal(donde, f"`lo_observa: {dueno}`, y {dueno} requiere '{d}': nunca lo "
+                               f"vería faltar") for d in docs if d in requiere]
+        for clave in ("presentado_si", "no_lo_sustituye", "salvo"):
+            for i, s in enumerate(e.get(clave) or []):
+                out += senal(f"{donde}.{clave}[{i}]", s)
+        return out
+
+    problemas += claves("exigibilidad", exig, {"ventanas", "hogar", "situaciones"})
+    for vid, v in ventanas.items():
+        v = v or {}
+        if not v.get("descripcion"):
+            problemas.append(mal(f"exigibilidad.ventanas.{vid}", "no tiene `descripcion`"))
+        problemas += segun(f"exigibilidad.ventanas.{vid}", v.get("segun"))
+    if not exig.get("hogar"):
+        problemas.append(mal("exigibilidad", "no declara lo que se le exige al `hogar`"))
+    for i, e in enumerate(exig.get("hogar") or []):
+        problemas += exigencia(f"exigibilidad.hogar[{i}]", e, hogar=True)
+    situacion_claves = {"nombre", "unidad", "estado", "segun", "se_reconoce_por", "dentro_de",
+                        "salvo_si", "exige", "deja_de_pedirse", "nota"}
+    dentro = {}
+    for sid, s in situaciones.items():
+        donde = f"exigibilidad.{sid}"
+        if not isinstance(s, dict):
+            problemas.append(mal(donde, "una situación tiene que ser un mapa"))
+            continue
+        problemas += claves(donde, s, situacion_claves) + sin_nota(donde, s)
+        if not s.get("nombre"):
+            problemas.append(mal(donde, "no tiene `nombre`"))
+        if s.get("unidad") not in ("integrante", "renglon_f21"):
+            problemas.append(mal(donde, "`unidad` es integrante o renglon_f21"))
+        if not s.get("segun"):
+            problemas.append(mal(donde, "no dice en qué controles está escrita (`segun`)"))
+        problemas += segun(donde, s.get("segun"))
+        if not s.get("se_reconoce_por"):
+            problemas.append(mal(donde, "no dice cómo se reconoce (`se_reconoce_por`)"))
+        for i, x in enumerate(s.get("se_reconoce_por") or []):
+            problemas += senal(f"{donde}.se_reconoce_por[{i}]", x)
+        if not s.get("exige"):
+            problemas.append(mal(donde, "no dice qué exige"))
+        for i, x in enumerate(s.get("exige") or []):
+            problemas += exigencia(f"{donde}.exige[{i}]", x, hogar=False)
+        deja = s.get("deja_de_pedirse")
+        if deja not in (None, "a_validar"):
+            problemas += [mal(donde, f"`deja_de_pedirse` nombra '{d}', que no es un documento con "
+                                     f"páginas") for d in (deja if isinstance(deja, list) else [deja])
+                          if not con_paginas(d)]
+        for clave in ("dentro_de", "salvo_si"):
+            otras = s.get(clave)
+            for otra in [otras] if isinstance(otras, str) else otras or []:
+                if otra not in situaciones or otra == sid:
+                    problemas.append(mal(donde, f"`{clave}` nombra '{otra}', que no es otra "
+                                                f"situación"))
+                elif clave == "dentro_de":
+                    dentro.setdefault(sid, set()).add(otra)
+    if hallado := ciclo(dentro):
+        problemas.append(mal("exigibilidad", f"`dentro_de` tiene un ciclo, {' -> '.join(hallado)}"))
     return problemas
 
 
