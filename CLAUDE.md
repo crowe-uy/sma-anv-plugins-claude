@@ -185,7 +185,7 @@ porque el `index.html` vive ahí: una ruta relativa al socio da un enlace roto.
 ## El catálogo es la autoridad
 
 `catalogo/controles.yml` (56 controles: C01–C25 de cooperativa, S01–S31 de
-socio) y `catalogo/documentos.yml` (26 documentos, con el tipo y el vocabulario
+socio) y `catalogo/documentos.yml` (27 documentos, con el tipo y el vocabulario
 cerrado de cada columna) son **la fuente de verdad**. Todo lo demás deriva de
 ahí, incluido este archivo.
 
@@ -207,6 +207,10 @@ En la práctica:
 
 - No copiar una cédula, un nombre, un correo ni una ruta de caso a un archivo
   versionado — ni siquiera dentro de un comentario o un ejemplo.
+- **Tampoco el nombre de una cooperativa.** Cooperativa más número de socio
+  señala un caso. En todo lo versionado los paquetes del corpus se nombran
+  `P1`, `P2`…; cuál es cuál lo dice `anv-subsidios/casos/CLAVES-paquetes.md`,
+  que no entra a git. Vale también para los mensajes de commit.
 - No pegar nada de ahí en un servicio externo ni publicarlo en un artifact.
 - **Los resultados también se quedan ahí**: `db/`, `index.html` e `informe.md`
   viven dentro de la carpeta del paquete y no suben al repositorio.

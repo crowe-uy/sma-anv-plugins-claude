@@ -6,8 +6,8 @@ Uso:  python publicar.py                   revisa lo que se va a publicar
 
 El plugin se edita acá mismo, en `plugins/anv-subsidios/`. Este script ya no
 copia nada: revisa archivo por archivo el plugin y los tests, y sale con error
-si encuentra algo que parece una cédula, un mail, una ruta de caso real o el
-nombre de una persona del corpus. Se corre antes de cada commit.
+si encuentra algo que parece una cédula, un mail, una ruta de caso real, el
+nombre de una persona del corpus o el de una de sus cooperativas. Se corre antes de cada commit.
 """
 
 from __future__ import annotations
@@ -95,7 +95,31 @@ def nombres_del_corpus(casos: pathlib.Path) -> set[str]:
     return nombres
 
 
-def revisar(p: pathlib.Path, nombres: frozenset[str] | set[str] = frozenset()) -> list[str]:
+def cooperativas_del_corpus(casos: pathlib.Path) -> set[str]:
+    """Las siglas de las cooperativas del corpus, en minúscula.
+
+    Salen de los nombres de carpeta de `casos/<mes>/` y de la tabla de
+    equivalencias `casos/CLAVES-paquetes.md`, que nombra además a las que ya no
+    están en el disco. Ninguna de las dos fuentes se versiona: este archivo no
+    puede traer la lista escrita.
+    """
+    candidatos = [p.name for p in casos.glob("*/*") if p.is_dir()]
+    claves = casos / "CLAVES-paquetes.md"
+    if claves.is_file():
+        candidatos += re.findall(r"^\| P\d+ \| (.+?) \|", claves.read_text(encoding="utf-8"), re.M)
+    siglas = set()
+    for nombre in candidatos:
+        sigla = re.match(f"[{LETRA}]+", nombre)
+        if sigla and len(sigla.group(0)) >= 6:
+            siglas.add(sigla.group(0).lower())
+    return siglas
+
+
+def revisar(
+    p: pathlib.Path,
+    nombres: frozenset[str] | set[str] = frozenset(),
+    cooperativas: frozenset[str] | set[str] = frozenset(),
+) -> list[str]:
     """Devuelve los motivos por los que este archivo no debería publicarse.
 
     Revisa el texto entero del archivo, así que una clave de JSON armada con un
@@ -119,6 +143,12 @@ def revisar(p: pathlib.Path, nombres: frozenset[str] | set[str] = frozenset()) -
     personas = {m for m in NOMBRE_ARCHIVO.findall(s) if m.lower() in nombres}
     if personas:
         motivos.append(f"el nombre de una persona del corpus: {sorted(personas)[:3]}")
+    # Una cooperativa no es una persona, pero cooperativa más número de socio
+    # señala un caso. En el repo los paquetes se nombran P1, P2…
+    palabras = {m.lower() for m in re.findall(f"[{LETRA}]{{6,}}", s)}
+    halladas = palabras & set(cooperativas)
+    if halladas:
+        motivos.append(f"el nombre de una cooperativa del corpus: {sorted(halladas)[:3]} (va P1, P2…)")
     return motivos
 
 
@@ -149,9 +179,11 @@ def main() -> int:
 
     casos = pathlib.Path(args.corpus).expanduser()
     nombres: set[str] = set()
+    cooperativas: set[str] = set()
     if casos.is_dir():
         nombres = nombres_del_corpus(casos)
-        print(f"  corpus: {len(nombres)} nombres de persona para cruzar")
+        cooperativas = cooperativas_del_corpus(casos)
+        print(f"  corpus: {len(nombres)} nombres de persona y {len(cooperativas)} cooperativas para cruzar")
     elif args.sin_corpus:
         print(f"  SIN CRUZAR NOMBRES: no existe {casos}")
         print("     Lo pediste con --sin-corpus. Es justo el chequeo que dejó")
@@ -168,7 +200,7 @@ def main() -> int:
     todos = [p for raiz in REVISAR if raiz.is_dir() for p in archivos(raiz)]
     problemas = {}
     for p in todos:
-        motivos = revisar(p, nombres)
+        motivos = revisar(p, nombres, cooperativas)
         if motivos:
             problemas[p.relative_to(REPO).as_posix()] = motivos
 

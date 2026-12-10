@@ -181,7 +181,7 @@ CAMPOS_NOMBRE = {"nombre", "nombres", "apellidos", "aclaracion", "titular",
                  # empleadores se guardan en estas otras.
                  "empleador", "empresa", "contribuyente"}
 
-NO_NOMBRE = {"cooperativa", "P14", "presidente", "presidenta", "secretario",
+NO_NOMBRE = {"cooperativa", "presidente", "presidenta", "secretario",
              "secretaria", "socio", "socia", "titular", "sin", "datos", "ninguno",
              "anv", "bps", "ute", "ose", "antel", "mvot", "gapev", "sigb", "del",
              "las", "los", "por", "con", "para", "que", "una", "sus"}

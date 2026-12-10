@@ -283,7 +283,7 @@ def main():
 
     # De que archivo salio, de verdad. Estaba hardcodeado como "GAPEV.pdf", que es
     # falso en 4 de los 5 padrones del corpus —los reales se llaman `GAPEV
-    # P10.pdf`, `GAPEV P11.pdf`, `GAPEV P13.pdf` y uno con el
+    # <sigla>.pdf`, con la sigla de cada cooperativa, y uno lleva el
     # nombre de otro documento del catalogo—. Una ficha que declara la procedencia
     # de C03, C04, C10 y S05 citando un archivo que no existe es peor que una que
     # no cita ninguno.

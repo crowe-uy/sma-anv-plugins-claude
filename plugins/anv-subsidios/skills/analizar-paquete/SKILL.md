@@ -4,7 +4,7 @@ description: >-
   Analiza un paquete de subsidio entero de la ANV, de punta a punta — prepara los documentos,
   lee y nombra las páginas, extrae los datos, resuelve los controles y deja el visor armado.
   Usala cuando pidan "analizá el paquete X", "revisá esta cooperativa entera", "procesá
-  P8" o le den una carpeta de paquete sin decir qué hacer con ella. Es reanudable: si
+  COVIEJEMPLO 12" o le den una carpeta de paquete sin decir qué hacer con ella. Es reanudable: si
   se corta, volver a invocarla retoma donde estaba.
 argument-hint: "<carpeta del paquete>"
 ---

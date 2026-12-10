@@ -119,3 +119,15 @@ def test_la_guarda_deja_pasar_las_cedulas_del_ejemplo(tmp_path) -> None:
 
 def test_el_ejemplo_publicado_pasa_la_guarda(plugin) -> None:
     assert publicar.revisar(plugin / "referencia/ejemplo-socio.json") == []
+
+
+def test_la_guarda_ve_el_nombre_de_una_cooperativa(tmp_path) -> None:
+    casos = tmp_path / "casos"
+    (casos / "2026-enero" / "COVIINVENTADA 7 (DEPTO)").mkdir(parents=True)
+    siglas = publicar.cooperativas_del_corpus(casos)
+    assert siglas == {"coviinventada"}
+    nota = tmp_path / "nota.md"
+    nota.write_text("Pasó en el socio 5 de Coviinventada.", encoding="utf-8")
+    assert publicar.revisar(nota, cooperativas=siglas)
+    nota.write_text("Pasó en el socio 5 de P3.", encoding="utf-8")
+    assert publicar.revisar(nota, cooperativas=siglas) == []

@@ -5,6 +5,7 @@
 # ignorada.
 casos/
 relevamiento/
+prototipo-visor/
 *.jpg
 *.jpeg
 *.png
