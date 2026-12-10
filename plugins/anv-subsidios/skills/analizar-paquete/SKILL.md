@@ -200,7 +200,8 @@ pasale la ruta como segundo argumento.
 El parser **canta cualquier renglón que no sepa leer** —no adivina—, y lo que
 canta queda de `nota` del documento, que el visor dibuja arriba de la sección.
 
-Tiene que correr **entre `normalizar-vocabulario.py` y `preevaluar.py`**. Con el
+Tiene que correr **después de `fusionar-extraido.py` y antes de `preevaluar.py`**
+—el porqué del «después de fundir» está más abajo, en el paso 4—. Con el
 documento escrito, ocho controles —C03, C04, C05, C10, C18, S05, S09, S10— dejan
 de ser preguntas para la analista y los resuelve el evaluador cruzando datos.
 **C01 sigue siendo pregunta**: necesita de qué casilla *llegó* el correo, y eso

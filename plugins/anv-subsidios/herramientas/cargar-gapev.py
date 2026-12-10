@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Carga en las fichas los datos de GAPEV que la analista ya trajo.
 
-Corre ENTRE `normalizar-vocabulario.py` y `preevaluar.py`: preevaluar lee
+Corre DESPUES de `fusionar-extraido.py` y ANTES de `preevaluar.py`. Las dos
+mitades importan. Despues de fundir, porque en un analisis de cero el paso de
+preparar corre antes de que exista ninguna ficha y el padron no tiene donde
+cargarse: se salteaba entero. Antes de preevaluar, porque preevaluar lee
 `campos_analista` y, si el campo esta `cargado`, deja el control para el agente
 en vez de mandarlo a `pendiente_dato`.
 

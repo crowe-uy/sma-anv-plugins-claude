@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Lleva una ficha de la versión de esquema que tiene a la vigente.
 
-Uso:  python diseno/migrar.py [ficha.json ...]      aplica y escribe
-      python diseno/migrar.py --todas               todas las de casos/
-      python diseno/migrar.py --simular ...         dice qué haría, no escribe
+Uso:  python migrar.py [ficha.json ...]      aplica y escribe
+      python migrar.py --todas               las que encuentre bajo el cwd
+      python migrar.py --simular ...         dice qué haría, no escribe
+
+Migra FICHAS —`cooperativa.json`, `socio-NN.json`—. Lo demás que vive en `db/`
+tiene esquema propio y se saltea: ver `NO_SON_FICHAS`.
 
 Cada migración vive en `diseno/migraciones/<desde>-a-<hasta>.py` y declara
 `DESDE`, `HASTA`, `DESCRIPCION` y `migrar(ficha) -> [cambios]`. La versión
@@ -29,6 +32,15 @@ import sys
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 DIR = RAIZ / "esquema/migraciones"
+
+# Lo que vive en `db/` y NO es una ficha. Cada uno tiene su propio esquema, con
+# `schema_version` clavada en `const: "1.0"`: aplicarles las migraciones de la
+# ficha los deja marcados con una version que su esquema rechaza, y despues no
+# validan. Se despachan por nombre, igual que en `validar.py` —`manifiesto.json`,
+# `gapev.json`, `paquete.json`—, para que los dos scripts no puedan discrepar.
+# Pasa siempre que alguien escribe `migrar.py <paquete>/db/*.json`, que es la
+# forma natural de pedirlo.
+NO_SON_FICHAS = {"paquete.json", "manifiesto.json", "gapev.json"}
 
 
 def _version(v):
@@ -91,13 +103,28 @@ def main():
           f"  ({len(pasos)} migración/es declaradas)")
 
     rutas = [pathlib.Path(x) for x in args.fichas]
+    nombradas = bool(rutas)
     if args.todas:
-        rutas = sorted(pathlib.Path.cwd().glob("casos/*/*/db/*.json"))
+        # `casos/*/*/db/*.json` ataba el script a un cwd que ya no existe: el
+        # corpus se mudo y `--todas` no encontraba nada, pero salia con el
+        # mismo mensaje que si no le hubieras pasado argumentos. Desde el cwd
+        # hacia abajo funciona desde la raiz del repo y desde adentro de
+        # `anv-subsidios/`, que son los dos lugares desde donde se corre.
+        rutas = sorted(pathlib.Path.cwd().glob("**/db/*.json"))
+        if not rutas:
+            sys.exit(f"--todas no encontro ninguna ficha bajo {pathlib.Path.cwd()}"
+                     f"\n  busca `**/db/*.json`: pone el cwd donde esten los casos,"
+                     f"\n  o pasa las fichas por nombre.")
     if not rutas:
         sys.exit("nada que migrar: pasá fichas o --todas")
 
     tocadas = aldia = 0
     for r in rutas:
+        if r.name in NO_SON_FICHAS:
+            # Si lo nombraste, se te dice; si entro por un glob, es ruido.
+            if nombradas:
+                print(f"  {r.name}: no es una ficha, tiene esquema propio — no se toca")
+            continue
         ficha = json.loads(r.read_text(encoding="utf-8"))
         antes = ficha.get("schema_version", "1.0")
         if _version(antes) == _version(objetivo):
