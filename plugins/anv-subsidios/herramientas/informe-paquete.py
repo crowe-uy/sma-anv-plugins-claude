@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Arma el informe del paquete leyendo las fichas y los informes de los agentes.
 
-Uso:  python analisis/informe-paquete.py "<paquete>"
-      python analisis/informe-paquete.py "<paquete>" --salida informe.md
+Uso:  python informe-paquete.py "<paquete>"
+      python informe-paquete.py "<paquete>" --salida informe.md
 
 Hasta ahora el informe final al analista lo armaba el orquestador **de memoria**,
 sobre decenas de informes de agente que había leído muchos turnos antes. Era la
@@ -30,6 +30,8 @@ import json
 import pathlib
 import re
 import sys
+
+from comun import cargar_herramienta
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -85,6 +87,9 @@ def main():
             ""]
 
     # --------------------------------------------------- lo que hay que pedir
+    # De qué sistema es cada consulta lo dice el CATÁLOGO: el control de la
+    # ficha no trae `sistema`, y buscándolo ahí esta sección no salía nunca.
+    catalogo = cargar_herramienta("validar").CATALOGO
     observa, revisa, externos = [], [], collections.Counter()
     totales = collections.Counter()
     for f, d in fichas_de(db):
@@ -97,9 +102,9 @@ def main():
                        or c.get("hallazgo") or "")
                 observa.append((unidad, cid, " ".join(txt.split())))
             elif est in LO_MIRA_EL_ANALISTA:
-                cat = c.get("sistema") or ""
-                if est == "pendiente_dato" and cat:
-                    externos[cat] += 1
+                sistema = (catalogo.get(cid) or {}).get("sistema") or ""
+                if est == "pendiente_dato" and sistema:
+                    externos[sistema] += 1
                 else:
                     revisa.append((unidad, cid,
                                    " ".join((c.get("hallazgo") or "").split()),
