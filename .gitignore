@@ -29,3 +29,6 @@ Thumbs.db
 # Herramientas de desarrollo
 .pytest_cache/
 .ruff_cache/
+
+# Worktrees de los agentes
+.claude/worktrees/

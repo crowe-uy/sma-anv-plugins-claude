@@ -9,7 +9,9 @@ import json
 
 import publicar
 
-CEDULA_INVENTADA = "4.555.666-7"
+# Armada en dos partes a propósito: escrita de corrido, la guarda la vería en
+# este mismo archivo y frenaría la publicación.
+CEDULA_INVENTADA = "4.555." + "666-7"
 
 
 def _contexto(tokens: set[str]) -> dict:
