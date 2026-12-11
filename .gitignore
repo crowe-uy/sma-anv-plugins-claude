@@ -19,6 +19,11 @@ prototipo-visor/
 # `publicar.py` la revisa por dentro —el texto y quién la editó— antes de cada
 # commit.
 !plugins/anv-subsidios/plantillas/Planilla Sigb.xlsx
+# Y los cuatro calculadores de subsidio (2222 a 2225), uno por código. Salen de
+# los que manda la ANV pasados por `limpiar-plantilla.py`: celdas de entrada
+# vacías y sin el nombre de quien los editó. `publicar.py` los revisa por dentro.
+!plugins/anv-subsidios/plantillas/calculadores/
+!plugins/anv-subsidios/plantillas/calculadores/*.xlsx
 
 # Generados
 __pycache__/

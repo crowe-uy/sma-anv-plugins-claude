@@ -15,6 +15,8 @@ persona lo haya mirado.
 | `esquema/` | el esquema de la ficha y sus migraciones |
 | `herramientas/` | preparar y mirar el paquete (`preparar-paquete.py`, `estado-paquete.py`, `render-pdfs.py`), fundir lo que escriben los agentes (`fusionar-extraido.py`, `derivar-manifiesto.py`), chequear (`validar.py`, `cobertura-datos.py`, `normalizar-vocabulario.py`, `migrar.py`) y el visor (`generar-ficha.py` + `plantilla.html`, `abrir-paquete.py`) |
 | `plantillas/` | `Planilla Sigb.xlsx`: la planilla donde la analista anota lo que consultó en SIGB —régimen, cuota del préstamo, calculador, fecha de solicitud, mes de carga y un renglón por socio—. Se copia vacía a la raíz de cada paquete |
+| `plantillas/calculadores/` | los cuatro calculadores de subsidio de la ANV (`2222.xlsx` a `2225.xlsx`), vacíos y sin datos de nadie, con la huella (`huellas.json`) que permite detectar si una plantilla cambió. Se regeneran con `herramientas/limpiar-plantilla.py` cuando la ANV manda una nueva |
+| `catalogo/indices.yml` | la Unidad Reajustable y la Canasta Básica Alimentaria (línea de indigencia) y Total (línea de pobreza) por mes, de los dos `.xls` de la ANV. Se actualiza una vez por mes con `herramientas/actualizar-indices.py` —lo corre quien publica el plugin, no la analista— y llega con `claude plugin update`. Se consulta con `herramientas/indices.py` |
 | `protocolo.md` | las reglas que lee cada agente antes de abrir un documento |
 | `referencia/` | la forma de la ficha, el criterio de confianza, y un ejemplo real anonimizado |
 | `skills/`, `agents/` | las tres skills, y un agente por etapa: `lector` —que nombra y extrae en el mismo acto— y `evaluador` |

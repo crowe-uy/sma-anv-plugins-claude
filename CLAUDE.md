@@ -338,7 +338,19 @@ Rutas relativas a `plugins/anv-subsidios/`.
 | por qué la confianza vive en el dato y no en el documento | `referencia/confiabilidad-extraccion.md` |
 | una ficha entera, anonimizada | `referencia/ejemplo-socio.json` |
 | la planilla de SIGB que completa la analista | `plantillas/Planilla Sigb.xlsx` (la lee `parsear-sigb.py`) |
+| los cuatro calculadores de subsidio (2222–2225), vacíos, y su huella | `plantillas/calculadores/<código>.xlsx` y `huellas.json`. Salen de los que manda la ANV pasados por `herramientas/limpiar-plantilla.py`; `huella_plantilla.py` verifica que una plantilla siga siendo la misma (`exigir("2223")` se planta si cambió) |
+| la UR y la CBA, línea de indigencia y de pobreza, mes a mes | `catalogo/indices.yml`, que **no se edita a mano**: lo regenera `herramientas/actualizar-indices.py` desde `UR.xls` y `CBA_LP_LI_2017.xls`; se consulta con `herramientas/indices.py` (`ur(mes)`, `cba`, `li`, `lp`), que falla si el mes no está. Las dudas abiertas están en su encabezado |
 | el procedimiento original de la ANV | `anv-subsidios/relevamiento/` (fuera de git) |
+
+**Cada mes, quien publica** baja los dos `.xls` de la ANV y corre
+`python plugins/anv-subsidios/herramientas/actualizar-indices.py "<UR.xls>" "<CBA_LP_LI_2017.xls>"`
+—simula; con `--aplicar` escribe—. Es de mantenimiento: lee `.xls` con `xlrd`,
+que no está en `requirements.txt` a propósito. **Cuando la ANV cambie una
+plantilla**: `python plugins/anv-subsidios/herramientas/limpiar-plantilla.py "<carpeta>" --aplicar`
+(vacía las celdas de entrada, saca quién la editó y la impresora, y recalcula la
+huella). Antes de commitear, abrirla en Excel: una plantilla que Excel «repara»
+al abrir está rota, y `publicar.py` rechaza cualquiera con metadatos de una
+persona o con una cédula sin puntos en una celda.
 
 ## Deriva conocida
 

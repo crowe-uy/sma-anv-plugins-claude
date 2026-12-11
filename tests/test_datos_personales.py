@@ -154,3 +154,77 @@ def test_la_guarda_ve_el_nombre_de_una_cooperativa(tmp_path) -> None:
     assert publicar.revisar(nota, cooperativas=siglas)
     nota.write_text("Pasó en el socio 5 de P3.", encoding="utf-8")
     assert publicar.revisar(nota, cooperativas=siglas) == []
+
+
+# --- lo que la guarda mira ADENTRO de un .xlsx (calculadores) -------------------
+
+
+def _xlsx_con(tmp_path: pathlib.Path, nombre: str, partes: dict[str, bytes | str]) -> pathlib.Path:
+    import zipfile
+
+    ruta = tmp_path / nombre
+    with zipfile.ZipFile(ruta, "w") as z:
+        for n, d in partes.items():
+            z.writestr(n, d)
+    return ruta
+
+
+def _hoja(*celdas: str) -> dict[str, str]:
+    fila = "".join(celdas)
+    return {"xl/worksheets/sheet1.xml": f"<worksheet><sheetData><row r='1'>{fila}</row></sheetData></worksheet>"}
+
+
+def _digito(siete: str) -> str:
+    return str((10 - sum(int(d) * p for d, p in zip(siete, (2, 9, 8, 7, 6, 3, 4), strict=True)) % 10) % 10)
+
+
+def test_la_guarda_ve_una_cedula_sin_puntos_en_una_celda(tmp_path) -> None:
+    """Una cédula escrita como número, sin puntos ni guión, que es como llegó una en el calculador 2225."""
+    ci8 = "1234567" + _digito("1234567")
+    motivos = publicar.revisar(_xlsx_con(tmp_path, "a.xlsx", _hoja(f'<c r="B6" s="3"><v>{ci8}</v></c>')))
+    assert any("sin puntos" in m and "B6" in m for m in motivos)
+    assert not any(ci8 in m for m in motivos), "la guarda dice dónde está, no copia el número"
+    # Con 7 cifras no hay verificador con qué descartar: se reporta.
+    assert publicar.revisar(_xlsx_con(tmp_path, "b.xlsx", _hoja('<c r="B7"><v>2345678</v></c>')))
+    # Y también escrita como texto, de las dos formas en que Excel guarda un texto.
+    compartido = {**_hoja('<c r="A1" t="s"><v>0</v></c>'), "xl/sharedStrings.xml": f"<sst><si><t>{ci8}</t></si></sst>"}
+    assert publicar.revisar(_xlsx_con(tmp_path, "c.xlsx", compartido))
+    en_linea = _hoja(f'<c r="A1" t="inlineStr"><is><t>{ci8}</t></is></c>')
+    assert publicar.revisar(_xlsx_con(tmp_path, "d.xlsx", en_linea))
+
+
+def test_la_guarda_no_se_llena_de_falsos_positivos_con_numeros_de_excel(tmp_path) -> None:
+    """Fechas en serie (5 cifras), importes, la UR, años y un entero de 8 cifras con verificador que no cierra."""
+    malo = "1234567" + str((int(_digito("1234567")) + 1) % 10)
+    celdas = [
+        '<c r="A1"><v>46357</v></c>',  # fecha en serie de Excel (diciembre de 2026)
+        '<c r="A2"><v>1951.01</v></c>',  # valor de la UR
+        '<c r="A3"><v>12345678.5</v></c>',  # importe con decimales
+        '<c r="A4"><v>2026</v></c>',
+        f'<c r="A5"><v>{malo}</v></c>',  # 8 cifras y el verificador no cierra: un importe, no una cédula
+        '<c r="A6"><f>+SUM(A1:A4)</f><v>12345678</v></c>',  # una fórmula cuyo caché da 8 cifras
+        '<c r="A7" t="s"><v>0</v></c>',
+        '<c r="A8" t="n"/>',
+    ]
+    partes = {**_hoja(*celdas), "xl/sharedStrings.xml": "<sst><si><t>Cant. Integrantes 23456789 UR</t></si></sst>"}
+    assert publicar.revisar(_xlsx_con(tmp_path, "limpio.xlsx", partes)) == []
+
+
+def test_la_guarda_ve_comentarios_miniatura_impresora_empresa_y_rutas(tmp_path) -> None:
+    partes = {
+        **_hoja(),
+        "xl/comments1.xml": "<comments><authors><author>Nombre Inventado</author></authors></comments>",
+        "docProps/thumbnail.emf": b"emf",
+        "xl/printerSettings/printerSettings1.bin": b"bin",
+        "docProps/app.xml": "<Properties><Company>Empresa Inventada</Company></Properties>",
+        "xl/externalLinks/externalLink1.xml": '<externalLink Target="Z:\\carpeta\\libro.xlsx"/>',
+    }
+    texto = " | ".join(publicar.revisar(_xlsx_con(tmp_path, "sucio.xlsx", partes)))
+    for esperado in ("autor de un comentario", "miniatura", "printerSettings", "empresa", "ruta de la máquina"):
+        assert esperado in texto, esperado
+    ok = {
+        **_hoja(),
+        "xl/comments1.xml": "<comments><authors><author>ANV</author></authors></comments>",
+        "docProps/app.xml": "<Properties><Company>ANV</Company></Properties>",
+    }
+    assert publicar.revisar(_xlsx_con(tmp_path, "limpio.xlsx", ok)) == []
