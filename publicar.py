@@ -121,6 +121,70 @@ def cooperativas_del_corpus(casos: pathlib.Path) -> set[str]:
     return siglas
 
 
+# El dígito verificador de la cédula uruguaya sale de los otros siete con estos pesos
+# (los mismos de `validar.py`; este script no importa del plugin).
+_PESOS_CI = (2, 9, 8, 7, 6, 3, 4)
+_CELDA_XLSX = re.compile(r'<c r="([A-Z]+\d+)"([^>]*?)(?:/>|>(.*?)</c>)', re.S)
+# Una ruta de Windows (`S:\COOPS\`) o de red (`\\servidor\impresora`) adentro del XML.
+RUTA_LOCAL = re.compile(r'(?<![A-Za-z])[A-Za-z]:\\{1,2}[^\s<"]|\\\\[\w.-]+\\[^\s<"]')
+# Lo que Office guarda por su cuenta y puede llevar un nombre, una máquina o una captura.
+PARTES_DE_OFFICE = (
+    (re.compile(r"docProps/thumbnail\."), "una miniatura (docProps/thumbnail): la imagen de la hoja al guardarla"),
+    (re.compile(r"xl/printerSettings/"), "la configuración de impresora (printerSettings): usuario y equipo"),
+)
+
+
+def _cedula_posible(digitos: str) -> bool:
+    """Si un entero de 7 u 8 cifras puede ser una cédula sin puntos.
+
+    Una cédula completa son 7 cifras + verificador, así que de 8 cifras sólo cuenta
+    si el verificador cierra: ahí cae el 90% de los importes y de los códigos. De 7
+    cifras no hay con qué descartar (puede ser la cédula sin verificador, o una
+    vieja de 6 cifras con él): se reporta siempre. Las fechas en serie de Excel no
+    llegan a 7 cifras (el año 4637 es 1.000.000), así que no entran.
+    """
+    if not re.fullmatch(r"\d{7,8}", digitos):
+        return False
+    if len(digitos) == 7:
+        return True
+    suma = sum(int(d) * p for d, p in zip(digitos[:7], _PESOS_CI, strict=True))
+    return str((10 - suma % 10) % 10) == digitos[7]
+
+
+def cedulas_sin_puntos(z: zipfile.ZipFile) -> list[str]:
+    """Dónde hay un entero con forma de cédula sin puntos, como `xl/worksheets/sheet3.xml!B6`.
+
+    Mira las constantes numéricas de las hojas, y los textos que son SÓLO un
+    número así; no las fórmulas. Nunca devuelve el número: sólo dónde está.
+    """
+    donde: list[str] = []
+    nombres = z.namelist()
+    compartidas: list[str] = []
+    if "xl/sharedStrings.xml" in nombres:
+        sst = z.read("xl/sharedStrings.xml").decode("utf-8", "replace")
+        for si in re.findall(r"<si>(.*?)</si>", sst, re.S):
+            compartidas.append("".join(re.findall(r"<t[^>]*>([^<]*)</t>", si)).strip())
+    for n in nombres:
+        if not re.fullmatch(r"xl/worksheets/[^/]+\.xml", n):
+            continue
+        for ref, atributos, cuerpo in _CELDA_XLSX.findall(z.read(n).decode("utf-8", "replace")):
+            if "<f" in cuerpo:
+                continue
+            tipo = re.search(r'\bt="(\w+)"', atributos)
+            v = re.search(r"<v>([^<]*)</v>", cuerpo)
+            if tipo is None or tipo.group(1) == "n":
+                valor = v.group(1) if v else ""
+            elif tipo.group(1) == "s" and v and v.group(1).isdigit() and int(v.group(1)) < len(compartidas):
+                valor = compartidas[int(v.group(1))]
+            elif tipo.group(1) == "inlineStr":
+                valor = "".join(re.findall(r"<t[^>]*>([^<]*)</t>", cuerpo)).strip()
+            else:
+                continue
+            if _cedula_posible(valor):
+                donde.append(f"{n}!{ref}")
+    return donde
+
+
 def texto_de_office(p: pathlib.Path) -> tuple[str, list[str]]:
     """(el texto de los XML de un `.xlsx` o `.docx`, lo que Office anotó solo y no debería viajar)."""
     try:
@@ -128,14 +192,31 @@ def texto_de_office(p: pathlib.Path) -> tuple[str, list[str]]:
             texto = "\n".join(
                 z.read(n).decode("utf-8", "replace") for n in z.namelist() if n.endswith((".xml", ".rels"))
             )
+            partes = z.namelist()
+            sin_puntos = cedulas_sin_puntos(z) if p.suffix.lower() == ".xlsx" else []
     except (OSError, zipfile.BadZipFile) as e:
         return "", [f"no se puede abrir para revisarlo: {e}"]
     motivos = []
     autores = {a.strip() for a in re.findall(r"<(?:dc:creator|cp:lastModifiedBy)>([^<]*)<", texto)}
     if raros := sorted(a for a in autores if a.lower() not in AUTORES_OK):
         motivos.append(f"el nombre de quien lo editó: {raros[:2]} (dejá «ANV»)")
+    # Los comentarios de una celda llevan su autor, y el nombre vuelve a aparecer dentro del texto.
+    comentaristas = {a.strip() for a in re.findall(r"<author>([^<]*)</author>", texto)}
+    comentaristas |= {a.strip() for a in re.findall(r'displayName="([^"]*)"', texto)}
+    if raros := sorted(a for a in comentaristas if a.lower() not in AUTORES_OK):
+        motivos.append(f"el autor de un comentario de celda: {raros[:2]} (dejá «ANV»)")
+    empresas = {e.strip() for e in re.findall(r"<Company>([^<]*)</Company>", texto)}
+    if raros := sorted(e for e in empresas if e.lower() not in AUTORES_OK):
+        motivos.append(f"la empresa de las propiedades del archivo: {raros[:2]} (dejá «ANV»)")
     if "absPath" in texto:
         motivos.append("la carpeta de la máquina donde se guardó (absPath)")
+    elif RUTA_LOCAL.search(texto):
+        motivos.append("una ruta de la máquina o de la red (letra de unidad o \\\\servidor)")
+    for patron, que in PARTES_DE_OFFICE:
+        if any(patron.match(n) for n in partes):
+            motivos.append(que)
+    if sin_puntos:
+        motivos.append(f"un número de 7 u 8 cifras con forma de cédula sin puntos, en {sin_puntos[:3]}")
     return texto, motivos
 
 

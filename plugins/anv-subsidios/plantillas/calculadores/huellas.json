@@ -1,0 +1,86 @@
+{
+  "2222": {
+    "sha256": "3d883612b534ec6016220de9775c44bf42b92a5df69ed59a7be3dfa77cebdb9b",
+    "secciones": {
+      "CALCULADOR/celdas": "7b73b925dd35a87a5d8c785cdf61376016f8016d6b01c5b6841633e441298dc5",
+      "CALCULADOR/combinadas": "4df1014b644a9cd689e5592bea5b36818436f19ca3b643fde039dea7a146ce7b",
+      "CALCULADOR/constantes": "5446592a42d5a352d5c632304af9267db9d346f543ebf0c0e0a55db7bf985803",
+      "CALCULADOR/formulas": "5d6a2d287f41f3086d3f916971b98a3d910bfa35921a0d3ecd888c292c447e2f",
+      "CALCULADOR/textos": "144942f5589be6281a79e5d5037e0a805208f2419897f1610c06f61dd7402b9c",
+      "INGRESOS/celdas": "b67182ecb2c37c21a6612f995edfdc1a4fb2853107ceae4cb96395dc9c23df08",
+      "INGRESOS/combinadas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "INGRESOS/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "INGRESOS/formulas": "e4dbb3dc1dabe0fdb6d6276902e999811820dbf7eea2376caa3ceb16d63092c7",
+      "INGRESOS/textos": "97c3b8e279091211db30861f34e1014ac5c5bc14338f1a70f256c2c237912127",
+      "VALORES/celdas": "135ddf7056903b4ba0ced514b938280f9d188db96f5431eb07a6861da68c8801",
+      "VALORES/combinadas": "1269764baa11eaffde2c07b25b1a060528f4d5a02fa60d2c29f384c88f2b47e5",
+      "VALORES/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/formulas": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/textos": "851e194d8d08b829ba52b6b27d22ea69898ad33c5a230e44fc95ea85908408a5",
+      "nombres": "2f01efc1c6edbef6ef6e0d1bb658d6e9b1686094198afb5a6301e9b385d54478"
+    }
+  },
+  "2223": {
+    "sha256": "5f39e087d38f7518272531bf5b02b48e602f967d42dd90f922780f0b06718e76",
+    "secciones": {
+      "CALCULADOR/celdas": "7d97cc0a59e4f17c627c47d479ff22d60edac37e247d765a4db04c20cdcf5c31",
+      "CALCULADOR/combinadas": "736775099a97138166d7200880ba12a66893fbd5deaef85240106e75d30be3cf",
+      "CALCULADOR/constantes": "d3871b375b11d4eb5886b891170254a9542a89693ab3781767abc74375ac34fc",
+      "CALCULADOR/formulas": "aa6eefcecf0e9918d653f1602d99de2b45209547aa4e242fbf36a2534a97b6f8",
+      "CALCULADOR/textos": "84aa3205b813a670932265f69cf779c3169696b9577d79e3024653a313c91a6f",
+      "INGRESOS/celdas": "bad45ba1f2b80169b2f1cc78f36d239f0c07799083e013ed43adbbe806de9814",
+      "INGRESOS/combinadas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "INGRESOS/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "INGRESOS/formulas": "c0edf27fc19f273747d20bb1ad7207ec01f77aec512ee1691b16ab77e034cef1",
+      "INGRESOS/textos": "7a723106c1f16a72c20e64c167b3e8a5470402b98c89418c08f64087a3b34c5f",
+      "VALORES/celdas": "77ef571e5a25dbbdf697156bbaa08de5f1d21bea02f8cb2e063e0b8616bdb4e3",
+      "VALORES/combinadas": "c3d68c3f3574caddc42cf795b4545c3a3a63f893594004eb153e641ea5307eb2",
+      "VALORES/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/formulas": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/textos": "f30539a0ba3933f87209d69b5b2d707507dcd2e488dd66d1b04f1c74a5e8c1e3",
+      "nombres": "775b5745e1861cdf28c6822a82adbcbcce36a31af1b42515b5dca43b1f85b4f0"
+    }
+  },
+  "2224": {
+    "sha256": "f100bc037e9c8ec2702421eb4690535f58a65cd2ea7a6f6ea0b485bb4809ab7e",
+    "secciones": {
+      "CALCULADOR/celdas": "a99fc020cafa0847091ebbad564470fde95d6564255df2833b56c60edb378ded",
+      "CALCULADOR/combinadas": "a74d444f83478dbd29765d7ec256e20dddd32a719859172e034fffd4512ae67a",
+      "CALCULADOR/constantes": "b5ffe994619b775dbf2724a8fda80e5e2874cffe61c31cf03c8ea681729d6163",
+      "CALCULADOR/formulas": "71caac9507dfdc232786e0910f9e7f41c191bdae77150a8c3587767389ad6eec",
+      "CALCULADOR/textos": "6d88537c483b5ada0fb5436387cdd5164060de7f9a347dca9407b2d5e09b1379",
+      "INGRESOS/celdas": "576d305a1ead0a134b8333789907061b96abd987599e2ce1ba5153f682df2479",
+      "INGRESOS/combinadas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "INGRESOS/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "INGRESOS/formulas": "8e86585ae0aaf5f6b1fb2f0d2cf17631a323fd3cce941d3b911880d4f9b318f1",
+      "INGRESOS/textos": "2bdfbd377f4121f5ed528a47c7caad906d31c3245aabfb89119855218b2d7be1",
+      "VALORES/celdas": "a1a7d67b6d7bf40633fe43f5db695f2cdf2a37ab2efcf1e8926053ca003e8c6e",
+      "VALORES/combinadas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "VALORES/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/formulas": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/textos": "d93040bf99f00689bf7c44ab94d3619cd2110baeb0c94c71fcae92ba71dcc8d0",
+      "nombres": "3b6093327dfbdab68a1ccc0cee0833a210f2e832ea9dfe6254791ce325a0ba7a"
+    }
+  },
+  "2225": {
+    "sha256": "c1a1fa0d82a2de08dc69bd04c2dba7df144f0c87d6877adeb921ed123c8f5bbd",
+    "secciones": {
+      "CALCULADOR/celdas": "9f02665b50909ccc8171b00f06da31472d098e9739a512d03bae99c3147c66e6",
+      "CALCULADOR/combinadas": "a74d444f83478dbd29765d7ec256e20dddd32a719859172e034fffd4512ae67a",
+      "CALCULADOR/constantes": "bc590d34f976b1f9fa00badd15e770685eda282e234df1eabde35b329648fb6a",
+      "CALCULADOR/formulas": "0049efb325c20055854388b858e6c2657712edd3152b8a61cb89bd0d8f19fe27",
+      "CALCULADOR/textos": "413d82d8a844035e8840be2b3cdf0a39617bffd8728f612e3170d69d54504646",
+      "INGRESOS/celdas": "59781061023cff61f5c7a86529d2f5b1ff3e09374de9620b0f559bc0551d325f",
+      "INGRESOS/combinadas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "INGRESOS/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "INGRESOS/formulas": "50f5e61a76988f459b01da705b25f5e0a3b93bf70572b9c9c2b50593092889f6",
+      "INGRESOS/textos": "7a723106c1f16a72c20e64c167b3e8a5470402b98c89418c08f64087a3b34c5f",
+      "VALORES/celdas": "a1a7d67b6d7bf40633fe43f5db695f2cdf2a37ab2efcf1e8926053ca003e8c6e",
+      "VALORES/combinadas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "VALORES/constantes": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/formulas": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "VALORES/textos": "f51039040e981cbbf62a0dc834a0be4efd8d5fad62ec81515960fa08892d6631",
+      "nombres": "c47d7d96171b09e81ea47ff46e727acc04dbacd74cf883f8b1ff919e9b8de46b"
+    }
+  }
+}
