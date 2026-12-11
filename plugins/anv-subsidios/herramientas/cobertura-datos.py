@@ -121,6 +121,32 @@ def revisar(ficha, val, extra_campos=frozenset(), extra_docs=frozenset()):
     return res, nopres, huecos
 
 
+def recibos_sin_partidas(ficha: dict) -> dict:
+    """Cuántos recibos tienen sus partidas y cuántos no.
+
+    NO bloquea nada: ningún control las consume todavía. Es para que el informe
+    diga cuántos recibos quedaron sin desglosar —los que se leyeron antes de que
+    existiera `recibos.partidas`, o que el lector no pudo abrir— y se sepa si
+    hace falta releerlos antes de completar un calculador. Un recibo que su
+    comprobante marca `discrimina_partidas: false` (un ticket, una captura) no
+    tiene qué desglosar: se cuenta aparte, no como falta.
+    """
+    def filas(campo: str):
+        for v in ((ficha.get("documentos") or {}).get("recibos") or {}).get("versiones", []):
+            valor = ((v.get("datos") or {}).get(campo) or {}).get("valor")
+            yield from (f for f in (valor if isinstance(valor, list) else [])
+                        if isinstance(f, dict))
+
+    con = {(f.get("ci"), f.get("mes"), f.get("empleador")) for f in filas("partidas")}
+    no_discriminan = {(f.get("ci"), f.get("mes")) for f in filas("comprobante")
+                      if f.get("discrimina_partidas") is False}
+    todos = {(f.get("ci"), f.get("mes"), f.get("empleador")) for f in filas("nominal")}
+    faltan = todos - con
+    return {"recibos": len(todos), "con_partidas": len(todos & con),
+            "no_discriminan": len([k for k in faltan if k[:2] in no_discriminan]),
+            "sin_partidas": len([k for k in faltan if k[:2] not in no_discriminan])}
+
+
 def perdidas_del_paquete(db: pathlib.Path, val):
     """{unidad: [(ruta, documento)]} — paginas que llegaron y nadie leyo.
 
@@ -175,6 +201,7 @@ def main():
             "ficha": f.stem, "resueltos": res, "no_presentados": nopres,
             "huecos": [{"control": c, "entradas": e} for c, e in huecos],
             "rehacer": len(huecos) > UMBRAL,
+            "partidas": recibos_sin_partidas(ficha),
         })
 
     n = sum(tot[k] for k in ("resueltos", "no_presentados", "huecos")) or 1
@@ -214,6 +241,11 @@ def main():
         print("        documento ausente le pide a la cooperativa algo que ya "
               "mand\u00f3.")
 
+    sin_p = sum(x["partidas"]["sin_partidas"] for x in salida["fichas"])
+    de_p = sum(x["partidas"]["recibos"] for x in salida["fichas"])
+    if sin_p:
+        print(f"\n    {sin_p} de {de_p} recibo(s) sin partidas desglosadas: no frena la "
+              f"evaluación, pero un calculador de subsidio las necesita")
     print(f"\n    {salida['porcentaje_resuelto']}% de los controles tienen sus datos")
     print(f"    {tot['no_presentados']} el documento no se presentó (la ausencia es el dato)")
     print(f"    {tot['huecos']} hueco(s): el documento está y le falta el campo")

@@ -161,6 +161,25 @@ VARIANTES = {
 }
 
 
+def variantes_de_clase_de_partida() -> None:
+    """Suma a VARIANTES el vocabulario de `recibos.partidas.clase`.
+
+    Sale del diccionario, no se copia acá: el vocabulario tiene 30 valores y
+    una copia se desactualiza en silencio. Se aceptan las formas que un lector
+    escribe cuando se olvida del snake_case: `Horas extras`, `HORAS EXTRAS`.
+    """
+    d = yaml.safe_load((RAIZ / "catalogo/documentos.yml").read_text(encoding="utf-8"))
+    spec = d["documentos"]["recibos"]["campos"]["partidas"]["columnas"]["clase"]
+    mapa = {}
+    for c in spec["valores"]:
+        flojo = c.replace("_", " ")
+        mapa.update({c: c, flojo: c, flojo.capitalize(): c, flojo.upper(): c})
+    VARIANTES[tuple(spec["valores"])] = mapa
+
+
+variantes_de_clase_de_partida()
+
+
 def columnas_con_valores():
     """{(documento, campo, columna): (canon, {variante: canónico})} del diccionario.
 
