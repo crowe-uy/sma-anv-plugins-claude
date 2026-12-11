@@ -171,6 +171,31 @@ def formatear_ci(crudo):
     return f"{cuerpo[0:3]}.{cuerpo[3:6]}-{dv}"
 
 
+def socios_del_padron(padron: dict) -> list[dict]:
+    """Un renglón por socio del padrón: su número y si está activo (sin egreso)."""
+    filas = []
+    for clave, nucleo in padron.items():
+        numero = nucleo.get("socio", clave)
+        try:
+            numero = int(numero)
+        except (TypeError, ValueError):
+            continue
+        filas.append({"socio": numero, "activo": not nucleo.get("egreso")})
+    return sorted(filas, key=lambda f: f["socio"])
+
+
+def jefe_del_nucleo(integrantes: list[dict]) -> dict | None:
+    """El integrante que el padrón registra como Jefe, que es quien debe firmar el F21.
+
+    Sale del parentesco y no de la columna «Tit» de GAPEV, que marca otra cosa:
+    en un núcleo real el «Tit» era la cónyuge y el Jefe, otro integrante.
+    """
+    for x in integrantes:
+        if re.sub(r"\s+", " ", x.get("parentesco") or "").strip().casefold().startswith("jefe"):
+            return x
+    return None
+
+
 def tiene_padron(doc):
     """¿Hay un padron CARGADO en este `documentos.gapev`, o sólo el nombre?
 
@@ -384,6 +409,10 @@ def main():
             print("  ! el cabezal dice " + str(socios["total"]) + " socios y el padrón trae "
                   + str(len(padron)) + ": se guardan los dos, lo resuelve el evaluador")
         coop["cantidad_socios"] = dato(socios, "Hoja 1 de " + de_donde + ".")
+    lista = socios_del_padron(padron)
+    if lista:
+        coop["socios"] = dato(lista, "Los " + str(len(lista)) + " socios del padrón social de "
+                              + de_donde + "; `activo` es falso si registra egreso.")
     if coop:
         plan["cooperativa.json"] = coop
 
@@ -414,7 +443,7 @@ def main():
                  for x in integrantes],
                 "Núcleo del socio " + str(int(n)) + " en el padrón social: "
                 + str(len(integrantes)) + " integrante(s).")
-        tit = next((x for x in integrantes if x.get("titular")), None)
+        tit = jefe_del_nucleo(integrantes)
         if tit:
             datos["titular"] = dato(
                 {"ci": formatear_ci(tit.get("ci")), "nombre": tit.get("nombre")},

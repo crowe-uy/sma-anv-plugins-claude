@@ -194,7 +194,6 @@ def test_cada_falta_que_veian_dos_controles_tiene_un_dueno(plugin) -> None:
     controles = _cargar(plugin, "controles.yml")["controles"]
     cedidas = {(c["id"], x["control"]) for c in controles for x in c.get("cede_a") or []}
     esperadas = {
-        ("S22", "S26"),  # falta el Certificado de Contador
         ("S02", "S24"),  # tickets de Abitab y capturas de transferencia
         ("S02", "S15"),  # el reverso de la cédula sin chip
         ("S13", "S02"),  # la cédula ilegible o recortada
@@ -202,7 +201,8 @@ def test_cada_falta_que_veian_dos_controles_tiene_un_dueno(plugin) -> None:
         ("S05", "S10"),  # el núcleo contra el padrón
         ("S12", "S11"),  # quitar un integrante en el reenvío
         ("S18", "S20"),  # actividad del Negativo que el F21 no declara
-        ("S23", "S26"),  # comprobantes que cubre el Certificado
+        ("S23", "S22"),  # comprobantes que cubre el Certificado, que observa S22
+        ("S27", "S22"),  # la DJ de informales que no corresponde: va el Certificado
         ("S23", "S27"),  # comprobantes que cubre la DJ
         ("S23", "S31"),  # comprobantes que sustituye la Presuntiva
     }
@@ -430,17 +430,17 @@ def test_el_guardia_canta_un_campo_que_no_existe(herramienta: Herramienta, monke
         ({"documento": "ninguno", "cede_a": [{"control": "S98", "falta": "algo"}]}, "S98"),
         ({"documento": "ninguno", "cede_a": [{"control": "S99", "falta": "algo"}]}, "S99"),
         ({"documento": "ninguno", "cede_a": [{"control": "S23"}]}, "qué falta"),
-        ({"documento": "ninguno", "cede_a": [{"control": "S22", "falta": "algo"}]}, "ciclo"),
+        ({"documento": "ninguno", "cede_a": [{"control": "S23", "falta": "algo"}]}, "ciclo"),
     ],
 )
 def test_el_guardia_canta_un_requiere_o_un_cede_a_roto(
     herramienta: Herramienta, monkeypatch: pytest.MonkeyPatch, control: dict, se_queja_de: str
 ) -> None:
-    # El último arma S99 -> S22 -> S26, y para el ciclo S26 cede a S99.
+    # El último arma S99 -> S23 -> S22, y para el ciclo S22 cede a S99.
     val = herramienta("validar")
     catalogo = _con_control(val, control)
     if se_queja_de == "ciclo":
-        catalogo["S26"] = {**catalogo["S26"], "cede_a": [{"control": "S99", "falta": "algo"}]}
+        catalogo["S22"] = {**catalogo["S22"], "cede_a": [{"control": "S99", "falta": "algo"}]}
     monkeypatch.setattr(val, "CATALOGO", catalogo)
     problemas = val.catalogo_coherente()
     assert len(problemas) == 1 and se_queja_de in problemas[0], problemas

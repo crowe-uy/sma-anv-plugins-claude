@@ -717,7 +717,7 @@ exigibilidad:
       nombre: Independiente o societario
       unidad: integrante
       estado: validado
-      segun: [S26, S22, S23]
+      segun: [S22, S26, S23]
       se_reconoce_por:
         - campo: bps_hln.vinculos.vinculo_funcional_codigo
           valores: [4]
@@ -730,7 +730,7 @@ exigibilidad:
       exige:
         - documento: certificado_contador
           cantidad: 1
-          lo_observa: S26
+          lo_observa: S22
       deja_de_pedirse: [recibos]
       nota: >
         Tenga o no actividad, aunque no registre aportes en el período (S22,
@@ -960,8 +960,21 @@ documentos:
           # el total —antes este comentario decía que C10 cruzaba el total—.
           activos:   {tipo: numero, unidad: socios}
           inactivos: {tipo: numero, unidad: socios}
-          # C18 cruza este total contra las unidades del Cuadro.
+          # C18 cruza las unidades del Cuadro contra los ACTIVOS, y la lista de
+          # socios contra `gapev.socios` (precisado el 11/12/2026).
           total:     {tipo: numero, unidad: socios}
+      socios:
+        etiqueta: Socios del padrón
+        forma: tabla
+        columnas:
+          socio:  {tipo: numero}
+          activo: {tipo: booleano}
+        ayuda: >
+          Un renglón por socio del padrón de GAPEV, con su número. `activo` es
+          falso cuando el padrón le registra fecha de egreso. C18 cruza los
+          socios del Cuadro de División contra los activos, y C15 verifica que
+          cada solicitante figure acá. Va en la ficha de la cooperativa: el
+          núcleo de cada uno sólo se carga en la ficha del socio que solicita.
       # --------------------------------------------------------- nivel socio
       nucleo:
         etiqueta: El núcleo en el padrón
@@ -995,7 +1008,11 @@ documentos:
           ci:     {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
           nombre: {tipo: texto}
         ayuda: >
-          S09: el que firma el F21 tiene que ser éste. Es el integrante con `titular: true`.
+          S09: el que firma el F21 tiene que ser éste. Es el integrante que el
+          padrón registra con parentesco «Jefe». NO es el de `titular: true` de
+          la tabla `padron`: ésa es la columna «Tit» de GAPEV, que es otra cosa
+          (corregido con analista el 11/12/2026). Si el núcleo no tiene Jefe, el
+          campo no se escribe y S09 lo observa.
 
   sigb:
     nombre: SIGB — préstamo y subsidio

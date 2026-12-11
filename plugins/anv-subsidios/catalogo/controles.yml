@@ -505,7 +505,7 @@ controles:
     nombre: Correspondencia Acta / F20 / documentación recibida
     documento: f20
     campo: socios
-    entradas: [acta.socios, f20.socios, paquete.socios_con_documentacion]
+    entradas: [acta.socios, f20.socios, paquete.socios_con_documentacion, cuadro.unidades, gapev.socios]
     # requiere: que falte el Acta o el F20 de un socio es justo lo que observa.
     requiere: []
     tipo: regla
@@ -532,12 +532,25 @@ controles:
       debe coincidir entre el Acta y el F20. Si coinciden y la carpeta dice otro
       número, el error es de armado del paquete: se corrige la carpeta. Si Acta y
       F20 no coinciden entre sí, se observa.
+
+      **Cada solicitante tiene que estar además en el Cuadro de División
+      de Cuotas y en GAPEV.** Un socio aprobado en el Acta y firmante del
+      F20 que no figura en `cuadro.unidades` —cuando la cooperativa es de
+      usuarios y presenta Cuadro— o que no figura como socio activo en
+      `gapev.socios`, se observa. Si no llegó el documento de GAPEV, o la
+      cooperativa es de propietarios y no hay Cuadro, esa parte no se
+      evalúa: no se observa por un documento que no corresponde o no está.
     observacion: >
       No coinciden los socios solicitantes: el socio [N] figura en [documento] y no
       en [documento]. En el Formulario F20 deben declararse únicamente los socios
       que solicitan el subsidio, y deben ser los mismos que aprueba el Acta y los
       que envían documentación.
     nota: >
+      **Ampliado con analista el 11/12/2026**: los solicitantes del Acta y
+      del F20 deben coincidir estrictamente entre sí —eso ya estaba— y
+      además figurar en el Cuadro de División y en GAPEV. Antes nadie
+      cruzaba a los solicitantes contra esos dos.
+
       Validado con analista (27/11): la carpeta del socio la arma el analista y
       puede confundirse; la autoridad sobre el número son el Acta y el F20.
       Corregido con analista (30/11) sobre la salida de P1: antes el
@@ -599,7 +612,7 @@ controles:
     nombre: Integridad del padrón en el Cuadro
     documento: cuadro_division
     campo: unidades
-    entradas: [cuadro.unidades, gapev.padron]
+    entradas: [cuadro.unidades, gapev.socios, gapev.cantidad_socios.activos]
     requiere: [cuadro_division, gapev]
     tipo: regla
     fuente: documento
@@ -610,17 +623,35 @@ controles:
     alcance: skill
     estado: validado
     criterio: >
-      Deben figurar todas las unidades de la cooperativa, soliciten o no subsidio,
-      sin duplicados ni omisiones. La cantidad debe coincidir exactamente con el
-      padrón de GAPEV: no se toleran unidades faltantes.
+      Los socios que lista el Cuadro de División de Cuotas tienen que ser
+      los socios activos que figuran en GAPEV, hayan solicitado subsidio o
+      no, sin duplicados ni omisiones. Se cruza lista contra lista:
+      `cuadro.unidades.socio` contra los socios con `activo: true` de
+      `gapev.socios`. Un socio que está en uno y falta en el otro se
+      observa, en los dos sentidos, nombrándolo.
 
-      El dato ya no se le pide a la analista: `gapev.padron` llega en el documento
-      GAPEV. «La cantidad total de unidades cargadas en el Cuadro de División de Cuotas
-      debe coincidir exactamente con la cantidad total de unidades registrados en
-      GAPEV».
+      La cantidad también tiene que coincidir: las unidades del Cuadro
+      contra `gapev.cantidad_socios.activos`. Si las cantidades difieren,
+      se observa aunque no se pueda decir qué socio sobra o falta.
+
+      «La cantidad total de unidades cargadas en el Cuadro de División de
+      Cuotas debe coincidir exactamente con la cantidad total de unidades
+      registrados en GAPEV».
     observacion: >
-      La cantidad de unidades del Cuadro de División de Cuotas no coincide con el
-      padrón registrado. Deben incluir todas las unidades de la cooperativa.
+      El Cuadro de División de Cuotas no coincide con el padrón social
+      registrado: [lista [N] unidades y el padrón registra [M] socios
+      activos / el socio [N] figura en el Cuadro y no en el padrón / el
+      socio [N] figura en el padrón y no en el Cuadro]. Deben incluir a
+      todos los socios de la cooperativa, soliciten o no subsidio.
+    nota: >
+      **Precisado con analista el 11/12/2026.** El criterio decía
+      «unidades del padrón de GAPEV» y apuntaba a `gapev.padron`, que es
+      el núcleo familiar de un socio: en la ficha de la cooperativa no
+      había contra qué cruzar, y el control quedaba para la analista con
+      «falta ese campo». Lo que se compara son los socios del Cuadro
+      contra los socios activos de GAPEV. La lista llega ahora en
+      `gapev.socios`. En P6 el Cuadro lista 40 unidades y GAPEV registra
+      39 socios activos: se observa.
 
   - id: C19
     nombre: Cuota total y cuotas resultantes contra SIGB
@@ -950,6 +981,10 @@ controles:
       El Formulario F21 está incompleto en sus datos de encabezado. Deben completar
       [el nombre de la cooperativa / el número de socio].
     nota: >
+      **Validado con analista el 11/12/2026**: un F21 con el nombre de la
+      cooperativa y el número de socio en blanco se observa. Son los dos
+      datos que quedaron exigibles el 09/12.
+
       **Corregido con analista el 09/12/2026.** El criterio exigía también
       departamento, fecha y motivo de la declaración, y la observación los
       pedía. La analista los dejó fuera: lo exigible del encabezado del F21 es
@@ -1073,7 +1108,7 @@ controles:
     nombre: Firmas del F21
     documento: f21
     campo: firmas
-    entradas: [f21.firmas, gapev.titular]
+    entradas: [f21.firmas, gapev.titular, gapev.padron]
     requiere: [f21, gapev]
     tipo: lectura
     fuente: documento
@@ -1084,17 +1119,33 @@ controles:
     alcance: skill
     estado: validado
     criterio: >
-      Puede estar firmado digitalmente, pero quien firma tiene que ser sí o sí el
-      socio titular. El analista verifica que el titular que firmó sea el que figura
-      en GAPEV. También firman Presidente y Secretario de la cooperativa.
+      Puede estar firmado digitalmente, pero quien firma tiene que ser sí
+      o sí el socio titular. El titular es **el integrante que GAPEV
+      registra como Jefe** del núcleo de ese socio: `gapev.titular`, que
+      sale de la columna «Parentesco» del padrón. La columna «Tit» del
+      padrón es otra cosa y no decide quién firma. También firman
+      Presidente y Secretario de la cooperativa.
 
-      El dato ya no se le pide a la analista: `gapev.titular` llega en el documento
-      GAPEV — es el integrante que el padrón marca como Jefe del núcleo. Si el padrón
-      no marca a ninguno, el campo no se escribe y el control no concluye solo.
+      **Si el padrón de ese socio no registra a ningún integrante como
+      Jefe, se observa.** No hay contra quién verificar la firma, y la
+      cooperativa debe regularizar el padrón. Esto se mira sólo en los
+      socios que solicitan subsidio, no en todo el padrón de GAPEV.
     observacion: >
-      El Formulario F21 debe estar firmado por el socio titular y por Presidente y
-      Secretario de la cooperativa.
+      [El Formulario F21 debe estar firmado por el socio titular, que es
+      quien figura como Jefe del núcleo en el padrón social, y por
+      Presidente y Secretario de la cooperativa. / El padrón social del
+      socio [N] no registra a ningún integrante como Jefe del núcleo.
+      Deben regularizar el padrón ante el MVOT.]
     nota: >
+      **Corregido con analista el 11/12/2026.** El titular que debe firmar
+      es el Jefe según GAPEV. El dato se estaba tomando de la columna
+      «Tit» del padrón, que en P6 marca a la cónyuge mientras el Jefe —que
+      es quien firmó— es otro integrante: el control quedó para la
+      analista con dos titulares posibles. Ahora `gapev.titular` es el
+      Jefe. Y un padrón sin Jefe dejó de ser «el control no concluye
+      solo»: se observa. Se evaluó hacerlo un control aparte y quedó acá,
+      porque responde la misma pregunta: quién tiene que firmar.
+
       Corregido en validación: se acepta firma digital. Lo que se controla es la
       identidad del titular contra GAPEV.
 
@@ -1517,13 +1568,8 @@ controles:
     nombre: Certificado de Contador exigible por situación en BPS
     documento: bps_hln
     campo: situacion
-    entradas: [bps_hln.situacion, certificado_contador.certificado]
-    requiere: [bps_hln]
-    cede_a:
-      - control: S26
-        falta: >-
-          el Certificado de Contador que falta de quien la HLN muestra socio
-          cooperativista, colaborador o empresa abierta
+    entradas: [bps_hln.situacion, bps_hln.vinculos, f21.ingresos, certificado_contador.certificado, declaracion_informales.ingreso_declarado]
+    requiere: []
     tipo: regla
     fuente: documento
     aplica_a: todos
@@ -1532,18 +1578,49 @@ controles:
     alcance: skill
     estado: validado
     criterio: >
-      Si en la HLN figura socio cooperativista, socio colaborador o empresa abierta,
-      se exige Certificado de Contador Público con timbre profesional, aunque no
-      registre actividad ni aportes en el período.
+      Decide si el Certificado de Contador Público es exigible, y **si es
+      exigible y no llegó, es este control el que observa la falta**.
 
-      Si la HLN no muestra ninguna de esas señales, el control **no es exigible**
-      (`no_exigible`): no falta ningún dato, no hay nada que exigir. No se presenta
-      como `pendiente_dato` ni como «falta el dato». Que falte la HLN misma lo
-      dicen S16 y S17, no éste.
+      Es exigible por cualquiera de estas señales, y alcanza con una: la
+      Historia Laboral muestra socio cooperativista, socio colaborador o
+      empresa abierta —vínculo funcional 4 de BPS— en el último año
+      contado desde la solicitud; o el F21 declara un ingreso como empresa
+      unipersonal o monotributista. Se exige aunque no registre actividad
+      ni aportes en el período.
+
+      Sin ninguna de esas señales el control **no es exigible**
+      (`no_exigible`): no falta ningún dato, no hay nada que exigir. No se
+      presenta como `pendiente_dato` ni como «falta el dato». Que falte la
+      HLN misma lo dicen S16 y S17, no éste.
+
+      Si el certificado llegó, este control cumple: si está bien hecho lo
+      juzga S26.
+
+      **Una Declaración Jurada de Ingresos Informales no lo reemplaza.**
+      Un ingreso de unipersonal o monotributo no es informal: si llegó una
+      DJ por ese ingreso, no corresponde, y la observación de este control
+      lo dice junto con el pedido del certificado. S27 no observa eso por
+      su cuenta.
     observacion: >
-      La Historia Laboral de [Nombre] registra empresa abierta o calidad de socio.
-      Debe presentar Certificado de Contador Público con timbre profesional.
+      [Nombre] figura con [empresa abierta / calidad de socio en la
+      Historia Laboral / un ingreso como unipersonal o monotributista en
+      el Formulario F21]. Debe presentar Certificado de Contador Público
+      con timbre profesional, que mencione el número de afiliado a la
+      CJPPU y certifique los ingresos del último trimestre. [La
+      Declaración Jurada de Ingresos Informales presentada no corresponde
+      a ese ingreso y no lo sustituye.]
     nota: >
+      **Reordenado con el dueño y la analista el 11/12/2026.** S22 y S26
+      pedían el mismo certificado con dos textos: en una corrida sobre P6
+      observaron los dos, y en la anterior S22 decía «cumple» con el
+      certificado sin presentar, porque le cedía la falta a S26. Ahora el
+      reparto es el del relevamiento: **S22 dice si es exigible y observa
+      que falte; S26 mira que el que llegó cumpla.** El disparador por el
+      F21, que la analista pidió el 09/12, pasó de S26 a acá. Y la DJ de
+      informales presentada por un ingreso de monotributo —el caso que S27
+      resolvió distinto en dos corridas— se dice en esta observación: una
+      falta, un texto.
+
       **Precisado el 09/12/2026**, con las notas de la analista sobre un paquete
       real: sin señal de socio cooperativista, colaborador o empresa abierta, el
       control no se presenta como si le faltara un dato. La ausencia de la señal
@@ -1564,7 +1641,7 @@ controles:
     # requiere: los comprobantes que faltan son el hallazgo; el F21 dice de qué ingresos.
     requiere: [f21]
     cede_a:
-      - control: S26
+      - control: S22
         falta: >-
           los comprobantes de un ingreso independiente o societario, que cubre
           el Certificado de Contador
@@ -1755,10 +1832,10 @@ controles:
     nombre: Certificado de Contador Público
     documento: certificado_contador
     campo: certificado
-    entradas: [certificado_contador.certificado, bps_hln.situacion, f21.ingresos]
+    entradas: [certificado_contador.certificado]
     # requiere: el Certificado que falta es el hallazgo, y lo dispara la HLN o el
     # F21, cualquiera de los dos: no requiere ninguno.
-    requiere: []
+    requiere: [certificado_contador]
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1767,24 +1844,25 @@ controles:
     alcance: skill
     estado: validado
     criterio: >
-      Aplica a titulares de empresas unipersonales, sociedades, socios colaboradores
-      o cooperativistas (código 4 de BPS), tengan o no actividad. Debe estar
-      expedido por Contador Público — no se acepta Escribano — con timbre
-      profesional que se vea en la imagen, mencionar el número de afiliado CJPPU, y
-      certificar al menos los ingresos del último trimestre o declarar expresamente
-      que no percibe ingresos ni dividendos. Excepción: si aún no se cumplieron tres
-      meses desde que obtuvo ese ingreso, se acepta el período que haya.
+      Mira el Certificado de Contador **que llegó**. Si no llegó ninguno,
+      este control no es exigible (`no_exigible`): que falte lo observa
+      S22, que es quien decide si corresponde presentarlo.
 
-      **Se dispara por cualquiera de los dos documentos**: por la HLN
-      (`bps_hln.situacion`, la misma señal que S22) **o** porque el F21 declara un
-      ingreso como empresa unipersonal o monotributista (`f21.ingresos`). Una
-      Declaración Jurada de Ingresos Informales no reemplaza al certificado: un
-      ingreso de unipersonal o monotributo no es informal.
+      Debe estar expedido por Contador Público —no se acepta Escribano—
+      con timbre profesional que se vea en la imagen, mencionar el número
+      de afiliado CJPPU, y certificar al menos los ingresos del último
+      trimestre o declarar expresamente que no percibe ingresos ni
+      dividendos. Excepción: si aún no se cumplieron tres meses desde que
+      obtuvo ese ingreso, se acepta el período que haya.
     observacion: >
       El Certificado de Contador presentado no cumple los requisitos. Debe contar
       con timbre profesional visible, mencionar el número de afiliado CJPPU y
       certificar los ingresos del último trimestre.
     nota: >
+      **Reordenado el 11/12/2026**: este control dejó de observar que el
+      certificado falte. Eso es de S22; acá se juzga el documento
+      presentado. Ver la nota de S22.
+
       **Corregido con analista el 09/12/2026.** Un F21 declaraba un ingreso de
       unipersonal monotributista y el socio adjuntó una DJ de ingresos
       informales: se observó S27 por la DJ y nadie pidió el Certificado de
@@ -1812,6 +1890,13 @@ controles:
     entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_informales.formato, declaracion_pension_alimenticia.ingreso_declarado, declaracion_pension_alimenticia.declarante, f21.ingresos, f21.nucleo, bps_negativo.negativo]
     # requiere: la DJ que falta es el hallazgo; «el control mira el F21 primero».
     requiere: [f21]
+    cede_a:
+      - control: S22
+        falta: >-
+          la Declaración Jurada de Ingresos Informales presentada por
+          un ingreso que el F21 o la HLN muestran como unipersonal o
+          monotributo: lo que corresponde es el Certificado de
+          Contador
     tipo: lectura
     fuente: documento
     aplica_a: todos
@@ -1833,6 +1918,13 @@ controles:
       dice así. Si el F21 declara ese ingreso como empresa unipersonal o
       monotributista, lo que corresponde es el Certificado de Contador (S26), no
       la DJ.
+
+      **Una DJ presentada por un ingreso de monotributo o unipersonal no
+      se observa acá.** Si el F21 o la Historia Laboral muestran ese
+      ingreso como empresa unipersonal o monotributista, la DJ no
+      corresponde y lo que falta es el Certificado de Contador: lo observa
+      S22, con un solo texto que dice las dos cosas. Este control queda
+      `no_exigible` para ese ingreso.
     observacion: >
       [Se declaran ingresos informales en el Formulario F21 sin adjuntar la
       declaración jurada firmada por quien percibe el ingreso, con su relación de
@@ -1840,6 +1932,13 @@ controles:
       informales de [Nombre] no coincide con lo declarado en el Formulario F21:
       [monto / concepto / el F21 no declara ese ingreso].]
     nota: >
+      **Resuelto con analista el 11/12/2026.** Un socio mandó una DJ de
+      informales por un ingreso que el F21 y la HLN muestran como
+      monotributo. En una corrida este control lo observó y en la
+      siguiente lo dejó para la analista: el criterio no decía qué hacer.
+      Se observa, pero lo que hay que pedir es el Certificado de Contador,
+      y eso lo dice S22.
+
       **Corregido con analista el 09/12/2026.** Sobre un socio que adjuntó una DJ
       de ingresos informales y cuyo F21 declaraba un ingreso de unipersonal
       monotributista, la observación decía que en el F21 figuraban ingresos
@@ -1873,9 +1972,22 @@ controles:
       recibos de OSE, y tampoco un comprobante de los gastos comunes. La señal
       es la misma que usa S07: en `f21.egresos` el casillero de OSE queda vacío
       y se marca GG.CC. UTE no admite esa excepción.
+
+      **Qué tres meses.** Son los tres meses calendario inmediatamente
+      anteriores al mes de la solicitud: con la solicitud en noviembre,
+      agosto, setiembre y octubre. Tres facturas consecutivas más viejas
+      no alcanzan: si falta el mes más reciente, se pide. El mes de cada
+      factura es el que ya define el diccionario en
+      `servicios.facturas.mes`.
     observacion: >
       Faltan los recibos de [servicio] de los últimos 3 meses.
     nota: >
+      **Precisado con analista el 11/12/2026.** Sobre un socio con
+      solicitud del 18/11 que presentó UTE y OSE de julio, agosto y
+      setiembre: se pide octubre. El criterio decía «últimos 3
+      consecutivos» sin decir contados desde cuándo, y el control quedaba
+      para la analista.
+
       **Corregido con analista el 09/12/2026**: la excepción de OSE incluida en
       los gastos comunes, que S07 ya admitía para el F21, vale también para los
       recibos. No se piden los de OSE ni un comprobante de los gastos comunes.
