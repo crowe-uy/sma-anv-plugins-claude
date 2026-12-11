@@ -98,11 +98,14 @@ python "$P/preparar-paquete.py" "$C" --fecha-solicitud 2026-11-20 --mes-carga 20
 python "$P/preparar-paquete.py" "$C" --rehacer --aplicar   # archiva en db/anterior-<sello>/
 
 # Sacar del paquete lo que no es parte del análisis: duplicados exactos (antes de
-# leer) y hojas en blanco (después de derivar-manifiesto). Mueve a `Fuera del
+# leer), hojas en blanco (después de derivar-manifiesto) y lo que el evaluador
+# marcó como «no se le pide a esa persona» (después de fusionar-evaluado, antes
+# del visor). Mueve a `Fuera del
 # análisis/` sin borrar ni pisar, y deja el registro ahí mismo. Imprime el resumen
 # que la skill le pasa a la analista.
 python "$P/apartar-sobrantes.py" "$C" --aplicar --solo duplicados
 python "$P/apartar-sobrantes.py" "$C" --aplicar --solo en-blanco
+python "$P/apartar-sobrantes.py" "$C" --aplicar --solo no-pedidos
 python "$P/apartar-sobrantes.py" "$C" --aplicar --devolver "95/archivo-0003.jpg"   # o --devolver-todo
 
 # La compuerta entre extraer y evaluar: ¿alcanzan los datos? Distingue el hueco
@@ -136,7 +139,7 @@ python "$P/migrar.py" --todas            # las que encuentre bajo el cwd
 El pipeline completo —`preparar` → `apartar-sobrantes --solo duplicados` → lector → diferidos → `fusionar-extraido` →
 `cargar-gapev` → `cargar-sigb` → `normalizar-vocabulario` → `derivar-manifiesto` →
 `apartar-sobrantes --solo en-blanco` → `cobertura-datos` → `preevaluar` → evaluador → `fusionar-evaluado` →
-`generar-ficha`— **no se corre a mano**: lo orquesta la skill
+`apartar-sobrantes --solo no-pedidos` → `generar-ficha`— **no se corre a mano**: lo orquesta la skill
 `analizar-paquete`, que sabe el orden y lanza los agentes en tandas. Correr un
 paso suelto sirve para depurar, no para analizar.
 
@@ -192,7 +195,7 @@ Lo que queda en la carpeta del paquete:
 | `db/extraido/<unidad>/lectura.json`, `diferidos.json` | lo que escribió el lector |
 | `db/evaluado/<unidad>/mecanico.json`, `juicio.json` | lo del script y lo del evaluador, antes de fundirse |
 | `db/.sesion` | el candado: una sola sesión por paquete |
-| `Fuera del análisis/` | lo que no es parte del análisis —duplicados exactos, hojas en blanco y papeles que no son ningún documento del catálogo—, con su ruta original adentro. Con `LEEME.txt` y `apartados.json`: el registro **no va en `db/`**. No es área de lectura: ningún contador la mira (`comun.en_area_de_lectura`) y el visor no la muestra |
+| `Fuera del análisis/` | lo que no es parte del análisis —duplicados exactos, hojas en blanco, papeles que no son ningún documento del catálogo y documentos válidos que a esa persona no se le piden (los marca el evaluador con `documentos.<tipo>.apartado`; las rutas de la ficha pasan a apuntar acá)—, con su ruta original adentro. Con `LEEME.txt` y `apartados.json`: el registro **no va en `db/`**. No es área de lectura: ningún contador la mira (`comun.en_area_de_lectura`) y el visor no la muestra |
 
 El padrón de GAPEV **no queda en el `db/`**: se parsea a un tempdir y lo que
 sobrevive es `documentos.gapev` adentro de cada ficha. El `db/gapev.json` que

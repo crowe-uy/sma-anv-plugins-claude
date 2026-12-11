@@ -40,6 +40,11 @@ volvió a fundir después, o si el juicio choca con `mecanico.json`, la unidad n
 se escribe y hay que evaluarla de nuevo (ver `ronda`, que es lo mismo que mira
 `estado-paquete.py`). Lo que funde lo anota en `db/evaluado/<unidad>/fundido.json`.
 
+**Lo que sobra.** El `juicio.json` puede traer `documentos_que_sobran`: papeles
+válidos del catálogo que a esa persona no se le piden. Este script los valida
+contra la ficha y deja `documentos.<tipo>.apartado` (ver `marcar_sobrantes`);
+mover los archivos es de `apartar-sobrantes.py --solo no-pedidos`, después.
+
 Simula por defecto.
 """
 import argparse
@@ -52,6 +57,7 @@ import sys
 from comun import (
     TOLERANCIA_COPIA,
     anotar_fundido,
+    archivos_de_documento,
     campo_con_trabajo,
     cargar_herramienta,
     con_lo_del_catalogo,
@@ -59,6 +65,7 @@ from comun import (
     huella_lectura,
     leer_fundido,
     lo_decidio_la_analista,
+    ruta_original,
 )
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
@@ -511,6 +518,45 @@ def ronda(db: pathlib.Path, unidad: str, val) -> dict:
     return out
 
 
+def marcar_sobrantes(ficha: dict, juicio: dict | None, val) -> tuple[list[str], list[str]]:
+    """(marcas puestas, rechazos): aplica `documentos_que_sobran` del juicio a `ficha`, sin escribir a disco.
+
+    Cada renglón es `{documento, motivo, control, archivos?}`. Se rechaza el que
+    nombra un documento que la ficha no tiene o sin archivos, un `control` que no
+    es del catálogo, un motivo vacío o una ruta que no es de ese documento; los
+    otros siguen. La marca queda en `documentos.<tipo>.apartado` con las rutas
+    ORIGINALES, y sin `archivos` si alcanzan a todo el documento.
+    """
+    puestas: list[str] = []
+    rechazos: list[str] = []
+    for i, x in enumerate((juicio or {}).get("documentos_que_sobran") or []):
+        if not isinstance(x, dict):
+            rechazos.append(f"documentos_que_sobran[{i}]: no es un objeto")
+            continue
+        tipo, motivo, control = x.get("documento"), x.get("motivo"), x.get("control")
+        doc = (ficha.get("documentos") or {}).get(tipo)
+        propios = archivos_de_documento(doc) if isinstance(doc, dict) else []
+        pedidos = [ruta_original(r) for r in x.get("archivos") or []]
+        if not isinstance(doc, dict):
+            rechazos.append(f"{tipo}: la ficha no tiene ese documento")
+        elif not propios:
+            rechazos.append(f"{tipo}: no tiene archivos que apartar")
+        elif not isinstance(motivo, str) or not motivo.strip():
+            rechazos.append(f"{tipo}: falta el motivo")
+        elif control not in val.CATALOGO:
+            rechazos.append(f"{tipo}: «{control}» no es un control del catálogo")
+        elif ajenas := [r for r in pedidos if r not in propios]:
+            rechazos.append(f"{tipo}: {', '.join(ajenas)} no es archivo de ese documento")
+        else:
+            marca = {"motivo": motivo.strip(), "control": control}
+            if pedidos and set(pedidos) != set(propios):
+                marca["archivos"] = sorted(set(pedidos))
+            if doc.get("apartado") != marca:
+                doc["apartado"] = marca
+                puestas.append(f"{tipo}: {marca['motivo']}")
+    return puestas, rechazos
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paquete")
@@ -592,6 +638,12 @@ def main():
             print("        ATENCIÓN: la cuenta no da lo mismo que el agente:")
             for x in disc:
                 print(f"          {x}")
+        puestas, rechazos = marcar_sobrantes(ficha, juicio, val)
+        for x in puestas:
+            print(f"        sobra, se aparta después: {x}")
+        for x in rechazos:
+            fallos += 1
+            print(f"        ✗ documentos_que_sobran: {x}")
         if not args.aplicar:
             continue
 

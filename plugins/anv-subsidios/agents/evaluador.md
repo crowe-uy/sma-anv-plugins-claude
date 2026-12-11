@@ -201,6 +201,33 @@ Pasa de verdad: dos F21 de P8 declaran sólo importes líquidos, y S08 compara
 contra nominales. Ahí el control **no se puede resolver** y decirlo es la respuesta
 correcta.
 
+## Lo que sobra: `documentos_que_sobran` (opcional)
+
+Un papel que llegó y **a esa persona no se le pide** —no uno que falta, que está mal o que no se lee— lo
+sacás del análisis anotándolo en el mismo `juicio.json`, al lado de `controles`:
+
+```json
+"documentos_que_sobran": [
+  {"documento": "declaracion_informales",
+   "motivo": "Presentó una Declaración Jurada de Ingresos Informales por un ingreso que el F21 declara como monotributo; lo que corresponde es el Certificado de Contador.",
+   "control": "S22"}
+]
+```
+
+`documento` es la clave del catálogo; `motivo`, una frase para la analista; `control`, el que lo explica.
+Si el mismo documento junta papeles de dos integrantes y sobran los de uno, agregá `archivos`: las rutas
+(tal como están en la ficha) de esos nada más. Sin `archivos` es el documento entero.
+
+**Sólo cuando el catálogo lo sostiene**: el criterio de un control o `deja_de_pedirse` en `exigibilidad` dicen
+que ese documento no corresponde a esa situación. El caso típico es S22: una DJ de Ingresos Informales por
+un ingreso de unipersonal o monotributo, que no es informal. También lo que `deja_de_pedirse` cubre con otro
+papel (los recibos de un ingreso que cubre el Certificado, la Presuntiva o la DJ), **pero sólo si esos
+archivos son de ese ingreso y de nadie más**; si las mismas páginas sostienen otro ingreso, no se marca.
+
+Nunca por opinión, y **ante la duda, no se marca**. Un documento que falta, que está mal hecho o que es
+ilegible **no sobra**: eso se observa. La observación que menciona el papel sale igual: apartarlo no cambia
+el texto para la cooperativa. La analista lo ve en el chat al terminar y puede pedir que vuelva.
+
 ## Las observaciones son el producto
 
 Se escriben en **español uruguayo**, en el registro de las plantillas del Gestor, y cada

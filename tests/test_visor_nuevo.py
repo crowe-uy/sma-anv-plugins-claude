@@ -111,10 +111,10 @@ def test_el_nuevo_no_carga_nada_de_afuera() -> None:
 def test_la_migracion_encadena(herramienta) -> None:
     migrar = herramienta("migrar")
     pasos = migrar.cargar()
-    assert pasos[-1].HASTA == "1.3" and pasos[-1].DESDE == "1.2"
+    assert pasos[-1].HASTA == "1.4" and pasos[-1].DESDE == "1.3"
     ficha = {"schema_version": "1.2"}
     version, cambios = migrar.migrar_ficha(ficha, pasos)
-    assert version == "1.3" and ficha["schema_version"] == "1.3" and cambios
+    assert version == "1.4" and ficha["schema_version"] == "1.4" and cambios
 
 
 def test_una_ficha_con_notas_valida(herramienta) -> None:

@@ -5,6 +5,7 @@ Uso:  python apartar-sobrantes.py "<paquete>"                       (simula)
       python apartar-sobrantes.py "<paquete>" --aplicar
       python apartar-sobrantes.py "<paquete>" --aplicar --solo duplicados
       python apartar-sobrantes.py "<paquete>" --aplicar --solo en-blanco
+      python apartar-sobrantes.py "<paquete>" --aplicar --solo no-pedidos
       python apartar-sobrantes.py "<paquete>" --aplicar --devolver "95/archivo-0003.jpg"
       python apartar-sobrantes.py "<paquete>" --aplicar --devolver-todo
 
@@ -16,11 +17,22 @@ original, lo que un script puede decidir que sobra:
   sin clasificar       lo que los lectores dejaron en `sin_clasificar`: hojas en
                        blanco y papeles que no son ningún documento del
                        catálogo. Va DESPUÉS de `derivar-manifiesto.py`.
+  no pedidos           un documento válido del catálogo que a esa persona no se le
+                       pide (una Declaración Jurada de un ingreso que el F21 y la
+                       Historia Laboral muestran como monotributo). Lo decide el
+                       evaluador, que deja `documentos.<tipo>.apartado` en la
+                       ficha; va DESPUÉS de `fusionar-evaluado.py` y antes de
+                       generar el visor.
 
 Mueve, nunca borra ni pisa: si el destino existe no toca nada y lo dice. Es
 idempotente. Deja el registro en la misma carpeta —`LEEME.txt` para la analista,
 `apartados.json` para los scripts— y NO en `db/`, donde un JSON que no es ficha
 ya rompió varias herramientas. El visor no muestra lo apartado.
+
+Un archivo que una ficha cita no se mueve por duplicado ni por en blanco, pero
+sí por «no pedido»: ahí las rutas de la ficha se reescriben a su lugar nuevo
+(`Fuera del análisis/…`), así que ninguna queda rota, y `--devolver` las vuelve
+a su lugar y saca la marca.
 
 Qué NO aparta, a propósito:
 
@@ -44,18 +56,23 @@ from comun import (
     CARPETA_APARTADOS,
     LEEME_APARTADOS,
     REGISTRO_APARTADOS,
+    archivos_de_documento,
     cargar_herramienta,
     esta_apartado,
     leer_apartados,
+    ruta_original,
 )
 
 DUPLICADO = "duplicado_exacto"
 EN_BLANCO = "pagina_en_blanco"
 NO_CATALOGADO = "no_es_del_catalogo"
+NO_PEDIDO = "no_se_pide"
 ETIQUETA = {DUPLICADO: "duplicado exacto", EN_BLANCO: "hoja en blanco",
-            NO_CATALOGADO: "papel que no es ningún documento del análisis"}
+            NO_CATALOGADO: "papel que no es ningún documento del análisis",
+            NO_PEDIDO: "documento que a esa persona no se le pide"}
 PLURAL = {DUPLICADO: "duplicado(s) exacto(s)", EN_BLANCO: "hoja(s) en blanco",
-          NO_CATALOGADO: "papel(es) que no son ningún documento del análisis"}
+          NO_CATALOGADO: "papel(es) que no son ningún documento del análisis",
+          NO_PEDIDO: "archivo(s) de documentos que no se le piden a esa persona"}
 
 # Lo que dice el lector en `sin_clasificar[].motivo`. Es texto libre, así que se
 # mira primero lo único que NO se puede apartar:
@@ -237,6 +254,102 @@ def plan_de_hojas_en_blanco(raiz: pathlib.Path, val) -> tuple[list[dict], list[s
     return plan, ilegibles, otras
 
 
+def fichas_de(raiz: pathlib.Path) -> list[pathlib.Path]:
+    """Los JSON de `db/` que pueden ser fichas (cooperativa y socios)."""
+    return [f for f in sorted((raiz / "db").glob("*.json")) if f.name not in ("paquete.json", "manifiesto.json")]
+
+
+def leer_ficha(f: pathlib.Path) -> dict | None:
+    """La ficha, o None si no se lee o no es una ficha."""
+    try:
+        doc = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) and isinstance(doc.get("documentos"), dict) else None
+
+
+def plan_de_no_pedidos(raiz: pathlib.Path, prep) -> list[dict]:
+    """Los archivos de los documentos que el evaluador marcó con `apartado` y todavía están en su lugar.
+
+    Si la marca trae `archivos`, sólo esos: un mismo documento puede juntar los
+    papeles de dos personas y sobrar lo de una.
+    """
+    plan: list[dict] = []
+    for f in fichas_de(raiz):
+        ficha = leer_ficha(f)
+        for tipo, doc in ((ficha or {}).get("documentos") or {}).items():
+            marca = doc.get("apartado") if isinstance(doc, dict) else None
+            if not isinstance(marca, dict):
+                continue
+            propios = archivos_de_documento(doc)
+            rutas = [ruta_original(r) for r in marca.get("archivos") or []] or propios
+            detalle = f"{tipo} de {f.stem}: {marca.get('motivo')} ({marca.get('control')})"
+            for ruta in rutas:
+                if ruta in propios and (raiz / ruta).is_file():
+                    for archivo, parte_de in con_sus_renders(prep, raiz, raiz / ruta):
+                        item = {"ruta": rel(raiz, archivo), "motivo": NO_PEDIDO, "detalle": detalle}
+                        if parte_de:
+                            item["parte_de"] = parte_de
+                        plan.append(item)
+                    limpio = (raiz / ruta).with_name(pathlib.Path(ruta).stem + "-limpio.jpg")
+                    if limpio.is_file():
+                        plan.append({"ruta": rel(raiz, limpio), "motivo": NO_PEDIDO,
+                                     "detalle": f"versión sin anotaciones de {ruta}"})
+    return plan
+
+
+def reescribir(nodo, mapa: dict[str, str]) -> int:
+    """Cambia, en el árbol JSON, cada texto que sea una clave de `mapa` por su valor; cuántos cambió."""
+    n = 0
+    pares = nodo.items() if isinstance(nodo, dict) else enumerate(nodo) if isinstance(nodo, list) else ()
+    for k, v in list(pares):
+        if isinstance(v, str) and v in mapa:
+            nodo[k] = mapa[v]
+            n += 1
+        else:
+            n += reescribir(v, mapa)
+    return n
+
+
+def quitar_marcas(ficha: dict, devueltas: set[str]) -> int:
+    """Saca `apartado` de los documentos con algún archivo devuelto; en una marca parcial, sólo los devueltos."""
+    n = 0
+    for doc in ficha["documentos"].values():
+        marca = doc.get("apartado") if isinstance(doc, dict) else None
+        if not isinstance(marca, dict) or not devueltas & set(archivos_de_documento(doc)):
+            continue
+        quedan = [r for r in marca.get("archivos") or [] if r not in devueltas]
+        if marca.get("archivos") and quedan:
+            marca["archivos"] = quedan
+        else:
+            del doc["apartado"]
+        n += 1
+    return n
+
+
+def reencaminar_fichas(raiz: pathlib.Path, mapa: dict[str, str], aplicar: bool, volviendo: bool = False) -> int:
+    """Cambia en las fichas las rutas de `mapa` (ruta vieja -> ruta nueva); cuántas toca.
+
+    Es lo que evita la ruta rota: mover un archivo que la ficha cita sin esto
+    deja el enlace del visor y la evidencia apuntando a la nada. `volviendo` es
+    el camino de `--devolver`: además de las rutas, saca la marca `apartado` de
+    lo que volvió al análisis.
+    """
+    total = 0
+    for f in fichas_de(raiz):
+        ficha = leer_ficha(f)
+        if ficha is None:
+            continue
+        n = reescribir(ficha["documentos"], mapa) + reescribir(ficha.get("archivos_sin_ubicar") or [], mapa)
+        if volviendo:
+            n += quitar_marcas(ficha, set(mapa.values()))
+        if n and aplicar:
+            ficha["actualizado"] = ahora()
+            f.write_bytes((json.dumps(ficha, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        total += n
+    return total
+
+
 # --- mover --------------------------------------------------------------------
 
 
@@ -408,7 +521,7 @@ def resumen(movidos: list[dict], aplicar: bool, verbo_pasado: str, verbo_cond: s
         return []
     verbo = verbo_pasado if aplicar else verbo_cond
     lineas = [f"  {verbo} {len(movidos)} archivo(s) {preposicion} «{CARPETA_APARTADOS}/»:"]
-    for motivo in (DUPLICADO, EN_BLANCO, NO_CATALOGADO):
+    for motivo in (DUPLICADO, EN_BLANCO, NO_CATALOGADO, NO_PEDIDO):
         grupo = [x for x in movidos if x["motivo"] == motivo]
         if not grupo:
             continue
@@ -428,7 +541,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("paquete", help="la carpeta del paquete")
     ap.add_argument("--aplicar", action="store_true", help="mover de verdad; sin esto sólo se muestra")
-    ap.add_argument("--solo", choices=["duplicados", "en-blanco"], help="sólo uno de los dos momentos")
+    ap.add_argument("--solo", choices=["duplicados", "en-blanco", "no-pedidos"], help="sólo uno de los tres momentos")
     ap.add_argument("--devolver", action="append", default=[], metavar="RUTA", help="devolver un archivo a su lugar")
     ap.add_argument("--devolver-todo", action="store_true", help="devolver todo lo apartado")
     args = ap.parse_args()
@@ -449,6 +562,9 @@ def main() -> int:
             ids = {x["ruta_original"] for x in devueltos}
             escribir_registro(raiz, [x for x in leer_apartados(raiz) if x["ruta_original"] not in ids])
             ajustar_inventario(raiz, prep)
+            mapa = {x["ruta_nueva"]: x["ruta_original"] for x in devueltos}
+            if reencaminar_fichas(raiz, mapa, True, volviendo=True):
+                print("  las rutas de las fichas volvieron a su lugar; regenerá el visor (generar-ficha.py)")
         lineas = resumen(devueltos, args.aplicar, "devuelto", "devolvería", "de")
         print("\n".join(lineas) if lineas else "  nada que devolver")
         return 0
@@ -464,10 +580,16 @@ def main() -> int:
         p, ilegibles, otras = plan_de_hojas_en_blanco(raiz, val)
         plan += p
 
+    if args.solo in (None, "no-pedidos"):
+        plan += plan_de_no_pedidos(raiz, prep)
+
     movidos, avisos = mover(raiz, plan, args.aplicar)
     if args.aplicar and movidos:
         escribir_registro(raiz, leer_apartados(raiz) + movidos)
         ajustar_inventario(raiz, prep)
+        mapa = {x["ruta_original"]: x["ruta_nueva"] for x in movidos if x["motivo"] == NO_PEDIDO}
+        if mapa and reencaminar_fichas(raiz, mapa, True):
+            print("  las rutas de las fichas apuntan a su lugar nuevo; si ya hay visor, regeneralo (generar-ficha.py)")
 
     lineas = resumen(movidos, args.aplicar, "apartado", "apartaría", "a")
     print("\n".join(lineas) if lineas else "  nada que apartar")
