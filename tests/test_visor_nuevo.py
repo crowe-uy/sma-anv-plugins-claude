@@ -38,46 +38,57 @@ def datos_embebidos(html: pathlib.Path) -> dict:
     return json.loads(m.group(1))
 
 
-def test_escribe_los_dos_por_defecto(paquete: pathlib.Path) -> None:
+def test_por_defecto_escribe_solo_el_vigente(paquete: pathlib.Path) -> None:
     r = generar(str(paquete))
     assert r.returncode == 0, r.stderr
-    assert (paquete / "index.html").exists()
-    assert (paquete / "index-nuevo.html").exists()
+    assert {p.name for p in paquete.glob("index*.html")} == {"index.html"}
+    assert "cede_a" in datos_embebidos(paquete / "index.html")["catalogo"]["S02"], "index.html es el visor nuevo"
 
 
-@pytest.mark.parametrize("visor,esperados", [("actual", {"index.html"}), ("nuevo", {"index-nuevo.html"}),
-                                              ("ambos", {"index.html", "index-nuevo.html"})])
+def test_saca_el_index_nuevo_que_dejaron_las_versiones_anteriores(paquete: pathlib.Path) -> None:
+    (paquete / "index-nuevo.html").write_text("<html>viejo</html>", encoding="utf-8")
+    assert generar(str(paquete)).returncode == 0
+    assert not (paquete / "index-nuevo.html").exists()
+
+
+@pytest.mark.parametrize("visor,esperados", [("nuevo", {"index.html"}), ("anterior", {"index-anterior.html"}),
+                                              ("ambos", {"index.html", "index-anterior.html"})])
 def test_visor_respeta_la_eleccion(paquete: pathlib.Path, visor: str, esperados: set[str]) -> None:
     assert generar(str(paquete), "--visor", visor).returncode == 0
     assert {p.name for p in paquete.glob("index*.html")} == esperados
 
 
-def test_salida_con_ambos_pone_sufijo_al_nuevo(paquete: pathlib.Path, tmp_path: pathlib.Path) -> None:
+def test_salida_con_ambos_pone_sufijo_al_anterior(paquete: pathlib.Path, tmp_path: pathlib.Path) -> None:
     destino = tmp_path / "afuera" / "X.html"
     destino.parent.mkdir()
-    assert generar(str(paquete), "--salida", str(destino)).returncode == 0
-    assert destino.exists() and (destino.parent / "X-nuevo.html").exists()
+    assert generar(str(paquete), "--salida", str(destino), "--visor", "ambos").returncode == 0
+    assert destino.exists() and (destino.parent / "X-anterior.html").exists()
     assert not (paquete / "index.html").exists()
 
 
 def test_el_nuevo_embebe_fichas_y_catalogo(paquete: pathlib.Path) -> None:
-    generar(str(paquete))
-    nuevo, actual = datos_embebidos(paquete / "index-nuevo.html"), datos_embebidos(paquete / "index.html")
+    generar(str(paquete), "--visor", "ambos")
+    nuevo, actual = datos_embebidos(paquete / "index.html"), datos_embebidos(paquete / "index-anterior.html")
     assert nuevo["fichas"][0]["identificacion"]["socio"] == 99
     assert nuevo["fichas"][0]["_archivo"] == "socio-99.json"
     assert "S01" in nuevo["catalogo"] and "cede_a" in nuevo["catalogo"]["S02"]
-    assert "cede_a" not in actual["catalogo"]["S02"], "el visor actual recibe el catálogo de siempre"
+    assert "cede_a" not in actual["catalogo"]["S02"], "el visor anterior recibe el catálogo de siempre"
 
 
 def test_los_dos_se_enlazan(paquete: pathlib.Path) -> None:
+    generar(str(paquete), "--visor", "ambos")
+    assert datos_embebidos(paquete / "index.html")["enlaceOtro"]["href"] == "index-anterior.html"
+    assert datos_embebidos(paquete / "index-anterior.html")["enlaceOtro"]["href"] == "index.html"
+
+
+def test_el_vigente_solo_no_enlaza_a_un_visor_que_no_esta(paquete: pathlib.Path) -> None:
     generar(str(paquete))
-    assert datos_embebidos(paquete / "index.html")["enlaceOtro"]["href"] == "index-nuevo.html"
-    assert datos_embebidos(paquete / "index-nuevo.html")["enlaceOtro"]["href"] == "index.html"
+    assert "enlaceOtro" not in datos_embebidos(paquete / "index.html")
 
 
 def test_anonimizar_sigue_andando_en_el_nuevo(paquete: pathlib.Path) -> None:
     assert generar(str(paquete), "--anonimizar", "--visor", "nuevo").returncode == 0
-    assert datos_embebidos(paquete / "index-nuevo.html")["anonimizado"] is True
+    assert datos_embebidos(paquete / "index.html")["anonimizado"] is True
 
 
 def test_el_javascript_del_nuevo_tiene_sintaxis_valida(tmp_path: pathlib.Path) -> None:

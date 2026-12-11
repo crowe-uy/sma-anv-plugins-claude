@@ -29,7 +29,7 @@ def test_guardar_una_ficha_deja_viejo_al_visor(herramienta, tmp_path) -> None:
     os.utime(ficha, (2_000, 2_000))
     ap = herramienta("abrir-paquete")
     assert ap.hay_que_regenerar(visor)
-    assert ap.hay_que_regenerar(tmp_path / "index-nuevo.html"), "el visor que todavía no existe también"
+    assert ap.hay_que_regenerar(tmp_path / "index-anterior.html"), "el visor que todavía no existe también"
 
 
 def test_sin_fichas_no_hay_nada_que_regenerar(herramienta, tmp_path) -> None:

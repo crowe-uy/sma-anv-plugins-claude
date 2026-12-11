@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231d1c19'/%3E%3Cpath d='M4 8.6l2.6 2.6L12 5.8' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<title>Visor nuevo · anv-subsidios</title>
+<title>Ficha de subsidio · anv-subsidios</title>
 <!--
   El visor NUEVO. Lee las mismas fichas que el actual (db/cooperativa.json y
   db/socio-NN.json) y escribe los mismos campos, así que lo que la analista
@@ -210,7 +210,7 @@ tr.ir{cursor:pointer} tr.ir:hover{background:var(--hueco)}
 var D = JSON.parse(document.getElementById('datos').textContent);
 var CAT = D.catalogo || {}, DOCS = D.documentos || {}, LBL = D.docLabel || {}, ORD = D.docOrder || [];
 var fichas = D.fichas || [];
-var UMBRAL = 0.85;                       /* el mismo que usa el visor actual */
+var UMBRAL = 0.85;                       /* el mismo que usa el visor anterior */
 var ESQUEMA_MIN = "1.2";                 /* debajo de esto, hay que reanalizar */
 
 var $ = function(s, r){ return (r || document).querySelector(s); };
@@ -362,7 +362,7 @@ function clasificar(f){
 }
 function pendientesDe(f){ return clasificar(f).resolver.filter(function(x){ return !x.hecha; }).length; }
 
-/* ---- lo que se escribe en la ficha: los mismos campos que el visor actual */
+/* ---- lo que se escribe en la ficha: los mismos campos que el visor anterior */
 function textoCatalogo(id){ return (CAT[id] || {}).observacion || ""; }
 function valorCampo(campo){
   var v = campo.valor;
@@ -704,7 +704,7 @@ var actual = null, panel = null, vuelta = 0;
 function aviso(f){
   var e = f.schema_version || "1.0";
   if(verNum(e) >= verNum(ESQUEMA_MIN)) return "";
-  return '<div class="alerta"><b>Esta ficha es de un esquema anterior (' + esc(e) + ').</b> El visor nuevo sólo trabaja con fichas ' +
+  return '<div class="alerta"><b>Esta ficha es de un esquema anterior (' + esc(e) + ').</b> Este visor sólo trabaja con fichas ' +
     esc(ESQUEMA_MIN) + " o posteriores: hay que reanalizar este paquete. Mientras tanto se puede mirar en el visor anterior.</div>";
 }
 

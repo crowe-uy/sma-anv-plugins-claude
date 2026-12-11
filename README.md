@@ -138,7 +138,7 @@ En la carpeta del paquete, después de analizarlo:
 
 | | |
 |---|---|
-| `index.html` | **el visor.** Es lo que abre, lee y edita la analista |
+| `index.html` | **el visor.** Es lo que abre, lee y edita la analista. El de antes de 0.8.0 se genera a pedido como `index-anterior.html` |
 | `db/cooperativa.json`, `db/socio-NN.json` | **las fichas:** los datos de cada documento y el resultado de cada control, con su evidencia (archivo y página) |
 | `db/paquete.json` | lo que vale para todo el paquete: régimen, fecha de solicitud, inventario de archivos |
 | `db/manifiesto.json` | qué documento es cada página |

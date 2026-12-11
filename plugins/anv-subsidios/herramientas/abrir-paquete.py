@@ -15,7 +15,7 @@ Hacía falta porque la API de archivos del navegador —el otro camino— obliga
 señalar la carpeta a mano, el permiso caduca al recargar, y la llamada tiene que
 ser parte del clic. Queda de respaldo para cuando no hay servidor.
 
-Sirve los dos visores del paquete: `index.html` (el actual) e `index-nuevo.html`
+Sirve los visores del paquete: `index.html` (el vigente) e `index-anterior.html`
 (el nuevo). Escriben la misma ficha por el mismo camino, y al abrir se imprimen
 las dos direcciones.
 
@@ -60,7 +60,7 @@ LATIDO_SEG = 8
 GRACIA_SEG = 30
 # Lo único que el visor tiene derecho a escribir.
 # Los dos visores que genera generar-ficha.py, con cómo se nombran al imprimirlos.
-VISORES = {"index.html": "visor actual", "index-nuevo.html": "visor nuevo"}
+VISORES = {"index.html": "visor", "index-anterior.html": "visor anterior"}
 NOMBRE_FICHA = re.compile(r"^(cooperativa|socio-\d{1,4})\.json$")
 
 
@@ -94,7 +94,7 @@ def regenerar(carpeta: pathlib.Path) -> None:
 
 
 def paquetes_en(raiz: pathlib.Path):
-    """Las carpetas servibles, ordenadas. Un paquete tiene index.html, index-nuevo.html o db/."""
+    """Las carpetas servibles, ordenadas. Un paquete tiene index.html, index-anterior.html o db/."""
     if any((raiz / v).exists() for v in VISORES) or (raiz / "db").is_dir():
         return [raiz]
     encontrados = []

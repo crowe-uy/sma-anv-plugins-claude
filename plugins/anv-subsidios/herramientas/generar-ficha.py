@@ -3,15 +3,17 @@
 
 Uso:
   python generar-ficha.py "casos/<AÑO-MES>/<COOPERATIVA>"
-  python generar-ficha.py "<paquete>" --visor nuevo
+  python generar-ficha.py "<paquete>" --visor ambos
   python generar-ficha.py "<paquete>" --anonimizar --salida ejemplo.html
 
-Lee cooperativa.json y socio-*.json de la carpeta y escribe, ahí mismo, DOS
-visores con los datos y el catálogo embebidos: `index.html` (el actual) e
-`index-nuevo.html` (el nuevo), para que la analista pruebe los dos sobre el mismo
-paquete. Escriben la misma ficha, así que lo que se decide en uno se ve en el
-otro al recargar. `--visor actual|nuevo|ambos` elige (por defecto, ambos). Con
-`--salida X.html` el actual sale como X.html y el nuevo como X-nuevo.html.
+Lee cooperativa.json y socio-*.json de la carpeta y escribe ahí mismo el visor,
+`index.html`, con los datos y el catálogo embebidos.
+
+`--visor` elige cuál armar: `nuevo` (por defecto) es el visor vigente; `anterior`
+es el que se usó hasta la versión 0.7, y sale como `index-anterior.html`; `ambos`
+deja los dos, cada uno con un enlace al otro. Escriben la misma ficha, así que
+lo que se decide en uno se ve en el otro al recargar. Con `--salida X.html` y
+`ambos`, el anterior sale como `X-anterior.html`.
 
 El visor es el MISMO archivo para cualquier paquete: lo que cambia son los datos.
 Por eso no se copia dentro de cada paquete — se regenera.
@@ -116,7 +118,7 @@ GRUPOS = [
 def cargar_controles(extendido: bool = False) -> dict:
     """El catálogo es la autoridad: el visor sólo lo lee.
 
-    `extendido` suma lo que sólo usa el visor nuevo (`cede_a` y `aplica_a`); el
+    `extendido` suma lo que sólo usa el visor vigente (`cede_a` y `aplica_a`); el
     actual recibe el catálogo de siempre, sin cambios.
     """
     cat = {}
@@ -339,8 +341,9 @@ def main():
     ap.add_argument("--anonimizar", action="store_true",
                     help="enmascara datos personales, para compartir la vista")
     ap.add_argument("--salida", default=None)
-    ap.add_argument("--visor", choices=("actual", "nuevo", "ambos"), default="ambos",
-                    help="cuál armar; por defecto los dos, para compararlos")
+    ap.add_argument("--visor", choices=("nuevo", "anterior", "ambos"), default="nuevo",
+                    help="cuál armar. Por defecto el visor vigente, en index.html; "
+                         "`anterior` y `ambos` suman index-anterior.html, el de antes de 0.8.0")
     args = ap.parse_args()
 
     carpeta = pathlib.Path(args.paquete)
@@ -454,11 +457,15 @@ def main():
     if not salida.is_absolute():
         salida = pathlib.Path.cwd() / salida
     destinos = rutas_de_salida(salida, args.visor)
-    if args.visor == "nuevo" and not args.salida:
-        destinos = {"nuevo": carpeta / "index-nuevo.html"}
+    if args.visor == "anterior" and not args.salida:
+        destinos = {"anterior": carpeta / "index-anterior.html"}
+    if not args.salida:
+        # De 0.7.1 a 0.7.4 el visor vigente se llamaba así, al lado del de antes.
+        # Dejarlo sería tener dos archivos distintos que dicen ser «el nuevo».
+        (carpeta / "index-nuevo.html").unlink(missing_ok=True)
 
     for visor, destino in destinos.items():
-        otro = destinos.get("nuevo" if visor == "actual" else "actual")
+        otro = destinos.get("nuevo" if visor == "anterior" else "anterior")
         if otro is None:
             candidato = destino.with_name(nombre_del_otro(destino, visor))
             otro = candidato if candidato.exists() else None
@@ -471,19 +478,17 @@ def main():
 
 
 def rutas_de_salida(salida: pathlib.Path, visor: str) -> dict[str, pathlib.Path]:
-    """Dónde va cada visor. Con los dos, el nuevo sale como `<nombre>-nuevo.html`."""
-    if visor == "actual":
-        return {"actual": salida}
-    if visor == "nuevo":
-        return {"nuevo": salida}
-    return {"actual": salida, "nuevo": salida.with_name(f"{salida.stem}-nuevo{salida.suffix}")}
+    """Dónde va cada visor. Con los dos, el anterior sale como `<nombre>-anterior.html`."""
+    if visor in ("nuevo", "anterior"):
+        return {visor: salida}
+    return {"nuevo": salida, "anterior": salida.with_name(f"{salida.stem}-anterior{salida.suffix}")}
 
 
 def nombre_del_otro(destino: pathlib.Path, visor: str) -> str:
     """El nombre que tendría el otro visor al lado de éste."""
-    if visor == "actual":
-        return f"{destino.stem}-nuevo{destino.suffix}"
-    base = destino.stem[: -len("-nuevo")] if destino.stem.endswith("-nuevo") else "index"
+    if visor == "nuevo":
+        return f"{destino.stem}-anterior{destino.suffix}"
+    base = destino.stem[: -len("-anterior")] if destino.stem.endswith("-anterior") else "index"
     return f"{base}{destino.suffix}"
 
 
@@ -495,7 +500,7 @@ def escribir_visor(visor: str, datos: dict, destino: pathlib.Path, otro: pathlib
     if otro is not None:
         contenido["enlaceOtro"] = {
             "href": otro.name,
-            "texto": "Ver en el visor anterior" if nuevo else "Ver en el visor nuevo",
+            "texto": "Ver en el visor anterior" if nuevo else "Volver al visor vigente",
         }
     # El < se escapa para no cerrar el <script> que contiene el JSON.
     blob = json.dumps(contenido, ensure_ascii=False).replace("<", "\\u003c")

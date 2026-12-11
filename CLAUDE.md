@@ -165,7 +165,7 @@ Lo que queda en la carpeta del paquete:
 
 | | |
 |---|---|
-| `index.html` | el visor: lo que abre, lee y edita la analista |
+| `index.html` | el visor: lo que abre, lee y edita la analista. Sale de `plantilla-nueva.html`. El de antes de 0.8.0 (`plantilla.html`) se genera a pedido, con `--visor ambos`, como `index-anterior.html` |
 | `db/paquete.json` | identificación e inventario del paquete |
 | `db/manifiesto.json` | qué documento es cada página — **derivado**, no lo escribe un agente |
 | `db/cooperativa.json`, `db/socio-NN.json` | las fichas: datos y controles, con su evidencia |
@@ -305,7 +305,7 @@ Rutas relativas a `plugins/anv-subsidios/`.
 | qué lee un agente antes de abrir un documento | `protocolo.md` |
 | la forma de la ficha, y las cinco decisiones de fondo | `referencia/ficha-json.md`, `esquema/ficha.schema.json` |
 | qué significa el aviso que tiró un script | `referencia/senales.md` |
-| cómo lee el visor la analista | `referencia/leer-el-visor.md` |
+| cómo trabaja la analista en el visor | `referencia/leer-el-visor.md` (el anterior: `leer-el-visor-anterior.md`) |
 | por qué la confianza vive en el dato y no en el documento | `referencia/confiabilidad-extraccion.md` |
 | una ficha entera, anonimizada | `referencia/ejemplo-socio.json` |
 | el procedimiento original de la ANV | `anv-subsidios/relevamiento/` (fuera de git) |
