@@ -497,6 +497,38 @@ recientes y las tres deciden un control:
   un recibo de sueldo y S23 no los cuenta igual. Escribí el valor del diccionario, no el
   título del papel.
 
+### Recibos: una partida por renglón
+
+Además de la fila de `recibos.nominal`, cada recibo que **discrimina sus renglones** lleva
+una fila en `recibos.partidas` por cada haber y cada descuento: lo que un calculador de
+subsidio necesita y los totales no dan. Transcribís y clasificás; qué se resta lo decide un
+script con la `clase`.
+
+```json
+{"ci": "1.234.567-0", "mes": "2026-09", "empleador": "ACME SA",
+ "archivo": "99/recibo-0003.jpg", "pagina": 1,
+ "concepto": "Hs extras 50%", "clase": "horas_extras", "columna": "haber", "importe": 1250.5}
+```
+
+- `ci`, `mes` y `empleador` **idénticos** a la fila de `nominal`: con eso se cierra la suma.
+- La `clase` es del vocabulario cerrado del diccionario. **Un renglón que no reconocés va
+  `no_se`**, con su `concepto` literal: no adivines, la analista lo clasifica. Un
+  descuento que dudás si es legal también es `no_se`: restar de más sube el subsidio y
+  nadie lo reclama.
+- **Aguinaldo y salario vacacional mezclados con el sueldo** son su propia partida
+  (`aguinaldo`, `salario_vacacional`), no se suman a otra. Préstamos, cuota sindical,
+  adelantos, embargos y la retención por pensión alimenticia son descuentos **no legales**.
+- No van los subtotales ni los totales del recibo —«Total haberes», «Líquido»—: esos son
+  `nominal`, `descuentos` y `liquido`. Antes de escribir sumá: los haberes tienen que dar
+  `nominal` y los descuentos `descuentos`; si no cierra, releé el renglón que dudás o
+  bajá su confianza y decilo en el `motivo_baja`.
+- Un recibo que **no discrimina nada** —ticket de Abitab o Redpagos, captura de
+  transferencia, un comprobante de pago del BPS que sólo trae el total— **no lleva
+  partidas**: dejá la fila de `nominal` con lo que traiga y `discrimina_partidas: false`
+  en su `comprobante`. No inventes un renglón «Sueldo» para llenar la tabla.
+- Si escribiste las partidas de un recibo, **no repitas el detalle en `rubros`**: es la
+  misma salida del modelo dos veces.
+
 ### No narres entre llamadas
 
 Entre una herramienta y la siguiente **no escribas nada**. Ni «ahora miro la página 3», ni

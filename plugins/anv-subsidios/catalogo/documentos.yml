@@ -2007,6 +2007,10 @@ documentos:
           ruc:            {tipo: texto, formato: "12 o 14 dígitos, sin puntos ni guiones", regla: "como lo imprime el documento; se compara por los últimos 12"}
           concepto:       {tipo: texto}
           nominal:        {tipo: moneda}
+          # `descuentos` queda como el TOTAL que imprime el recibo, que es contra lo
+          # que cierra la suma de `partidas` (ver `validar.py`, «partidas») y lo que
+          # leen S21, S23, S24 y S25. NO es la cifra para el calculador: incluye
+          # préstamos, cuota sindical y adelantos; para eso están las partidas.
           descuentos:     {tipo: numero}
           fecha_pago:     {tipo: fecha}
           imponible_cess: {tipo: moneda}
@@ -2021,7 +2025,66 @@ documentos:
           # Lo propuso un extractor del socio 61 y se decidió no agregarlo.
           gravado:        {tipo: moneda}
           organismo:      {tipo: texto}
+          # `rubros` queda declarado para las fichas viejas y para el recibo que no
+          # se pudo desglosar: ya no es el lugar del detalle. Si el lector escribió
+          # `partidas` de ese recibo no lo repite acá —duplicaría la salida del
+          # modelo, que es lo que cuesta—. Nadie lo lee más que la analista.
           rubros:         {tipo: lista}
+      partidas:
+        etiqueta: Partidas de cada recibo
+        forma: tabla
+        ayuda: >
+          Una fila por renglón del recibo —cada haber y cada descuento—, con su
+          importe y la página de donde sale. Es lo que un calculador de subsidio
+          necesita y `nominal` no guarda: `nominal.descuentos` es UN total que
+          mezcla lo legal con préstamos, cuota sindical y adelantos, y
+          `nominal.rubros` es texto libre sin importes.
+
+          **El lector transcribe y clasifica; no decide qué se resta.** Qué
+          entra al ingreso lo decide después un script, con la `clase`. Un renglón
+          que el lector no sabe clasificar va con `no_se`, nunca con una
+          adivinanza: la analista lo mira.
+        columnas:
+          # La clave del recibo al que pertenece la partida: es la misma
+          # (ci, mes, empleador) que usa la fila de `nominal`, y con eso se
+          # cierra la suma. `empleador` se escribe IGUAL que en `nominal`.
+          ci:        {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
+          mes:       {tipo: texto, formato: "AAAA-MM"}
+          empleador: {tipo: texto}
+          # De dónde sale: la página donde está el renglón. `archivo` es la
+          # ruta relativa a la raíz del paquete, como en toda la ficha. La
+          # evidencia de `nominal` es UNA sola para toda la tabla aunque el
+          # recibo de un mes viva en otro archivo que el del mes siguiente.
+          archivo:   {tipo: texto}
+          pagina:    {tipo: numero}
+          # El renglón tal como figura, sin normalizar: es lo que la analista
+          # compara contra el papel cuando duda de la `clase`.
+          concepto:  {tipo: texto}
+          # VOCABULARIO CERRADO. Cuatro grupos, y el prefijo decide el uso:
+          #   haberes que se computan: basico, horas_extras, ticket_alimentacion, viatico, presentismo, comision, otro_habitual, asignacion_familiar
+          #   no se computan —la analista (12/12/2026): aguinaldo y salario
+          #     vacacional NO se ingresan; si vienen en el mismo recibo que el
+          #     sueldo se saca la partida y el mes se usa—: aguinaldo, salario_vacacional, licencia_paga, otro_extraordinario, redondeo
+          #   descuentos LEGALES (prefijo `legal_`; los únicos que se restan):
+          #     legal_bps, legal_fonasa, legal_snis, legal_disse, legal_sanidad, legal_irpf, legal_iass, legal_frl, legal_seguro_enfermedad
+          #   descuentos que NO son legales (no se restan): prestamo, cuota_sindical, adelanto, embargo, pension_alimenticia, falta, otro_descuento
+          #   y `no_se` para lo que el lector no reconoce.
+          # `legal_bps` es el aporte jubilatorio, el montepío o la caja
+          # militar/policial de retiro; `legal_sanidad` es la sanidad militar o
+          # policial. `falta` es el descuento por inasistencias: el relevamiento
+          # dice que se toma el sueldo base, así que el calculador lo devuelve.
+          # Un descuento que no está en la lista legal —el seguro de vida, un
+          # beneficio, una cuota social— es `otro_descuento`: en la duda entre
+          # legal y no legal, `no_se`, porque restar de más baja el ingreso y
+          # sube el subsidio, y eso nadie lo reclama.
+          clase:     {tipo: texto, valores: [basico, horas_extras, ticket_alimentacion, viatico, presentismo, comision, otro_habitual, asignacion_familiar, aguinaldo, salario_vacacional, licencia_paga, otro_extraordinario, redondeo, legal_bps, legal_fonasa, legal_snis, legal_disse, legal_sanidad, legal_irpf, legal_iass, legal_frl, legal_seguro_enfermedad, prestamo, cuota_sindical, adelanto, embargo, pension_alimenticia, falta, otro_descuento, no_se]}
+          # Qué dice el recibo, no lo que deduce la clase: la columna donde
+          # el renglón está impreso (o, si no hay columnas, si suma o resta al
+          # líquido). Hace falta porque `no_se` no dice nada de eso, y porque
+          # permite chequear que la clase y el papel no se contradigan.
+          columna:   {tipo: texto, valores: [haber, descuento]}
+          # Siempre positivo; el signo lo da `columna`.
+          importe:   {tipo: moneda}
       actividad:
         etiqueta: Actividad de cada perceptor
         forma: tabla

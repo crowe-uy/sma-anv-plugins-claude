@@ -576,6 +576,90 @@ def manuscrito_sin_corroborar(ficha):
     return avisos
 
 
+# Las clases de `recibos.partidas` que restan. Son las `legal_*` y las de
+# descuento que no son legales; el resto del vocabulario suma, salvo `no_se`.
+# Un test comprueba que esto y el `valores` del diccionario digan lo mismo.
+CLASES_DESCUENTO_NO_LEGAL = frozenset({
+    "prestamo", "cuota_sindical", "adelanto", "embargo", "pension_alimenticia",
+    "falta", "otro_descuento"})
+TOLERANCIA_PARTIDAS = 1.0     # pesos: los recibos redondean al peso
+
+
+def clase_es_legal(clase: str) -> bool:
+    """¿Es un descuento legal, de los únicos que el calculador resta?"""
+    return clase.startswith("legal_")
+
+
+def clase_de_descuento(clase: str) -> bool:
+    """¿Esta clase de partida resta del líquido?"""
+    return clase_es_legal(clase) or clase in CLASES_DESCUENTO_NO_LEGAL
+
+
+def _datos_de(ficha: dict, tipo: str, campo: str):
+    """(versión, filas) de cada versión de `documentos.<tipo>.<campo>`."""
+    for v in ((ficha.get("documentos") or {}).get(tipo) or {}).get("versiones", []):
+        valor = ((v.get("datos") or {}).get(campo) or {}).get("valor")
+        filas = valor if isinstance(valor, list) else []
+        yield v.get("v"), [f for f in filas if isinstance(f, dict)]
+
+
+def partidas_que_no_cierran(ficha: dict) -> list[str]:
+    """Notas sobre `recibos.partidas`: lo que no cierra contra el recibo.
+
+    Es una señal para la analista y para medir la lectura, no un defecto de
+    la ficha: por eso son notas y `--estricto` no las promueve. Por recibo
+    —(ci, mes, empleador)—: la suma de los haberes contra `nominal`, la de los
+    descuentos contra `descuentos`, y haberes − descuentos contra `liquido`.
+    También avisa de una partida cuya clase y columna se contradicen, de las
+    que quedaron en `no_se` y de las que no tienen fila en `nominal`.
+    """
+    notas: list[str] = []
+    for v, filas in _datos_de(ficha, "recibos", "partidas"):
+        if not filas:
+            continue
+        nominales: dict[tuple, dict] = {}
+        for _, ns in _datos_de(ficha, "recibos", "nominal"):
+            for n in ns:
+                k = (n.get("ci"), n.get("mes"), n.get("empleador"))
+                acc = nominales.setdefault(k, {})
+                for col in ("nominal", "descuentos", "liquido"):
+                    if isinstance(n.get(col), (int, float)):
+                        acc[col] = acc.get(col, 0) + n[col]
+        recibos: dict[tuple, dict] = {}
+        for p in filas:
+            k = (p.get("ci"), p.get("mes"), p.get("empleador"))
+            r = recibos.setdefault(k, {"haber": 0.0, "descuento": 0.0, "no_se": 0})
+            clase, col, imp = p.get("clase"), p.get("columna"), p.get("importe")
+            if clase == "no_se":
+                r["no_se"] += 1
+            elif clase and col and (clase_de_descuento(clase) != (col == "descuento")):
+                notas.append(
+                    f"partidas  {k[0]} {k[1]} v{v}: «{p.get('concepto')}» es "
+                    f"`{clase}` pero está en la columna `{col}`: una de las dos está mal")
+            if isinstance(imp, (int, float)) and col in ("haber", "descuento"):
+                r[col] += imp
+        for k, r in recibos.items():
+            donde = f"partidas  {k[0]} {k[1]} v{v}"
+            if r["no_se"]:
+                notas.append(f"{donde}: {r['no_se']} partida(s) en `no_se`: la analista "
+                             f"las clasifica")
+            esperado = nominales.get(k)
+            if esperado is None:
+                notas.append(f"{donde}: hay partidas y no hay fila en `nominal` con el "
+                             f"mismo ci, mes y empleador: no se puede cerrar")
+                continue
+            h, d = r["haber"], r["descuento"]
+            for que, suma, total in (
+                    ("haberes contra nominal", h, esperado.get("nominal")),
+                    ("descuentos contra el total de descuentos", d, esperado.get("descuentos")),
+                    ("haberes − descuentos contra líquido", h - d, esperado.get("liquido"))):
+                if total is not None and abs(suma - total) > TOLERANCIA_PARTIDAS:
+                    notas.append(f"{donde}: no cierra {que}: las partidas suman "
+                                 f"{suma:.2f} y el recibo dice {total:.2f} "
+                                 f"(diferencia {suma - total:+.2f})")
+    return notas
+
+
 def declarado(campo: str, campos: dict) -> bool:
     """¿`campo` esta declarado en `campos`?
 
@@ -1681,6 +1765,7 @@ def validar(ruta, solo_extraccion=False):
     # de que existiera el chequeo seria castigar el historial, que es la misma
     # razon por la que las notas existen.
     notas = manuscrito_sin_corroborar(ficha)
+    notas += partidas_que_no_cierran(ficha)
     # El hash no se le muestra a quien esta extrayendo: lo rellena
     # `fusionar-extraido.py --rellenar-hash` —lo dice el texto de la nota
     # misma— y el lector no tiene con que calcularlo ni donde ponerlo.
