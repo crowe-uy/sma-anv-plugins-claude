@@ -51,6 +51,13 @@
 #                nombra ese documento y esa falta en su criterio y en su
 #                observación: los tickets de Abitab son de S24, no de S02. Sin
 #                ciclos.
+#   observacion  plantilla del texto que se le manda a la cooperativa. Las
+#                plantillas se repasaron el 11/12/2026 a pedido de la analista,
+#                con estas reglas: nombrar el documento completo y a quién
+#                corresponde, decir qué presentar o corregir, registro formal
+#                en plural de cortesía, sin identificadores de control ni
+#                nombres de campo, y una falta por observación (las variantes
+#                van como [A / B]).
 #   ayuda        texto del relevamiento que se le muestra al analista
 #   nota         por qué el criterio dice lo que dice (auditoría)
 #
@@ -186,10 +193,10 @@ controles:
       documento GAPEV que ella adjunta al paquete, con `inicio`, `fin` y
       `vigencia_representantes`. Se compara `fin` contra `paquete.fecha_solicitud`.
     observacion: >
-      El Certificado de Autoridades no se encuentra vigente a la fecha de la
-      solicitud. Deben remitir Certificado Notarial de Autoridades expedido por
-      Escribano Público, con las autoridades nuevas o la extensión de las
-      anteriores, y el período de vigencia del ejercicio.
+      El Certificado de Autoridades de la cooperativa no se encuentra vigente a la
+      fecha de la solicitud. Deben remitir un Certificado Notarial de Autoridades,
+      expedido por Escribano Público, que indique las autoridades nuevas o la
+      extensión de las anteriores y el período de vigencia del ejercicio.
     nota: >
       Corregido en validación: no detiene el análisis, se observa. El documento que
       remedia la observación es el Certificado Notarial de Autoridades, cuyo
@@ -232,8 +239,9 @@ controles:
       válida es ésta: «La fecha de vencimiento del Certificado de Regularidad se
       consulta en GAPEV».
     observacion: >
-      Certificado de Regularidad vencido. Deben iniciar la gestión de regularización
-      ante el MVOT y remitir la constancia del trámite en curso.
+      El Certificado de Regularidad de la cooperativa se encuentra vencido. Deben
+      iniciar el trámite de regularización ante el MVOT y remitir la constancia de que
+      el trámite está en curso.
     nota: >
       Corregido en validación: en una versión anterior figuraba como bloqueante del
       paquete completo. No lo es — bloquea la carga del subsidio, no el análisis de
@@ -272,8 +280,9 @@ controles:
       «Las autoridades vigentes se comparan contra quienes firman el Acta de Asamblea,
       el Formulario F20 y los Formularios F21. En caso de no coincidir, se observa».
     observacion: >
-      Las autoridades firmantes no coinciden con las registradas como vigentes.
-      Deben enviar Certificado Notarial de Firmas con las autoridades actuales.
+      Las autoridades que firman el Acta de Asamblea, el Formulario F20 y los
+      Formularios F21 no coinciden con las autoridades vigentes de la cooperativa.
+      Deben enviar un Certificado Notarial de Firmas con las autoridades actuales.
     nota: >
       Pasó a `documento: gapev`, `campo: autoridades` el 09/12/2026. Colgaba de
       `certificado_autoridades`, un documento sin campos: la tabla de autoridades
@@ -298,8 +307,8 @@ controles:
       La fecha de la asamblea no puede superar los 60 días corridos contados hasta
       la fecha de solicitud, que es el día en que la cooperativa envía el correo.
     observacion: >
-      El Acta de Asamblea supera los 60 días corridos. Deben enviar nueva acta dando
-      vigencia a la anterior.
+      El Acta de Asamblea tiene más de 60 días corridos a la fecha de la solicitud.
+      Deben enviar una nueva acta que dé vigencia a la anterior.
     nota: >
       Validado: los 60 días se cuentan hasta la fecha de envío del correo, no hasta
       la fecha de estudio del paquete.
@@ -322,8 +331,10 @@ controles:
       sin recortes. Si es impresión digital pegada al libro, no debe tapar el número
       de folio.
     observacion: >
-      El Acta presentada no es completamente legible o no permite verificar las
-      formalidades del libro. Deben reenviarla completa, legible y sin recortes.
+      El Acta de Asamblea no es completamente legible o no permite verificar las
+      formalidades del libro de actas [falta el número de acta / falta el número de
+      folio / presenta páginas recortadas / la impresión pegada tapa el número de
+      folio]. Deben reenviarla completa, legible y sin recortes.
 
   - id: C08
     nombre: Firmas de Presidente y Secretario en el Acta
@@ -342,7 +353,9 @@ controles:
       Firma de Presidente y Secretario, al final de la redacción o al pie de la
       última página. Ambas ubicaciones se aceptan.
     observacion: >
-      El Acta de Asamblea no presenta las firmas de Presidente y Secretario.
+      El Acta de Asamblea no lleva las firmas del Presidente y del Secretario. Deben
+      reenviarla firmada por ambos, al final de la redacción o al pie de la última
+      página.
 
   - id: C09
     nombre: Detalle socio por socio en el Acta
@@ -362,8 +375,8 @@ controles:
       El acta debe listar individualmente a cada socio solicitante. Alcanza con el
       número de socio; no se exige el número de vivienda.
     observacion: >
-      El Acta debe detallar individualmente cada socio solicitante con su número de
-      socio.
+      El Acta de Asamblea no detalla individualmente a cada socio solicitante. Deben
+      remitir el acta con el número de socio de cada uno de los solicitantes.
 
   - id: C10
     nombre: Resultado de la votación
@@ -393,7 +406,10 @@ controles:
       el total del cabezal no coincide con la cantidad de socios del padrón, se
       guardan los dos y la diferencia es ella misma un hallazgo.
     observacion: >
-      El Acta no permite determinar el resultado de la votación por cada socio.
+      El Acta de Asamblea no permite determinar el resultado de la votación por cada
+      socio. Deben enviar el acta con el resultado de la votación de cada uno, o con
+      la mención de que fue por unanimidad, y con la cantidad de votos negativos y
+      abstenciones si los hubo.
     nota: >
       Corregido en validación: el relevamiento decía que no se admitía "por
       unanimidad". En la práctica sí se acepta.
@@ -430,10 +446,10 @@ controles:
       registra SIGB para ese socio (la columna `tipo` de su renglón en
       `sigb.socios`). Si no coinciden, se observa el Acta.
     observacion: >
-      El Acta no categoriza correctamente el trámite del socio [N]: [no aclara que
-      corresponde a una Modificación de subsidio vigente / lo menciona como
-      [nueva solicitud / renovación / modificación], que no es el tipo de trámite
-      que le corresponde]. Deben enviar acta refrendada.
+      El Acta de Asamblea no categoriza correctamente el trámite del socio [N]: [no
+      aclara que se trata de una Modificación de subsidio vigente / lo menciona como
+      [nueva solicitud / renovación / modificación] y el trámite que le corresponde es
+      otro]. Deben enviar el acta refrendada.
     nota: >
       **Ampliado con analista el 09/12/2026.** Se agregó la columna
       `menciona_nueva` y el cruce contra el documento SIGB: el tipo que menciona
@@ -468,9 +484,9 @@ controles:
       quitar ni agregar renglones. Si la cantidad de socios excede los 11 renglones,
       deben completar otro formulario adicional.
     observacion: >
-      El Formulario F20 presenta alteraciones en su estructura original de 11
-      renglones. Deben usar el formulario oficial sin modificaciones y, si los
-      socios exceden los 11 renglones, completar un formulario adicional.
+      El Formulario F20 presenta alteraciones respecto del formulario oficial de 11
+      renglones. Deben usar el formulario oficial sin modificaciones y, si los socios
+      solicitantes exceden los 11 renglones, completar otro formulario adicional.
 
   - id: C13
     nombre: Datos institucionales y de autoridades en el F20
@@ -490,8 +506,9 @@ controles:
       cantidad de viviendas, régimen, sistema, Nº PMV y fecha de vigencia del
       Certificado de Regularidad. Datos y firmas de autoridades al pie.
     observacion: >
-      El Formulario F20 está incompleto. Deben completar los datos institucionales y
-      las firmas de Presidente y Secretario al pie del formulario.
+      El Formulario F20 está incompleto: falta [dato]. Deben completar los datos
+      institucionales de la cooperativa y las firmas del Presidente y del Secretario
+      al pie, y reenviar el formulario.
     nota: >
       Validado: régimen, sistema, PMV y vigencia del Certificado se controlan
       siempre, pese a figurar como "no imprescindibles" en el relevamiento.
@@ -514,8 +531,8 @@ controles:
       a su renglón. Si falta una firma se observa a ese socio y deben reenviar el
       F20 firmado.
     observacion: >
-      Falta la firma del socio [N] en el Formulario F20. Deben reenviar el
-      formulario con la firma del socio solicitante.
+      Falta la firma del socio [N] en el Formulario F20. Deben reenviar el formulario
+      con la firma de ese socio solicitante junto a su renglón.
 
   - id: C15
     nombre: Correspondencia Acta / F20 / documentación recibida
@@ -557,10 +574,12 @@ controles:
       cooperativa es de propietarios y no hay Cuadro, esa parte no se
       evalúa: no se observa por un documento que no corresponde o no está.
     observacion: >
-      No coinciden los socios solicitantes: el socio [N] figura en [documento] y no
-      en [documento]. En el Formulario F20 deben declararse únicamente los socios
-      que solicitan el subsidio, y deben ser los mismos que aprueba el Acta y los
-      que envían documentación.
+      No coinciden los socios solicitantes: [el socio [N] figura en [documento] y no
+      figura en [documento] / el socio [N] solicita el subsidio y no figura como socio
+      activo en [el Cuadro de División de Cuotas / el padrón social]]. En el
+      Formulario F20 deben declararse únicamente los socios que solicitan el subsidio,
+      y deben ser los mismos que aprueba el Acta de Asamblea y que envían
+      documentación.
     nota: >
       **Ampliado con analista el 11/12/2026**: los solicitantes del Acta y
       del F20 deben coincidir estrictamente entre sí —eso ya estaba— y
@@ -597,8 +616,9 @@ controles:
       Tampoco deben modificar el formato del template que descargan: si lo
       modifican, se observa.
     observacion: >
-      El Cuadro de División de Cuotas debe enviarse en el formato original del
-      template, en archivo Excel (.xlsx), sin modificaciones.
+      El Cuadro de División de Cuotas no cumple el formato exigido [no está en archivo
+      Excel .xlsx / fue modificado respecto del formato original]. Deben enviarlo en
+      el formato original del template, en archivo Excel (.xlsx) y sin modificaciones.
 
   - id: C17
     nombre: Los porcentajes de distribución suman 100%
@@ -618,8 +638,8 @@ controles:
       La columna "% de Distribución de la cuota" debe sumar 100%. Se tolera una
       desviación por redondeo de decimales siempre que no sea mayor al 0,5%.
     observacion: >
-      La columna de % de Distribución del Cuadro de División de Cuotas no suma 100%.
-      Deben corregir la distribución y reenviar el archivo.
+      La columna «% de Distribución de la cuota» del Cuadro de División de Cuotas no
+      suma 100%. Deben corregir la distribución y reenviar el Cuadro.
     nota: >
       Corregido en validación: la tolerancia es 0,5%, no 1%. El Cuadro de P14
       suma 99,96% (desviación 0,04%) y se tolera.
@@ -654,11 +674,11 @@ controles:
       Cuotas debe coincidir exactamente con la cantidad total de unidades
       registrados en GAPEV».
     observacion: >
-      El Cuadro de División de Cuotas no coincide con el padrón social
-      registrado: [lista [N] unidades y el padrón registra [M] socios
-      activos / el socio [N] figura en el Cuadro y no en el padrón / el
-      socio [N] figura en el padrón y no en el Cuadro]. Deben incluir a
-      todos los socios de la cooperativa, soliciten o no subsidio.
+      El Cuadro de División de Cuotas no coincide con el padrón social: [el Cuadro
+      lista [N] unidades y el padrón registra [M] socios activos / el socio [N] figura
+      en el Cuadro y no en el padrón / el socio [N] figura en el padrón y no en el
+      Cuadro]. Deben incluir en el Cuadro a todos los socios activos de la
+      cooperativa, soliciten o no el subsidio.
     nota: >
       **Precisado con analista el 11/12/2026.** El criterio decía
       «unidades del padrón de GAPEV» y apuntaba a `gapev.padron`, que es
@@ -698,8 +718,9 @@ controles:
       (`sigb.cuota_prestamo`), en UR como la «Cuota total» del Cuadro
       (`cuadro.encabezado.cuota_total`).
     observacion: >
-      La Cuota Total declarada en el Cuadro de División de Cuotas no coincide con el
-      valor registrado para la cooperativa.
+      La Cuota total del Cuadro de División de Cuotas no coincide con [la cuota
+      registrada para la cooperativa / la suma de la columna «Cuota resultante»].
+      Deben corregirla y reenviar el Cuadro.
     nota: >
       Validado: a diferencia de C17, acá no hay margen por redondeo.
 
@@ -727,8 +748,8 @@ controles:
       Listado actualizado de la relación unidad/socio. Se exige únicamente a
       cooperativas de propietarios a las que nunca se les estudió subsidio.
     observacion: >
-      Deben presentar la planilla casa-socio con el detalle actualizado de la
-      relación entre unidades y socios.
+      Deben presentar la planilla casa-socio, actualizada, con la relación entre cada
+      unidad y su socio.
     nota: >
       Validado: si la cooperativa se estudia por primera vez el analista lo sabe de
       antemano, porque es quien arma el paquete.
@@ -751,8 +772,9 @@ controles:
       respecto de la versión anterior se observa. Es el equivalente de S12 para los
       recaudos de la cooperativa.
     observacion: >
-      La documentación reenviada presenta modificaciones que no corresponden a la
-      observación realizada.
+      La documentación reenviada de la cooperativa presenta modificaciones que no
+      corresponden a la observación realizada: [documento] fue modificado en
+      [detalle]. Deben reenviarla modificando únicamente lo observado.
     nota: >
       Agregado tras la corrida sobre P14: la cooperativa sustituyó el Acta de
       Asamblea por una nueva que nadie había observado, y ningún control del nivel
@@ -780,8 +802,10 @@ controles:
       documento debe llevar timbre profesional adherido. Se registra además el papel
       notarial, el lugar y la fecha de expedición.
     observacion: >
-      El Certificado Notarial presentado no cumple las formalidades: debe estar
-      expedido por Escribano Público con su matrícula y llevar timbre profesional
+      El Certificado Notarial de Autoridades no cumple las formalidades exigidas: [no
+      consta el nombre del Escribano Público / no consta su número de matrícula / no
+      lleva el timbre profesional adherido]. Deben remitir un certificado expedido por
+      Escribano Público, con su número de matrícula y con el timbre profesional
       adherido.
 
   - id: C23
@@ -805,8 +829,8 @@ controles:
       coincidir con la cooperativa del paquete. Se registran además el número de
       registro de personas jurídicas, el RUT y el domicilio legal.
     observacion: >
-      El Certificado Notarial presentado corresponde a otra cooperativa. Deben
-      remitir el certificado de la cooperativa solicitante.
+      El Certificado Notarial de Autoridades presentado corresponde a otra
+      cooperativa. Deben remitir el certificado de la cooperativa solicitante.
 
   - id: C24
     nombre: Autoridades que acredita el Certificado Notarial
@@ -830,8 +854,9 @@ controles:
       rol, indicando desde cuándo están en ejercicio. Debe permitir identificar al
       menos Presidente y Secretario, que son quienes firman.
     observacion: >
-      El Certificado Notarial no detalla las autoridades con nombre, cédula y cargo.
-      Deben remitir un certificado que las identifique.
+      El Certificado Notarial de Autoridades no detalla las autoridades con nombre,
+      cédula de identidad y cargo. Deben remitir un certificado que las identifique e
+      indique desde cuándo están en ejercicio, al menos para Presidente y Secretario.
 
   - id: C25
     nombre: Vigencia del poder que acredita el Certificado Notarial
@@ -856,9 +881,9 @@ controles:
       Si sólo declara continuidad a la fecha de expedición, sin fin de ejercicio, se
       registra así: acredita hasta esa fecha y no más allá.
     observacion: >
-      El Certificado Notarial no permite establecer la vigencia del mandato: [falta
-      la fecha de expedición / el período de ejercicio que declara ya venció].
-      Deben remitir un certificado vigente a la fecha de la solicitud.
+      El Certificado Notarial de Autoridades no permite establecer la vigencia del
+      mandato: [no consta la fecha de expedición / el período de ejercicio que declara
+      ya venció]. Deben remitir un certificado vigente a la fecha de la solicitud.
     nota: >
       **Zanjado el 09/12 a favor del criterio**, que es el que el evaluador ya
       venía aplicando. Un certificado que sólo declara continuidad a la fecha de
@@ -901,8 +926,9 @@ controles:
       determinar a quién pertenece un archivo, no se adivina: queda sin ubicar y se
       deriva al analista.
     observacion: >
-      No se pudo determinar a qué socio corresponde el documento [X]. Deben reenviar
-      la documentación identificando claramente a cada socio.
+      No se pudo determinar a qué socio corresponde el documento [documento]. Deben
+      reenviar la documentación identificando claramente a qué socio corresponde cada
+      documento.
     nota: >
       Corregido tras la corrida sobre P14: antes observaba cada archivo mal
       archivado. Ahora el archivo se reubica solo; el control se activa únicamente
@@ -934,8 +960,8 @@ controles:
       archivos deben estar completos y sin recortes. No se aceptan tickets de Abitab
       o Red Pagos ni capturas de pantalla de transferencias bancarias.
     observacion: >
-      El documento [X] resulta ilegible o se encuentra incompleto. Deben reenviarlo
-      completo y legible.
+      El documento [documento] del socio [N] [es ilegible / está incompleto / está
+      recortado]. Deben reenviarlo completo y legible.
     nota: >
       Se evalúa con el índice de confiabilidad de extracción: por debajo del umbral
       se deriva a revisión del analista en lugar de observar.
@@ -970,8 +996,8 @@ controles:
       al menos 3 meses desde el otorgamiento del subsidio vigente o de la última
       modificación.
     observacion: >
-      El socio [N] solicita Modificación sin haber transcurrido 3 meses desde el
-      otorgamiento del subsidio vigente.
+      El socio [N] solicita una Modificación de subsidio y no han transcurrido 3 meses
+      desde el otorgamiento del subsidio vigente o de su última modificación.
 
   - id: S04
     nombre: Datos del Formulario F21
@@ -994,8 +1020,9 @@ controles:
       departamento, la fecha y el motivo de la declaración no se observan: si
       faltan, el encabezado igual cumple.
     observacion: >
-      El Formulario F21 está incompleto en sus datos de encabezado. Deben completar
-      [el nombre de la cooperativa / el número de socio].
+      El Formulario F21 del socio [N] está incompleto en su encabezado: falta [el
+      nombre de la cooperativa / el número de socio]. Deben completarlo y reenviar el
+      formulario.
     nota: >
       **Validado con analista el 11/12/2026**: un F21 con el nombre de la
       cooperativa y el número de socio en blanco se observa. Son los dos
@@ -1035,8 +1062,9 @@ controles:
       formateada como el diccionario la declara para que el cruce contra el F21 sea
       comparable.
     observacion: >
-      El Formulario F21 no declara la totalidad de los integrantes registrados en el
-      padrón social. Deben incluirlos a todos o actualizar el padrón ante el MVOT.
+      El Formulario F21 del socio [N] no declara a [Nombre], que figura en el padrón
+      social. Deben declarar a todos los integrantes del hogar, tengan o no ingresos,
+      o actualizar el padrón social ante el MVOT.
     nota: >
       **Resuelto con analista el 09/12/2026.** S05 y S10 hacen el mismo cruce
       —S05 en un solo sentido— y tenían efectos distintos (ver RIESGOS
@@ -1063,8 +1091,10 @@ controles:
       asignación — se declaran bajo el adulto responsable, nunca bajo la cédula del
       menor.
     observacion: >
-      Enviar nuevamente la declaración F21. Detallar cada ingreso percibido en
-      renglón diferente, bajo la cédula del adulto que lo percibe.
+      El Formulario F21 del socio [N] no detalla los ingresos en la forma exigida.
+      Deben reenviarlo con cada ingreso en un renglón separado, bajo la cédula del
+      adulto que lo percibe; los ingresos de un menor se declaran bajo el adulto
+      responsable.
 
   - id: S07
     nombre: Rubros de egresos obligatorios
@@ -1084,8 +1114,9 @@ controles:
       incluida en los gastos comunes de la cooperativa, el casillero queda vacío y
       se marca GG.CC. UTE no admite ese tratamiento: se completa siempre.
     observacion: >
-      El Formulario F21 no completa el rubro [X] en el cuadro de gastos mensuales,
-      que es obligatorio.
+      El Formulario F21 del socio [N] no completa el rubro [rubro] del cuadro de
+      gastos mensuales, que es obligatorio. Deben completarlo y reenviar el
+      formulario.
     nota: >
       Validado: la excepción de gastos comunes aplica sólo a OSE, no a UTE.
 
@@ -1116,9 +1147,10 @@ controles:
       Nominales del núcleo. Pueden ser iguales o menores. La comparación es contra
       nominales, no líquidos.
     observacion: >
-      Enviar nuevamente la declaración F21, los Egresos no pueden superar la
-      totalidad de los ingresos nominales. Detallar cada ingreso percibido en
-      renglón diferente.
+      En el Formulario F21 del socio [N], los egresos mensuales superan los ingresos
+      nominales del núcleo familiar. Deben reenviar el formulario con cada ingreso
+      percibido en un renglón separado; los egresos no pueden superar la totalidad de
+      los ingresos nominales.
 
   - id: S09
     nombre: Firmas del F21
@@ -1147,11 +1179,12 @@ controles:
       cooperativa debe regularizar el padrón. Esto se mira sólo en los
       socios que solicitan subsidio, no en todo el padrón de GAPEV.
     observacion: >
-      [El Formulario F21 debe estar firmado por el socio titular, que es
-      quien figura como Jefe del núcleo en el padrón social, y por
-      Presidente y Secretario de la cooperativa. / El padrón social del
-      socio [N] no registra a ningún integrante como Jefe del núcleo.
-      Deben regularizar el padrón ante el MVOT.]
+      [El Formulario F21 del socio [N] no está firmado por el socio
+      titular, que es quien figura como Jefe del núcleo en el padrón
+      social, o le falta la firma del Presidente o del Secretario de la
+      cooperativa. Deben reenviarlo con las tres firmas. / El padrón
+      social del socio [N] no registra a ningún integrante como Jefe del
+      núcleo. Deben regularizar el padrón ante el MVOT.]
     nota: >
       **Corregido con analista el 11/12/2026.** El titular que debe firmar
       es el Jefe según GAPEV. El dato se estaba tomando de la columna
@@ -1203,11 +1236,14 @@ controles:
       es por sí sola una diferencia de padrón; la diferencia es una cédula que está
       en uno y no en el otro, o un dato que los dos traen y no coincide.
     observacion: >
-      Diferencia de padrón social, deben quitar/agregar a [Nombre] del núcleo
-      familiar, se aconseja comunicarse con el MVOT e informar que se encuentran
-      solicitando subsidio. Recuerden que los formularios F21 son declaraciones
-      juradas: en caso de FALSEDAD aplica lo dispuesto por los arts. 237 y 239 del
-      Código Penal.
+      El núcleo familiar del socio [N] no coincide con el padrón social: [el
+      Formulario F21 declara a [Nombre], que no figura en el padrón / el padrón
+      registra a [Nombre], que no figura en el Formulario F21]. Deben corregir el F21
+      o actualizar el padrón ante el MVOT; se aconseja comunicarse con el MVOT e
+      informar que están solicitando el subsidio. Si presentan el comprobante del
+      trámite de actualización, tienen plazo hasta el último día hábil del mes. Se
+      recuerda que el Formulario F21 es una declaración jurada y que su falsedad queda
+      comprendida en los artículos 237 y 239 del Código Penal.
     nota: >
       **Precisado con analista el 09/12/2026**: un F21 que declara el núcleo sólo
       con cédulas, sin nombres ni vínculo, es lo que la analista corrobora en
@@ -1245,9 +1281,9 @@ controles:
       un integrante más en la vivienda. La salida correcta es actualizar el padrón
       social con el nuevo integrante y enviar comprobante.
     observacion: >
-      El Formulario F21 reenviado retira a [Nombre], declarado en la presentación
-      anterior. No corresponde quitarlo: deben actualizar el padrón social ante el
-      MVOT y remitir el comprobante del trámite.
+      El Formulario F21 reenviado del socio [N] retira a [Nombre], declarado en la
+      presentación anterior. No corresponde quitarlo: deben actualizar el padrón
+      social ante el MVOT y remitir el comprobante del trámite.
     nota: >
       Requiere el histórico del dato extraído, no del archivo.
 
@@ -1273,8 +1309,9 @@ controles:
       modificado aquello que fue observado. Cualquier otro cambio respecto de la
       versión anterior se observa.
     observacion: >
-      El documento reenviado presenta modificaciones que no corresponden a la
-      observación realizada.
+      El documento [documento] reenviado por el socio [N] presenta modificaciones que
+      no corresponden a la observación realizada: [detalle]. Deben reenviarlo
+      modificando únicamente lo observado.
     nota: >
       Se evalúa contra los datos extraídos guardados en la ficha, no contra el
       archivo anterior, que puede haber sido reemplazado.
@@ -1307,7 +1344,7 @@ controles:
       el socio tiene 10 días para tramitar la cédula.
     observacion: >
       Falta la cédula de identidad de [Nombre], declarado como integrante del núcleo
-      familiar. Cuentan con 10 días para presentarla.
+      familiar del socio [N]. Cuentan con 10 días para presentarla.
     nota: >
       **Validado con analista el 09/12/2026**: el plazo de 10 días para la
       cédula faltante queda en la observación, como está.
@@ -1335,8 +1372,8 @@ controles:
       La cédula debe estar vigente a la fecha de la solicitud. Vencida, debe
       adjuntarse la nueva o el comprobante de fecha y hora reservada para renovarla.
     observacion: >
-      La cédula de [Nombre] se encuentra vencida. Deben adjuntar la nueva o el
-      comprobante de la fecha y hora reservada para su renovación.
+      La cédula de identidad de [Nombre] se encuentra vencida. Deben presentar la
+      cédula nueva o el comprobante de la fecha y hora reservadas para renovarla.
 
   - id: S15
     nombre: Caras de la cédula según tipo
@@ -1360,9 +1397,10 @@ controles:
       anverso y reverso para ver la fecha de vencimiento. La foto debe tener calidad
       suficiente para distinguirlo; si no se distingue, se observa.
     observacion: >
-      La cédula de [Nombre] no presenta chip y no se visualiza el ñandú que habilita
-      la excepción para quienes la tramitaron siendo menores. Deben remitir la
-      cédula vigente, o el reverso que permita verificarlo.
+      La cédula de identidad de [Nombre] no tiene chip y no se distingue la figura de
+      un ñandú debajo de la foto, que es la excepción para quienes la tramitaron
+      siendo menores. Deben presentar la cédula vigente o su reverso, de modo que
+      pueda verificarse.
     nota: >
       Corregido con analista (30/11) sobre la salida de P1: las cédulas
       nuevas siempre tienen chip. La excepción del ñandú no figuraba en el
@@ -1387,9 +1425,9 @@ controles:
       Debe presentarse respaldo de BPS para todos los integrantes mayores de 18
       años. La edad se toma a la fecha de la solicitud.
     observacion: >
-      Solicitamos negativo de BPS para las personas mayores de 18 años (ej. C.I.
-      _______).
-
+      Falta el respaldo de BPS de [Nombre], mayor de 18 años. Deben
+      presentar su Historia Laboral de BPS si tiene o tuvo actividad, o su
+      Negativo de Actividad si no la tiene.
   - id: S17
     nombre: Historia Laboral Nominada completa
     documento: bps_hln
@@ -1427,10 +1465,10 @@ controles:
       trabajadores rurales los aportes no figuran mes a mes, y se acepta un faltante
       de los últimos dos meses.
     observacion: >
-      La Historia Laboral presentada está incompleta. Deben enviar las hojas que
-      cubren el último año contado desde la fecha de la solicitud, hasta el mes
-      anterior a ella, y la última hoja de resumen donde figuran los vínculos
-      funcionales. No es necesario enviar el historial completo.
+      La Historia Laboral de BPS de [Nombre] está incompleta. Deben presentar las
+      hojas que cubren el último año contado desde la fecha de la solicitud, hasta el
+      mes anterior a ella, y la última hoja, de resumen, donde figuran los vínculos
+      funcionales. No es necesario presentar el historial completo.
     nota: >
       Corregido con analista (30/11): el período de revisión es el último año desde
       la fecha de solicitud, no el historial completo. La excepción rural pasó de
@@ -1483,9 +1521,9 @@ controles:
       amparo, y no los recibos ni una actualización del F21. Con Liquidación
       Presuntiva no se piden recibos (S23, S31).
     observacion: >
-      El Negativo de BPS de [Nombre] [no corresponde al mes de la solicitud /
-      registra actividad]. Deben presentar [un Negativo de Actividad emitido en el
-      mes de la solicitud / la Historia Laboral de [Nombre]].
+      El Negativo de Actividad de BPS de [Nombre] [no corresponde al mes de la
+      solicitud / registra actividad]. Deben presentar [un Negativo de Actividad
+      emitido en el mes de la solicitud / la Historia Laboral de BPS de [Nombre]].
     nota: >
       **Corregido con analista el 09/12/2026**, sobre un integrante en seguro de
       desempleo: el Negativo le figuraba con actividad porque cobra de BPS, y la
@@ -1524,9 +1562,9 @@ controles:
       HLN y la persona no está activa en otro empleo: ahí se solicita el Negativo de
       Actividad.
     observacion: >
-      La Consulta de Actividad de [Nombre] no registra fecha de egreso de [empresa].
-      Deben presentar documentación que acredite que ya no trabaja allí, o la
-      Consulta actualizada con la fecha de egreso.
+      La Consulta de Actividad de BPS de [Nombre] no registra la fecha de egreso de
+      [empresa]. Deben presentar documentación que acredite que esa persona ya no
+      trabaja allí, o la Consulta de Actividad actualizada con la fecha de egreso.
     nota: >
       Corregido con analista (30/11): antes quedaba a criterio del analista. Ahora
       la falta de fecha de egreso en la Consulta genera observación.
@@ -1551,9 +1589,9 @@ controles:
       importes contra los recibos se hace sobre los 3 o 6 meses que los recibos
       cubren, y ahí se calcula el promedio de ingresos.
     observacion: >
-      La Historia Laboral de [Nombre] registra actividad no declarada en el
-      Formulario F21. Deben actualizar la declaración y presentar los recibos
-      correspondientes.
+      La Historia Laboral de BPS de [Nombre] registra actividad en [empresa] que no
+      está declarada en el Formulario F21. Deben actualizar la declaración y presentar
+      los recibos correspondientes.
 
   - id: S21
     nombre: Importes de la HLN contra los recibos
@@ -1576,9 +1614,9 @@ controles:
       del analista. La actividad se valida por número de RUC, no por el nombre del
       recibo.
     observacion: >
-      El importe registrado en la Historia Laboral de [Nombre] correspondiente a
-      [mes] supera el nominal del recibo presentado. Deben enviar el recibo
-      complementario de ese mes.
+      El importe de [mes] registrado en la Historia Laboral de BPS de [Nombre] supera
+      el nominal del recibo presentado. Deben enviar el recibo de ese mes, o su
+      complemento.
 
   - id: S22
     nombre: Certificado de Contador exigible por situación en BPS
@@ -1619,12 +1657,13 @@ controles:
       su cuenta.
     observacion: >
       [Nombre] figura con [empresa abierta / calidad de socio en la
-      Historia Laboral / un ingreso como unipersonal o monotributista en
-      el Formulario F21]. Debe presentar Certificado de Contador Público
-      con timbre profesional, que mencione el número de afiliado a la
-      CJPPU y certifique los ingresos del último trimestre. [La
-      Declaración Jurada de Ingresos Informales presentada no corresponde
-      a ese ingreso y no lo sustituye.]
+      Historia Laboral de BPS / un ingreso como empresa unipersonal o
+      monotributista en el Formulario F21]. Deben presentar su Certificado
+      de Contador Público, con timbre profesional, que mencione el número
+      de afiliado a la CJPPU y certifique los ingresos del último
+      trimestre. [La Declaración Jurada de Ingresos Informales presentada
+      no corresponde a ese ingreso y no sustituye al Certificado de
+      Contador Público.]
     nota: >
       **Reordenado con el dueño y la analista el 11/12/2026.** S22 y S26
       pedían el mismo certificado con dos textos: en una corrida sobre P6
@@ -1740,9 +1779,9 @@ controles:
       ya cubre otro documento, dichos arriba: Presuntiva, Certificado de
       Contador y Declaración Jurada.
     observacion: >
-      Faltan los comprobantes de [concepto del ingreso] de [meses] correspondientes
-      a [Nombre]. Deben presentar los últimos [3/6] comprobantes de meses
-      completos, contados desde la fecha de la solicitud.
+      Faltan los comprobantes de [concepto del ingreso] de [Nombre] correspondientes a
+      [meses]. Deben presentar los últimos [3 / 6] comprobantes de meses completos,
+      contados desde la fecha de la solicitud.
     nota: >
       **Ampliado con analista el 10/12/2026**: los comprobantes se exigen por cada
       ingreso declarado en el F21, no sólo por integrante. Salió de un socio cuyo
@@ -1816,8 +1855,10 @@ controles:
       los recibos de la industria de la construcción no traen descuento de BPS. Su
       ausencia no invalida el comprobante.
     observacion: >
-      El comprobante presentado para [Nombre] no es un recibo de sueldo válido. No
-      se aceptan tickets de Abitab o Redpagos ni capturas de transferencias.
+      El comprobante de ingresos presentado para [Nombre] no es un recibo de sueldo
+      válido [es un ticket de Abitab o Redpagos / es una captura de pantalla de una
+      transferencia / no discrimina sueldo básico, partidas habituales y descuentos
+      legales]. Deben presentar el recibo de sueldo correspondiente.
 
   - id: S25
     nombre: Meses no computables en los recibos
@@ -1840,9 +1881,9 @@ controles:
       promedia; si es el único, se solicita carta de RRHH o contrato con el sueldo a
       percibir.
     observacion: >
-      Uno de los recibos presentados corresponde a un mes con licencia o aguinaldo,
-      que no se computa. Deben presentar un recibo adicional de mes completo
-      trabajado.
+      El recibo de [mes] presentado para [Nombre] corresponde a un mes con [licencia /
+      aguinaldo / salario vacacional], que no se computa. Deben presentar un recibo
+      adicional de un mes completo trabajado.
 
   - id: S26
     nombre: Certificado de Contador Público
@@ -1871,9 +1912,11 @@ controles:
       dividendos. Excepción: si aún no se cumplieron tres meses desde que
       obtuvo ese ingreso, se acepta el período que haya.
     observacion: >
-      El Certificado de Contador presentado no cumple los requisitos. Debe contar
-      con timbre profesional visible, mencionar el número de afiliado CJPPU y
-      certificar los ingresos del último trimestre.
+      El Certificado de Contador Público presentado por [Nombre] no cumple los
+      requisitos: [no está expedido por Contador Público / no tiene el timbre
+      profesional visible / no menciona el número de afiliado a la CJPPU / no
+      certifica los ingresos del último trimestre]. Deben presentar un certificado que
+      cumpla esos requisitos.
     nota: >
       **Reordenado el 11/12/2026**: este control dejó de observar que el
       certificado falte. Eso es de S22; acá se juzga el documento
@@ -1942,11 +1985,12 @@ controles:
       S22, con un solo texto que dice las dos cosas. Este control queda
       `no_exigible` para ese ingreso.
     observacion: >
-      [Se declaran ingresos informales en el Formulario F21 sin adjuntar la
-      declaración jurada firmada por quien percibe el ingreso, con su relación de
-      parentesco con el socio titular. / La declaración jurada de ingresos
-      informales de [Nombre] no coincide con lo declarado en el Formulario F21:
-      [monto / concepto / el F21 no declara ese ingreso].]
+      [Se declaran ingresos informales en el Formulario F21 del socio [N] y falta la
+      Declaración Jurada de Ingresos Informales, firmada por quien percibe el ingreso
+      e indicando su parentesco con el socio titular. / La Declaración Jurada de
+      Ingresos Informales de [Nombre] no coincide con el Formulario F21: [el monto /
+      el concepto / el F21 no declara ese ingreso]. Deben corregir la declaración o el
+      formulario.]
     nota: >
       **Resuelto con analista el 11/12/2026.** Un socio mandó una DJ de
       informales por un ingreso que el F21 y la HLN muestran como
@@ -1996,7 +2040,8 @@ controles:
       factura es el que ya define el diccionario en
       `servicios.facturas.mes`.
     observacion: >
-      Faltan los recibos de [servicio] de los últimos 3 meses.
+      Faltan las facturas de [servicio] correspondientes a [meses]. Deben presentar
+      las facturas de los 3 meses anteriores al mes de la solicitud.
     nota: >
       **Precisado con analista el 11/12/2026.** Sobre un socio con
       solicitud del 18/11 que presentó UTE y OSE de julio, agosto y
@@ -2032,9 +2077,10 @@ controles:
       La exigencia vale únicamente para UTE y OSE. ANTEL y telefonía móvil no se
       observan por titularidad.
     observacion: >
-      El servicio de [servicio] figura a nombre de una persona que no integra el
-      núcleo familiar. Deben gestionar el cambio de titularidad o acreditar que
-      dicha persona reside en otro domicilio.
+      La factura de [servicio] figura a nombre de una persona que no integra el núcleo
+      familiar. Deben gestionar el cambio de titularidad, o acreditar que esa persona
+      no vive en la vivienda, con un contrato de otro servicio a su nombre o un
+      contrato de arrendamiento.
     nota: >
       **Precisado con analista el 09/12/2026**: que el titular integre el núcleo
       se exige sólo en UTE y OSE; una factura de ANTEL o de telefonía móvil a
@@ -2078,8 +2124,8 @@ controles:
       la función 7.26 (Posición por Garantía) y tolera hasta 3 cuotas impagas
       consecutivas, o que aún se visualice el beneficio de buen pagador.
     observacion: >
-      El socio [N] registra más de 3 cuotas vencidas impagas consecutivas. Debe
-      regularizar su situación antes de poder otorgarse el subsidio.
+      El socio [N] no se encuentra al día con el pago de las cuotas. Debe
+      regularizar su situación para que pueda otorgarse el subsidio.
     nota: >
       **Corregido con analista el 09/12/2026.** Se eliminó la excepción por
       convenio de pago: el criterio decía «se observa, salvo que mantenga
@@ -2161,9 +2207,9 @@ controles:
       se observa. Un vínculo VF 25 sin fechas, sin aporte que lo sitúe y sin
       ninguna otra señal NO se observa: va a revisión humana.
     observacion: >
-      [Nombre] se encuentra amparado por el Seguro por Desempleo. Deben presentar
-      la Liquidación Presuntiva emitida por BPS. El comprobante de pago del
-      subsidio no la sustituye.
+      [Nombre] se encuentra amparado por el seguro por desempleo. Deben presentar su
+      Liquidación Presuntiva emitida por BPS; el comprobante de pago del subsidio no
+      la sustituye.
     nota: >
       Falta detectada el 08/12/2026 sobre el socio 5 de P11. El
       relevamiento la exige dos veces —«Para Seguro por Desempleo se exige la

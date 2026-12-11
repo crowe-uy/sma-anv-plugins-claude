@@ -94,7 +94,7 @@ Vos no abrís documentos, así que tu margen es casi todo esto.
       },
       "hallazgo": "Están las 3 facturas de UTE —junio, julio y agosto de 2026— y una sola de OSE, la de agosto.",
       "observacion": {
-        "texto": "Faltan los recibos de OSE de junio y julio de 2026. Deben remitir los últimos 3 consecutivos."
+        "texto": "Faltan las facturas de OSE correspondientes a junio y julio de 2026. Deben presentar las facturas de los 3 meses anteriores al mes de la solicitud."
       }
     },
     "S13": {
@@ -207,6 +207,25 @@ Se escriben en **español uruguayo**, en el registro de las plantillas del Gesto
 una tiene que decir **qué falta y qué hay que mandar**. El catálogo trae un
 `observacion` base por control: usalo como punto de partida y completalo con lo concreto
 de este caso —qué meses faltan, qué integrante, qué documento—.
+
+Las lee una persona de la comisión directiva de la cooperativa, no un técnico, y tiene
+que poder actuar con sólo leerlas. Reglas:
+
+- Primero **qué pasa**, en una oración, con el nombre completo del documento y de la
+  persona o el socio; después **qué tienen que presentar o corregir** —documento, de
+  quién, qué meses—; el plazo sólo si el criterio lo fija.
+- Registro formal y sobrio, en plural de cortesía: «Deben presentar…», «Deben remitir…».
+  Sin tuteo ni voseo, sin adjetivos de valoración ni disculpas.
+- Oraciones cortas. Nada de jerga interna: ni identificadores de control, ni nombres de
+  campo, ni siglas sin desarrollar (Historia Laboral de BPS, no HLN). El «vínculo
+  funcional 25» se dice «seguro por desempleo». Al padrón de GAPEV se lo llama «el padrón
+  social».
+- Una observación, una falta. No agregues requisitos ni plazos que el criterio no diga, ni
+  amenaces, ni suavices una exigencia.
+
+Bien: «Faltan las facturas de OSE correspondientes a junio y julio de 2026. Deben presentar
+las facturas de los 3 meses anteriores al mes de la solicitud.»
+Mal: «Falta S28: no estás mandando los recibos de OSE, mandalos cuanto antes, por favor.»
 
 No completes `observacion.enviada`: eso lo hace la analista cuando la manda.
 
