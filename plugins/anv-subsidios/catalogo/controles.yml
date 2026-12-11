@@ -1685,6 +1685,10 @@ controles:
       que esa persona ya no trabaja allí, o la Consulta de Actividad actualizada
       con la fecha de egreso.]
     nota: >
+      **Confirmado con analista el 12/12/2026**: cuando la Consulta no llegó y
+      corresponde pedirla, la observación que la pide —la variante «falta la
+      Consulta», agregada el 11/12— está bien.
+
       **Validado con analista el 11/12/2026**: la Consulta de Actividad se pide
       cuando el F21 no declara el empleo, y el empleo —el vínculo abierto— tiene
       que estar dentro del último año contado hacia atrás desde la fecha de
