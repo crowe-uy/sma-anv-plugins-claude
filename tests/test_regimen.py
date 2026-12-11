@@ -45,7 +45,9 @@ def test_dos_f20_que_no_coinciden_no_deciden(herramienta) -> None:
 def test_preevaluar_no_marca_no_aplica_sin_regimen(herramienta) -> None:
     pre, val = herramienta("preevaluar"), herramienta("validar")
     veredictos, _campos, _quedan = pre.resolver(_cabezal(), val)
-    descartados = [c for c, v in veredictos.items() if v["estado"] == "no_aplica"]
+    # Los retirados (C01, C02) se descartan siempre: no dependen del régimen.
+    retirados = {c for c, cat in val.CATALOGO.items() if cat.get("estado") == "retirado"}
+    descartados = [c for c, v in veredictos.items() if v["estado"] == "no_aplica" and c not in retirados]
     assert not descartados, descartados
     veredictos, _campos, _quedan = pre.resolver(_cabezal(f20=["usuarios"]), val)
     assert veredictos["C20"]["estado"] == "no_aplica"

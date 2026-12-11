@@ -281,6 +281,10 @@ def aplica_a_la_ficha(cat, ficha):
     vez, asi que en una cooperativa de propietarios C16-C19 no se evaluan, no se
     incumplen. Tenerla escrita dos veces es tenerla distinta.
     """
+    # Un control retirado no le aplica a nadie: quedó en el catálogo sólo porque
+    # las fichas viejas lo traen.
+    if cat.get("estado") == "retirado":
+        return False
     a = cat.get("aplica_a")
     if a in (None, "todas", "todos"):
         return True

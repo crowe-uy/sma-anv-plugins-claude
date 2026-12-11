@@ -51,14 +51,15 @@ def test_un_aviso_no_deja_la_ficha_sin_terminar(ep, catalogo, tmp_path) -> None:
 
 def test_un_cabezal_con_un_control_de_veinte_no_esta_completo(ep, catalogo, tmp_path) -> None:
     raiz = paquete(tmp_path, leidas=("cooperativa", "socio-99"))
-    solo_c01 = tuple(c for c in catalogo if c.startswith("C") and c != "C01")
+    # C03 y no C01: C01 y C02 están retirados y no cuentan como control aplicable.
+    solo_c01 = tuple(c for c in catalogo if c.startswith("C") and c != "C03")
     solo_s01 = tuple(c for c in catalogo if c.startswith("S") and c != "S01")
     terminado(raiz, catalogo, ficha(catalogo, "socio-99", sin=solo_s01))
     escribir(raiz / "db/cooperativa.json", ficha(catalogo, "cooperativa", sin=solo_c01), 2000)
     e = ep.estado(raiz)
     assert e["siguiente"] != COMPLETO
     assert e["socios"]["hechos"] == []
-    assert "C02" in e["siguiente"] and "S02" in e["siguiente"]
+    assert "C04" in e["siguiente"] and "S02" in e["siguiente"]
 
 
 def test_una_evaluacion_a_medias_manda_a_evaluar(ep, catalogo, tmp_path) -> None:

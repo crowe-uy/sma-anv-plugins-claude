@@ -107,6 +107,10 @@ def resolver(ficha, val, solo=None):
             continue
         base = {"efecto": cat.get("efecto"), "decide": cat.get("decide")}
 
+        if cat.get("estado") == "retirado":
+            veredictos[cid] = dict(base, estado="no_aplica", hallazgo=(
+                "No se evalúa: este control se retiró del análisis documental."))
+            continue
         if not val.aplica_a_la_ficha(cat, ficha):
             veredictos[cid] = dict(base, estado="no_aplica", hallazgo=(
                 f"No se evalúa: el catálogo lo exige a «{cat.get('aplica_a')}» y "

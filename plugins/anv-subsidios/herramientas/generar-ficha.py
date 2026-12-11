@@ -145,6 +145,7 @@ def cargar_controles(extendido: bool = False) -> dict:
         }
         if extendido:
             cat[c["id"]]["aplica_a"] = c.get("aplica_a")
+            cat[c["id"]]["retirado"] = c.get("estado") == "retirado"
             cat[c["id"]]["cede_a"] = [
                 {"control": x["control"], "falta": " ".join(str(x.get("falta", "")).split())}
                 for x in (c.get("cede_a") or [])

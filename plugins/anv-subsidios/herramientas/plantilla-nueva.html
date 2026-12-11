@@ -268,8 +268,12 @@ var PENDIENTES = ["observado", "revision_humana", "sin_evaluar", "pendiente_dato
 /* El catálogo puede haber crecido desde el análisis: un control que la ficha no
    trae se agrega como sin_evaluar (con su motivo) para que la analista lo vea. No
    se guarda mientras nadie lo resuelva. */
+/* Un control retirado del catálogo no se muestra ni se cuenta, aunque la ficha lo
+   traiga de un análisis anterior. */
+function retirado(id){ return !!(CAT[id] || {}).retirado; }
 function aplicaA(cat, f){
   var a = cat.aplica_a, id = f.identificacion || {};
+  if(cat.retirado) return false;
   if(!a || a === "todas" || a === "todos") return true;
   if(a === "usuarios") return id.regimen === "usuarios";
   if(a === "propietarios") return id.regimen === "propietarios";
@@ -290,7 +294,10 @@ function completarDelCatalogo(f){
 
 function itemsDe(f){
   var out = [];
-  Object.keys(f.controles || {}).forEach(function(id){ out.push({k: id, id: id, c: f.controles[id], doc: null}); });
+  Object.keys(f.controles || {}).forEach(function(id){
+    if(retirado(id)) return;
+    out.push({k: id, id: id, c: f.controles[id], doc: null});
+  });
   Object.keys(f.documentos || {}).forEach(function(t){
     var cs = f.documentos[t].controles || {};
     Object.keys(cs).forEach(function(id){
@@ -431,6 +438,7 @@ function aplicarVeredictoControl(c, id, conforme){
 function recalcular(f){
   var obs = 0, rev = 0, pend = 0, bajo = 0, min = 1;
   Object.keys(f.controles || {}).forEach(function(id){
+    if(retirado(id)) return;
     var c = f.controles[id], e = c.estado;
     if(e === "observado"){ if(!descartada(c)) obs++; }
     else if(e === "revision_humana" || e === "sin_evaluar") rev++;

@@ -17,6 +17,10 @@
 #                analista = admite juicio; la herramienta propone, no concluye
 #   alcance      skill = lo resuelve la herramienta
 #                previo = ya está resuelto antes del análisis documental
+#   estado       validado  = lo confirmó una analista
+#                a_validar = falta confirmarlo
+#                retirado  = dejó de hacerse: no se evalúa ni se muestra.
+#                            No se borra: las fichas viejas lo traen
 #   remedia_con  documento que subsana la observación de este control. Tiene
 #                que declarar `subsana` en documentos.yml: el documento que el
 #                control EXIGE no va acá (tests/test_catalogo.py lo verifica)
@@ -92,7 +96,7 @@ controles:
     efecto: rechaza
     decide: regla
     alcance: previo
-    estado: validado
+    estado: retirado
     # El dato es el correo, que vive en Outlook y no en el paquete. Sin esto el
     # visor no dibuja dónde cargarlo y el `pendiente_dato` que le corresponde no
     # valida. Lo encontró el evaluador en su primera corrida sobre un cabezal.
@@ -107,6 +111,12 @@ controles:
       oficialmente para la cooperativa. Deben reenviarla desde la casilla oficial de
       la Comisión Directiva.
     nota: >
+      **Retirado el 11/12/2026, por decisión de la analista y el dueño**: este
+      control deja de hacerse en el análisis documental. No se evalúa, no pide
+      el dato a la analista y no se muestra en el visor. Queda en el catálogo
+      porque las fichas ya analizadas lo traen y porque el número no se
+      reutiliza.
+
       Fuera del alcance de la herramienta: cuando se hace el análisis documental
       esto ya fue validado por el analista al armar el paquete.
 
@@ -121,7 +131,7 @@ controles:
     efecto: observa
     decide: regla
     alcance: previo
-    estado: validado
+    estado: retirado
     # Mismo caso que C01: lo que se juzga son los adjuntos del correo. `sistema`
     # es `otro` porque el dato no sale de GAPEV ni de SIGB: sale de mirar el mail.
     sistema: otro
@@ -134,6 +144,12 @@ controles:
     observacion: >
       La documentación debe enviarse como archivos adjuntos en formato PDF o imagen
       (JPG/PNG). No se aceptan enlaces a servicios de almacenamiento en la nube.
+    nota: >
+      **Retirado el 11/12/2026, por decisión de la analista y el dueño**: este
+      control deja de hacerse en el análisis documental. No se evalúa, no pide
+      el dato a la analista y no se muestra en el visor. Queda en el catálogo
+      porque las fichas ya analizadas lo traen y porque el número no se
+      reutiliza.
 
   - id: C03
     nombre: Certificado de Autoridades vigente
