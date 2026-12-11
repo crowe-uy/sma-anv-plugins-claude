@@ -35,7 +35,9 @@ El candado de `db/.sesion` se vence solo a los 25 minutos; si estás seguro de
 que la otra ya no existe, `--liberar`.
 
 - Si falta `db/paquete.json`, corré `preparar-paquete.py "<paquete>" --aplicar`.
-- Cargá la fecha de solicitud y el mes de carga si no están:
+- La fecha de solicitud, el mes de carga y el régimen salen de la planilla de SIGB que la
+  analista deja en la raíz del paquete: `preparar-paquete.py` los toma de ahí. Si no
+  vino, cargá la fecha y el mes a mano:
 
   ```bash
   python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar \
@@ -44,8 +46,9 @@ que la otra ya no existe, `--liberar`.
 
   Sin `--fecha-solicitud` el archivo la marca como supuesta, que es lo correcto cuando se
   dedujo del nombre de un escaneo y no del correo.
-- **El régimen no se lo preguntes al analista**: lo declara el F20 y lo lee el lector.
-  Preguntarlo invita a que diga uno y el documento diga otro.
+- **El régimen no se lo preguntes al analista**: sale de la planilla de SIGB, y sin ella lo
+  declara el F20 y lo lee el lector. Preguntarlo invita a que diga uno y el documento diga
+  otro.
 - **Si ya existe `db/cooperativa.json` y valida**, no lo rehagas: preguntá si se quiere
   volver a analizar. `fusionar-extraido.py` se planta antes que pisarlo salvo con
   `--forzar`, y aun así conserva lo que el analista cargó o decidió a mano.
@@ -61,6 +64,7 @@ python "<plugin>/herramientas/validar.py" --extraccion "<paquete>/db/extraido/co
 #    casi siempre existe: el Acta y el F20 van a opus por tabla y por manuscritos.
 python "<plugin>/herramientas/fusionar-extraido.py" "<paquete>" --unidad cooperativa --aplicar
 python "<plugin>/herramientas/cargar-gapev.py" "<paquete>" --aplicar      # el padrón, DESPUÉS de fundir
+python "<plugin>/herramientas/cargar-sigb.py" "<paquete>" --aplicar       # la planilla de SIGB, ídem
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 
 # 3. evaluar

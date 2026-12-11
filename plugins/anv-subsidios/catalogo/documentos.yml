@@ -76,7 +76,11 @@ alcance: >
   modificaciones durante la vigencia (sección 6) y las reglas de calendario (sección
   7).
 
-# Datos del paquete que no salen de ningún documento: los carga el analista.
+# Datos del paquete que no salen de lo que manda la cooperativa: los carga el
+# analista. Desde el 11/12/2026 la fecha de solicitud, el mes de carga y el
+# régimen los toma `preparar-paquete.py` de la planilla de SIGB (`sigb`) cuando
+# está, antes de leer nada; lo que se pase por línea de comandos manda sobre la
+# planilla, y si difieren se avisa.
 paquete:
   fecha_solicitud:
     etiqueta: Fecha de recepción de la solicitud
@@ -86,14 +90,16 @@ paquete:
     ayuda: >
       Fecha en que la cooperativa envía el correo con la solicitud. Es la referencia
       de todos los controles de vigencia: C03, C04, C06, S14, S16, S17 y S18. No se
-      deriva de los documentos — los F20 suelen venir sin fecha.
+      deriva de los documentos — los F20 suelen venir sin fecha. La anota la
+      analista en la planilla de SIGB («Fecha solicitud»).
   mes_carga:
     etiqueta: Mes en que se aplicará el subsidio
     tipo: texto
     aporta: analista
     obligatorio: true
     ayuda: >
-      El mes siguiente al de recepción. Formato AAAA-MM.
+      El mes siguiente al de recepción. Formato AAAA-MM. Sale de «Mes carga» en la
+      planilla de SIGB.
   regimen:
     etiqueta: Régimen de la cooperativa
     tipo: texto
@@ -102,6 +108,8 @@ paquete:
     opciones: [usuarios, propietarios]
     ayuda: >
       Define qué controles aplican: el Cuadro de División es sólo de usuarios.
+      Sale de «Tipo de cooperativa» en la planilla de SIGB; sin planilla, del F20
+      del cabezal.
   socios_con_documentacion:
     etiqueta: Socios que efectivamente mandaron documentación
     tipo: lista

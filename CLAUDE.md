@@ -90,7 +90,9 @@ python "$P/estado-paquete.py" "$C" --json       # para que lo lea una skill
 python "$P/estado-paquete.py" "$C" --liberar    # soltar el candado db/.sesion
 
 # Dejar un paquete listo ANTES de gastar un token: renderiza los PDF sin .jpg,
-# busca duplicados por MD5, detecta anotaciones, escribe db/paquete.json.
+# busca duplicados por MD5, detecta anotaciones, escribe db/paquete.json. La
+# fecha, el mes y el régimen los toma de la planilla de SIGB si está; la línea
+# de comandos manda sobre ella.
 python "$P/preparar-paquete.py" "$C" --aplicar
 python "$P/preparar-paquete.py" "$C" --fecha-solicitud 2026-11-20 --mes-carga 2026-12 --aplicar
 python "$P/preparar-paquete.py" "$C" --rehacer --aplicar   # archiva en db/anterior-<sello>/
@@ -124,7 +126,7 @@ python "$P/migrar.py" --todas            # las que encuentre bajo el cwd
 ```
 
 El pipeline completo —`preparar` → lector → diferidos → `fusionar-extraido` →
-`cargar-gapev` → `normalizar-vocabulario` → `derivar-manifiesto` →
+`cargar-gapev` → `cargar-sigb` → `normalizar-vocabulario` → `derivar-manifiesto` →
 `cobertura-datos` → `preevaluar` → evaluador → `fusionar-evaluado` →
 `generar-ficha`— **no se corre a mano**: lo orquesta la skill
 `analizar-paquete`, que sabe el orden y lanza los agentes en tandas. Correr un
@@ -135,6 +137,10 @@ paso de preparar corre antes de que exista ninguna ficha, así que el padrón no
 tiene dónde cargarse y se saltea entero: los ocho controles que se resuelven
 contra él —C03, C04, C05, C10, C18, S05, S09, S10— quedan sin dato. Es el orden
 que fijó 0.6.2 después de que el padrón se perdiera en tres lugares distintos.
+**`cargar-sigb.py` va justo después, por lo mismo**: pone la planilla de SIGB
+(`documentos.sigb`) en las fichas, y sin eso C11, C19, S03 y S30 le piden a la
+analista lo que ella ya escribió ahí. Sin planilla no hace nada, y esos cuatro
+siguen con su `campo_analista` como antes.
 
 ## Cómo está armado el análisis
 
@@ -160,6 +166,12 @@ que fijó 0.6.2 después de que el padrón se perdiera en tres lugares distintos
   es la referencia de todos los controles de ventana, y el `regimen`, que decide
   C16–C20. Medido sobre 34 socios: mientras la fecha fue un supuesto, S28 quedó
   en revisión humana en 23 casos, S23 en 19 y S17 en 18.
+- **La fecha, el mes y el régimen salen de la planilla de SIGB**, que la
+  analista deja en la raíz del paquete (la plantilla es
+  `plugins/anv-subsidios/plantillas/Planilla Sigb.xlsx`). `preparar-paquete.py`
+  los toma antes de leer nada, así que el régimen ya está cuando se evalúa: en
+  el primer análisis real llegó tarde y el Cuadro de División salió «no aplica».
+  Sin planilla, la fecha y el mes se le piden a ella y el régimen lo fija el F20.
 
 Lo que queda en la carpeta del paquete:
 
@@ -308,6 +320,7 @@ Rutas relativas a `plugins/anv-subsidios/`.
 | cómo trabaja la analista en el visor | `referencia/leer-el-visor.md` (el anterior: `leer-el-visor-anterior.md`) |
 | por qué la confianza vive en el dato y no en el documento | `referencia/confiabilidad-extraccion.md` |
 | una ficha entera, anonimizada | `referencia/ejemplo-socio.json` |
+| la planilla de SIGB que completa la analista | `plantillas/Planilla Sigb.xlsx` (la lee `parsear-sigb.py`) |
 | el procedimiento original de la ANV | `anv-subsidios/relevamiento/` (fuera de git) |
 
 ## Deriva conocida

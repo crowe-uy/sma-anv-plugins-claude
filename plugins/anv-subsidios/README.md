@@ -14,6 +14,7 @@ persona lo haya mirado.
 | `catalogo/` | `documentos.yml` (qué documentos hay, qué campos y de qué tipo, y qué se le exige a cada integrante según su situación) y `controles.yml` (los 56 controles, C01–C25 y S01–S31, con criterio, texto de observación, qué documentos requiere cada uno y quién es el dueño de cada falta) |
 | `esquema/` | el esquema de la ficha y sus migraciones |
 | `herramientas/` | preparar y mirar el paquete (`preparar-paquete.py`, `estado-paquete.py`, `render-pdfs.py`), fundir lo que escriben los agentes (`fusionar-extraido.py`, `derivar-manifiesto.py`), chequear (`validar.py`, `cobertura-datos.py`, `normalizar-vocabulario.py`, `migrar.py`) y el visor (`generar-ficha.py` + `plantilla.html`, `abrir-paquete.py`) |
+| `plantillas/` | `Planilla Sigb.xlsx`: la planilla donde la analista anota lo que consultó en SIGB —régimen, cuota del préstamo, calculador, fecha de solicitud, mes de carga y un renglón por socio—. Se copia vacía a la raíz de cada paquete |
 | `protocolo.md` | las reglas que lee cada agente antes de abrir un documento |
 | `referencia/` | la forma de la ficha, el criterio de confianza, y un ejemplo real anonimizado |
 | `skills/`, `agents/` | las tres skills, y un agente por etapa: `lector` —que nombra y extrae en el mismo acto— y `evaluador` |
@@ -28,11 +29,17 @@ Sobre la carpeta de un paquete:
 
 ```
 casos/<AÑO-MES>/<COOPERATIVA (DEPARTAMENTO)>/
-├── db/            las fichas: cooperativa.json, socio-NN.json
-├── index.html     el visor que abre el analista
-├── DOCS/          recaudos de la cooperativa
-└── <NN>/          las páginas de cada socio
+├── db/                  las fichas: cooperativa.json, socio-NN.json
+├── index.html           el visor que abre el analista
+├── Planilla Sigb.xlsx   lo que la analista consultó en SIGB (copia de plantillas/)
+├── DOCS/                recaudos de la cooperativa
+└── <NN>/                las páginas de cada socio
 ```
+
+**La planilla de SIGB va antes de empezar.** De ahí salen la fecha de solicitud, el mes
+de carga y el régimen —`preparar-paquete.py` los toma antes de leer nada—, y con ella
+cuatro controles (C11, C19, S03 y S30) dejan de pedirle el dato a mano. Si no está, el
+análisis sigue igual y esos datos se cargan como antes.
 
 Pedile a Claude *"revisá el socio 43 de este paquete"* y la skill `revisar-socio`
 delega en el subagente, que lee los documentos y escribe `db/socio-43.json`.
@@ -51,6 +58,8 @@ python "<plugin>/herramientas/estado-paquete.py"   "<paquete>"   # qué falta, s
 #   leer: un agente POR UNIDAD -> db/extraido/<unidad>/lectura.json
 #   los diferidos: un lector con model=opus, sólo donde quedó algo manuscrito
 python "<plugin>/herramientas/fusionar-extraido.py"   "<paquete>" --aplicar
+python "<plugin>/herramientas/cargar-gapev.py"        "<paquete>" --aplicar   # el padrón
+python "<plugin>/herramientas/cargar-sigb.py"         "<paquete>" --aplicar   # la planilla de SIGB
 python "<plugin>/herramientas/derivar-manifiesto.py"  "<paquete>" --aplicar
 python "<plugin>/herramientas/cobertura-datos.py"     "<paquete>" --detalle
 ```
@@ -74,7 +83,8 @@ un control que sale mal sea casi siempre un dato que no se guardó, no un razona
 Antes de que llegue un agente, `preevaluar.py` resuelve lo que no necesita criterio: lo
 que el régimen excluye, lo que compara contra una versión que no existe, y lo que depende
 de un dato de GAPEV que la analista todavía no cargó. Son 13 de los 25 controles del
-cabezal y 7 de los 30 de cada socio, sin gastar un token.
+cabezal y 7 de los 30 de cada socio, sin gastar un token. Con la planilla de SIGB suma
+C19 y S30, que son una comparación directa.
 
 Y `fusionar-evaluado.py` deriva del catálogo y de la ficha lo que no es juicio —`efecto`,
 `decide`, `confianza` y `evaluado_en`—, en vez de pedírselo al agente: medido sobre el
