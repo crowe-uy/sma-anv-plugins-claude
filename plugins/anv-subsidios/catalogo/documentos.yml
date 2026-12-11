@@ -1149,6 +1149,8 @@ documentos:
   cert_notarial_autoridades:
     alias: cert_notarial
     nombre: Certificado Notarial de Autoridades
+    # El relevamiento y algunas cooperativas lo llaman «Certificado Notarial de
+    # Firmas»: es el mismo documento (confirmado con la analista el 11/12/2026).
     nivel: cooperativa
     orden: 12
     aporta: cooperativa

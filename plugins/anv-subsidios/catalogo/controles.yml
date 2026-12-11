@@ -282,8 +282,14 @@ controles:
     observacion: >
       Las autoridades que firman el Acta de Asamblea, el Formulario F20 y los
       Formularios F21 no coinciden con las autoridades vigentes de la cooperativa.
-      Deben enviar un Certificado Notarial de Firmas con las autoridades actuales.
+      Deben enviar un Certificado Notarial de Autoridades, expedido por Escribano
+      Público, con las autoridades actuales.
     nota: >
+      **Unificado el 11/12/2026**: la observación pedía un «Certificado Notarial de
+      Firmas», que es como lo nombra el relevamiento. La analista confirmó que es
+      el mismo documento que el Certificado Notarial de Autoridades, el que
+      revisan C22 a C25: se nombra de una sola manera.
+
       Pasó a `documento: gapev`, `campo: autoridades` el 09/12/2026. Colgaba de
       `certificado_autoridades`, un documento sin campos: la tabla de autoridades
       con la que compara está en GAPEV.
