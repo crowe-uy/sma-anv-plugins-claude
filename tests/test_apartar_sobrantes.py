@@ -126,14 +126,18 @@ def test_un_duplicado_que_una_ficha_ya_cita_se_queda(tmp_path) -> None:
 # --- hojas en blanco -------------------------------------------------------------
 
 
-def test_la_hoja_en_blanco_se_aparta_y_la_ilegible_y_el_ticket_se_quedan(tmp_path) -> None:
+def test_se_apartan_la_hoja_en_blanco_y_el_ticket_y_la_ilegible_se_queda(tmp_path) -> None:
     paquete(tmp_path)
     r = apartar(tmp_path, "--aplicar", "--solo", "en-blanco")
     assert not existe(tmp_path, "95/blanca.jpg")
     assert existe(tmp_path, f"{FUERA}/95/blanca.jpg")
+    # El ticket no es ningún documento del catálogo: tampoco es parte del análisis.
+    assert not existe(tmp_path, "95/ticket.jpg")
+    assert existe(tmp_path, f"{FUERA}/95/ticket.jpg")
+    # La ilegible se queda: se observa, no sobra.
     assert existe(tmp_path, "95/borrosa.jpg")
-    assert existe(tmp_path, "95/ticket.jpg")
     assert "ilegible" in r.stdout
+    assert "papel(es) que no son" in r.stdout
 
 
 def test_la_clase_del_motivo_va_por_el_lado_de_no_mover() -> None:

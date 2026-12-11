@@ -526,13 +526,14 @@ Lo que el script no sabe y vos sí, agregalo a mano. Lo que importa es esto:
   decisión es suya;
 - lo raro que encontró el inventario: duplicados, páginas repetidas byte a byte, carpetas
   con el número equivocado, documentos de un socio en la carpeta de otro;
-- lo que quedó **sin clasificar**: documentos que el catálogo no declara y que nadie debe
-  forzar a una clave que no les corresponde;
 - los socios salteados por tener `Obs/`;
 - **lo que se apartó**, con su motivo, tal como lo imprimieron los dos pasos de `apartar-sobrantes.py`:
-  qué archivo, por qué salió (duplicado exacto de cuál, u hoja en blanco) y que quedó en
-  `Fuera del análisis/`, de donde se devuelve con `--devolver`. La analista no tuvo que confirmar nada,
-  así que tiene que enterarse acá.
+  qué archivo, por qué salió (duplicado exacto de cuál, hoja en blanco, o papel que no es ningún
+  documento del catálogo) y que quedó en `Fuera del análisis/`. La analista no tuvo que confirmar
+  nada, así que tiene que enterarse acá. Decile también que puede abrir esa carpeta, y que si un
+  papel apartado resulta ser un documento válido alcanza con que lo pida: se devuelve a su lugar con
+  `apartar-sobrantes.py "<paquete>" --aplicar --devolver "<ruta>"` y se vuelve a leer la unidad a la
+  que pertenece.
 
 ## Si algo se corta
 

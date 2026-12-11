@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aparta del paquete lo que no es parte del análisis: duplicados exactos y hojas en blanco.
+"""Aparta del paquete lo que no es parte del análisis: duplicados, hojas en blanco y papeles ajenos.
 
 Uso:  python apartar-sobrantes.py "<paquete>"                       (simula)
       python apartar-sobrantes.py "<paquete>" --aplicar
@@ -13,8 +13,9 @@ original, lo que un script puede decidir que sobra:
 
   duplicados exactos   los que `preparar-paquete.py` detecta por MD5. Va ANTES de
                        leer, así ningún lector gasta una página en un duplicado.
-  hojas en blanco      lo que los lectores dejaron en `sin_clasificar` con un
-                       motivo de hoja en blanco. Va DESPUÉS de `derivar-manifiesto.py`.
+  sin clasificar       lo que los lectores dejaron en `sin_clasificar`: hojas en
+                       blanco y papeles que no son ningún documento del
+                       catálogo. Va DESPUÉS de `derivar-manifiesto.py`.
 
 Mueve, nunca borra ni pisa: si el destino existe no toca nada y lo dice. Es
 idempotente. Deja el registro en la misma carpeta —`LEEME.txt` para la analista,
@@ -24,9 +25,6 @@ ya rompió varias herramientas. El visor no muestra lo apartado.
 Qué NO aparta, a propósito:
 
   - una página ilegible: es algo que se observa (S02), no algo que sobra;
-  - un papel real que el catálogo no declara —un ticket, una planilla—: lo ve la
-    analista en el informe, y ya hubo una planilla que resultó ser un documento
-    del catálogo;
   - un archivo que una ficha ya cita: la ficha no puede quedar con una ruta rota;
   - copias idénticas en carpetas de socios distintos: puede ser un documento que
     dos socios comparten de verdad, y apartarlo le dejaría a uno sin él.
@@ -53,17 +51,25 @@ from comun import (
 
 DUPLICADO = "duplicado_exacto"
 EN_BLANCO = "pagina_en_blanco"
-ETIQUETA = {DUPLICADO: "duplicado exacto", EN_BLANCO: "hoja en blanco"}
-PLURAL = {DUPLICADO: "duplicado(s) exacto(s)", EN_BLANCO: "hoja(s) en blanco"}
+NO_CATALOGADO = "no_es_del_catalogo"
+ETIQUETA = {DUPLICADO: "duplicado exacto", EN_BLANCO: "hoja en blanco",
+            NO_CATALOGADO: "papel que no es ningún documento del análisis"}
+PLURAL = {DUPLICADO: "duplicado(s) exacto(s)", EN_BLANCO: "hoja(s) en blanco",
+          NO_CATALOGADO: "papel(es) que no son ningún documento del análisis"}
 
 # Lo que dice el lector en `sin_clasificar[].motivo`. Es texto libre, así que se
-# decide con cuidado y siempre por el lado de NO mover:
+# mira primero lo único que NO se puede apartar:
 #
 #   ilegible    se queda: una página que no se lee es una observación (S02);
-#   en blanco   se aparta, sólo si el motivo dice que la HOJA está en blanco o
-#               vacía. «Formulario en blanco» es un documento sin completar, y
-#               «escaneado en blanco y negro» no dice nada de la hoja;
-#   otro        un papel real que el catálogo no declara: se queda y se informa.
+#   en blanco   se aparta, como hoja en blanco, sólo si el motivo dice que la
+#               HOJA está en blanco o vacía. «Formulario en blanco» es un
+#               documento sin completar, y «escaneado en blanco y negro» no dice
+#               nada de la hoja: esos dos caen en `otro`;
+#   otro        un papel que el catálogo no declara —un ticket, una carátula—.
+#               También se aparta (decidido con el dueño el 11/12/2026): no es
+#               parte del análisis y nadie tiene que gastar una evaluación en
+#               él. Si resulta ser un documento válido, la analista lo ve en la
+#               carpeta y pide que se analice; se devuelve con `--devolver`.
 ILEGIBLE = re.compile(
     r"ilegible|no se (puede )?le[ea]|borros|ininteligible|desenfoc|poco legible|cortad|incompleta|girad|rotad",
     re.IGNORECASE,
@@ -219,14 +225,15 @@ def plan_de_hojas_en_blanco(raiz: pathlib.Path, val) -> tuple[list[dict], list[s
         clase = clase_del_motivo(x.get("motivo"))
         if clase == "ilegible":
             ilegibles.append(ruta)
-        elif clase == "otro":
-            otras += 1
-        elif ruta not in citadas:
-            plan.append({"ruta": ruta, "motivo": EN_BLANCO, "detalle": f"el lector dijo: {x.get('motivo')}"})
+        elif ruta in citadas:
+            otras += 1          # una ficha lo cita: moverlo le rompería la ruta
+        else:
+            motivo = EN_BLANCO if clase == "en_blanco" else NO_CATALOGADO
+            plan.append({"ruta": ruta, "motivo": motivo, "detalle": f"el lector dijo: {x.get('motivo')}"})
             limpio = (raiz / ruta).with_name(pathlib.Path(ruta).stem + "-limpio.jpg")
             if limpio.is_file():
                 detalle = f"versión sin anotaciones de {ruta}"
-                plan.append({"ruta": rel(raiz, limpio), "motivo": EN_BLANCO, "detalle": detalle})
+                plan.append({"ruta": rel(raiz, limpio), "motivo": motivo, "detalle": detalle})
     return plan, ilegibles, otras
 
 
@@ -401,7 +408,7 @@ def resumen(movidos: list[dict], aplicar: bool, verbo_pasado: str, verbo_cond: s
         return []
     verbo = verbo_pasado if aplicar else verbo_cond
     lineas = [f"  {verbo} {len(movidos)} archivo(s) {preposicion} «{CARPETA_APARTADOS}/»:"]
-    for motivo in (DUPLICADO, EN_BLANCO):
+    for motivo in (DUPLICADO, EN_BLANCO, NO_CATALOGADO):
         grupo = [x for x in movidos if x["motivo"] == motivo]
         if not grupo:
             continue
@@ -473,7 +480,7 @@ def main() -> int:
     if ilegibles is None and args.solo != "duplicados":
         print("  todavía no hay db/manifiesto.json: las hojas en blanco se apartan después de derivar-manifiesto.py")
     if otras:
-        print(f"  {otras} papel(es) sin clasificar que no son hojas en blanco se quedan: los mira la analista")
+        print(f"  {otras} papel(es) sin clasificar se quedan en su lugar porque una ficha los cita")
     if movidos:
         print('  Para devolver uno: apartar-sobrantes.py "<paquete>" --aplicar --devolver "<ruta>"')
     return 0

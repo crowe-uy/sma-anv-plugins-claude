@@ -180,7 +180,7 @@ Lo que queda en la carpeta del paquete:
 | `db/extraido/<unidad>/lectura.json`, `diferidos.json` | lo que escribió el lector |
 | `db/evaluado/<unidad>/mecanico.json`, `juicio.json` | lo del script y lo del evaluador, antes de fundirse |
 | `db/.sesion` | el candado: una sola sesión por paquete |
-| `Fuera del análisis/` | lo que no es parte del análisis —duplicados exactos y hojas en blanco—, con su ruta original adentro. Con `LEEME.txt` y `apartados.json`: el registro **no va en `db/`**. No es área de lectura: ningún contador la mira (`comun.en_area_de_lectura`) y el visor no la muestra |
+| `Fuera del análisis/` | lo que no es parte del análisis —duplicados exactos, hojas en blanco y papeles que no son ningún documento del catálogo—, con su ruta original adentro. Con `LEEME.txt` y `apartados.json`: el registro **no va en `db/`**. No es área de lectura: ningún contador la mira (`comun.en_area_de_lectura`) y el visor no la muestra |
 
 El padrón de GAPEV **no queda en el `db/`**: se parsea a un tempdir y lo que
 sobrevive es `documentos.gapev` adentro de cada ficha. El `db/gapev.json` que
