@@ -221,7 +221,7 @@
         },
         "lee_script": {
           "type": "array",
-          "description": "PDF cuyo dato extrae un script (`lee: script` en el catálogo). Sus renders, si quedaron de antes, no son páginas por leer.",
+          "description": "Archivos cuyo dato extrae un script (`lee: script` en el catálogo): el PDF del padrón de GAPEV, la planilla de SIGB. Ni ellos ni sus renders, si quedaron de antes, son páginas por leer.",
           "items": {
             "type": "object",
             "required": [

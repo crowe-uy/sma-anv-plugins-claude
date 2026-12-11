@@ -102,7 +102,10 @@ las dos copias caen en el mismo tipo — que es un error que corta la fusión. V
 PDF no viva en `PDFsORI/`: hay paquetes que lo dejan suelto en `DOCS/`.
 
 Un `.xlsx` **sí** es un documento y hay que nombrarlo: el Cuadro de División de Cuotas
-tiene que llegar como planilla de verdad, y C16 observa justamente cuando no.
+tiene que llegar como planilla de verdad, y C16 observa justamente cuando no. La
+excepción es la **planilla de SIGB** que completa la analista: si está en
+`inventario.lee_script` de `paquete.json`, la lee un script y no la nombrás en ningún
+lado.
 
 **1. Qué documento es.** Una clave de la lista. Las páginas de un mismo documento van
 juntas, cada una con su número de página dentro del documento.
