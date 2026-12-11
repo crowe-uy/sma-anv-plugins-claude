@@ -47,6 +47,8 @@ import unicodedata
 import zipfile
 from xml.etree import ElementTree as ET
 
+from comun import en_area_de_lectura
+
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 
@@ -243,7 +245,7 @@ def buscar(carpeta: pathlib.Path | str) -> list[pathlib.Path]:
     hallados = [
         p
         for p in carpeta.rglob("*")
-        if p.suffix.lower() == ".docx" and p.relative_to(carpeta).parts[0] != "db" and p.is_file() and es_sigb(p)
+        if p.suffix.lower() == ".docx" and en_area_de_lectura(p.relative_to(carpeta)) and p.is_file() and es_sigb(p)
     ]
     return sorted(hallados, key=lambda p: (len(p.relative_to(carpeta).parts), p.as_posix().casefold()))
 

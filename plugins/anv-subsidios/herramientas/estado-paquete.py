@@ -40,7 +40,14 @@ import pathlib
 import re
 import sys
 
-from comun import TOLERANCIA_COPIA, cargar_herramienta, ficha_evaluada, huella_lectura, leer_fundido
+from comun import (
+    TOLERANCIA_COPIA,
+    cargar_herramienta,
+    en_area_de_lectura,
+    ficha_evaluada,
+    huella_lectura,
+    leer_fundido,
+)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -104,7 +111,7 @@ def inventario_al_dia(raiz: pathlib.Path, inv: dict):
         # este invariante disparia solo en cuanto apareciera uno.
         if f.stem.endswith("-limpio"):
             continue
-        if f.relative_to(raiz).parts[:1] == ("db",):
+        if not en_area_de_lectura(f.relative_to(raiz)):
             continue
         if ext in (".jpg", ".jpeg", ".png"):
             pag += 1

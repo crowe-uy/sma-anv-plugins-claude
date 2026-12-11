@@ -11,6 +11,7 @@ import re
 import sys
 
 import yaml
+from comun import en_area_de_lectura
 from jsonschema import Draft202012Validator
 
 RAIZ = pathlib.Path(__file__).parent.parent
@@ -1053,7 +1054,7 @@ def renders_del_paquete(raiz: pathlib.Path):
         if p.is_dir() or p.suffix.lower() not in CLASIFICABLE:
             continue
         rel = p.relative_to(raiz).as_posix()
-        if rel.startswith("db/") or "/PDFsORI/" in rel or p.name in RUIDO:
+        if not en_area_de_lectura(rel) or "/PDFsORI/" in rel or p.name in RUIDO:
             continue
         # `<pagina>-limpio.jpg` es la MISMA pagina renderizada sin anotaciones,
         # para que el lector compare y vea que se dibujo encima. No es una
@@ -1072,7 +1073,7 @@ def originales_del_paquete(raiz: pathlib.Path):
     out = set()
     for p in pathlib.Path(raiz).rglob("*.pdf"):
         rel = p.relative_to(raiz).as_posix()
-        if rel.startswith("db/") or not es_original_con_renders(p):
+        if not en_area_de_lectura(rel) or not es_original_con_renders(p):
             continue
         out.add(rel)
     return out

@@ -140,6 +140,17 @@ visión** —unos 129k tokens— para escribir 38 veces «esto es GAPEV, no es u
 Ese paquete además nunca se había parseado, así que pagó la lectura cara y no cobró el
 beneficio: C03, C04, C10 y S05 seguían sin dato con el PDF ahí desde el principio.
 
+### Apartar los duplicados exactos
+
+```bash
+python "<plugin>/herramientas/apartar-sobrantes.py" "<paquete>" --aplicar --solo duplicados
+```
+
+Mueve a `Fuera del análisis/` —sin borrar— las copias exactas que `preparar-paquete.py` encontró,
+dejando un ejemplar. Va **antes de leer**, así ningún lector gasta una página en un duplicado. No
+pide confirmación: guarda un `LEEME.txt` y un `apartados.json` en esa carpeta, y el visor no los
+muestra. Guardate el resumen que imprime: se lo contás a la analista al final.
+
 Contale al analista lo que encontró. Y si aparece **`✗ N PDF con ANOTACIONES`**, leé
 `$PLUGIN/referencia/senales.md` antes de seguir: es texto o trazos dibujados encima del
 documento que el render imprime como si fueran tinta, y es lo único de esta etapa que
@@ -286,6 +297,15 @@ aplica sola.
 declara el diccionario y repara las cédulas mal escritas **contra las buenas del propio
 paquete** — sólo cuando el verificador cierra, nunca adivinando. En P4 reparó 3
 de 3 y hasta entonces la ficha de ese socio no validaba.
+
+**Después de `derivar-manifiesto.py`**, las hojas en blanco:
+
+```bash
+python "<plugin>/herramientas/apartar-sobrantes.py" "<paquete>" --aplicar --solo en-blanco
+```
+
+Aparta lo que los lectores dejaron en `sin_clasificar` como hoja en blanco. Una página **ilegible no
+se aparta**: se observa. Guardate también este resumen.
 
 **`derivar-manifiesto.py` va al final**, cuando ya se leyó todo: proyecta
 `db/manifiesto.json` desde los fragmentos y chequea lo que un fragmento solo no puede ver
@@ -508,7 +528,11 @@ Lo que el script no sabe y vos sí, agregalo a mano. Lo que importa es esto:
   con el número equivocado, documentos de un socio en la carpeta de otro;
 - lo que quedó **sin clasificar**: documentos que el catálogo no declara y que nadie debe
   forzar a una clave que no les corresponde;
-- los socios salteados por tener `Obs/`.
+- los socios salteados por tener `Obs/`;
+- **lo que se apartó**, con su motivo, tal como lo imprimieron los dos pasos de `apartar-sobrantes.py`:
+  qué archivo, por qué salió (duplicado exacto de cuál, u hoja en blanco) y que quedó en
+  `Fuera del análisis/`, de donde se devuelve con `--devolver`. La analista no tuvo que confirmar nada,
+  así que tiene que enterarse acá.
 
 ## Si algo se corta
 

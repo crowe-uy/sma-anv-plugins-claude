@@ -49,6 +49,51 @@ def cargar_herramienta(nombre: str) -> ModuleType:
     return modulo
 
 
+# --- el área de lectura ------------------------------------------------------
+#
+# Lo que hay en la carpeta de un paquete no es todo recaudo. `db/` guarda lo que
+# produce el análisis, y `Fuera del análisis/` lo que `apartar-sobrantes.py` sacó
+# del medio —duplicados exactos y hojas en blanco— conservando adentro la ruta
+# original. Ninguna de las dos es área de lectura: sus archivos no se cuentan,
+# no se renderizan, no se hashean y ningún lector los nombra. Toda herramienta que
+# recorra el paquete pregunta acá, en vez de repetir «¿empieza con db/?».
+
+CARPETA_APARTADOS = "Fuera del análisis"
+REGISTRO_APARTADOS = "apartados.json"
+LEEME_APARTADOS = "LEEME.txt"
+
+
+def en_area_de_lectura(ruta: pathlib.PurePath | str) -> bool:
+    """Si una ruta relativa a la raíz del paquete es de donde se lee.
+
+    Falso para todo lo que cuelga de `db/` o de `Fuera del análisis/`.
+    """
+    partes = pathlib.PurePosixPath(str(ruta).replace("\\", "/")).parts
+    return not partes or partes[0] not in ("db", CARPETA_APARTADOS)
+
+
+def esta_apartado(ruta: pathlib.PurePath | str) -> bool:
+    """Si una ruta relativa a la raíz del paquete está en `Fuera del análisis/`."""
+    partes = pathlib.PurePosixPath(str(ruta).replace("\\", "/")).parts
+    return bool(partes) and partes[0] == CARPETA_APARTADOS
+
+
+def leer_apartados(raiz: pathlib.Path | str) -> list[dict]:
+    """Los renglones de `Fuera del análisis/apartados.json`; [] si no hay registro."""
+    p = pathlib.Path(raiz) / CARPETA_APARTADOS / REGISTRO_APARTADOS
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    items = d.get("apartados") if isinstance(d, dict) else None
+    return [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+
+
+def rutas_apartadas(raiz: pathlib.Path | str) -> set[str]:
+    """Las rutas ORIGINALES de lo apartado: lo que un fragmento puede seguir nombrando."""
+    return {x["ruta_original"] for x in leer_apartados(raiz) if x.get("ruta_original")}
+
+
 # --- lo que tocó la analista -----------------------------------------------
 #
 # El plugin propone y la analista decide. Lo que ella decidió en el visor no se

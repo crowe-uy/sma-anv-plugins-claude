@@ -54,3 +54,6 @@ Las notas de cada unidad y las del paquete no salen a la cooperativa
 un instante después de cada cambio; arriba dice «Guardado HH:MM», «Guardando…» o el
 error. Una ficha de esquema anterior al 1.2 muestra un aviso: hay que reanalizar el
 paquete.
+
+Lo que no es parte del análisis —duplicados exactos y hojas en blanco— el visor no lo muestra:
+queda en la carpeta `Fuera del análisis/` del paquete, con un `LEEME.txt` que dice qué es cada cosa y por qué salió.

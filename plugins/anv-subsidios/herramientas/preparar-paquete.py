@@ -30,6 +30,8 @@ import shutil
 import sys
 import tempfile
 
+from comun import en_area_de_lectura
+
 DOCUMENTOS = {".pdf", ".xlsx", ".xls", ".doc", ".docx"}
 IMAGENES = {".jpg", ".jpeg", ".png"}
 RUIDO = {"thumbs.db", "desktop.ini"}
@@ -61,8 +63,8 @@ def interesantes(raiz: pathlib.Path):
         # inflaria `paginas` y romperia el invariante del inventario.
         if p.stem.endswith("-limpio"):
             continue
-        if "db" in p.relative_to(raiz).parts[:1]:
-            continue                      # las fichas no son recaudos
+        if not en_area_de_lectura(p.relative_to(raiz)):
+            continue            # ni las fichas ni lo apartado son recaudos
         yield p
 
 

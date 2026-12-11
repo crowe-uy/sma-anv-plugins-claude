@@ -45,6 +45,13 @@
 #               Funcionaba y era invisible: el PDF desaparecía de donde la analista
 #               lo había dejado. Ahora la exclusión se declara una vez, acá, y los
 #               cinco preguntan por contenido en vez de por ruta.
+#
+#               Hoy los contadores no repiten «¿empieza con db/?»: preguntan a
+#               `comun.en_area_de_lectura`, que excluye también `Fuera del análisis/`
+#               —lo que `apartar-sobrantes.py` saca del medio—. Son siete recorridos:
+#               `interesantes`, `inventario_al_dia`, `renders_del_paquete`,
+#               `originales_del_paquete`, `render-pdfs.py`, `parsear-sigb.buscar` y
+#               `lee-un-script.buscar` (éste sólo excluye lo apartado: `db/` le interesa).
 #   lo_lee      qué programa, para que el que lea esto sepa dónde mirar
 #   se_reconoce_por
 #               las cadenas que ese documento imprime en su página 1. Se decide por

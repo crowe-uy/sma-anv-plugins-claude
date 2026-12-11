@@ -38,6 +38,8 @@ import argparse
 import pathlib
 import sys
 
+from comun import esta_apartado
+
 RAIZ_REPO = pathlib.Path(__file__).resolve().parent.parent
 _MARCAS = None
 
@@ -99,7 +101,10 @@ def buscar(raiz: pathlib.Path):
     """[(pdf, clave)] de todo el paquete. No saltea `db/`: ahí quedaron los
     padrones que la versión vieja había apartado, y siguen siendo lo que son."""
     out = []
-    for p in sorted(pathlib.Path(raiz).rglob("*.pdf")):
+    raiz = pathlib.Path(raiz)
+    for p in sorted(raiz.rglob("*.pdf")):
+        if esta_apartado(p.relative_to(raiz)):
+            continue                      # lo apartado no es del paquete que se lee
         clave = que_documento_es(p)
         if clave:
             out.append((p, clave))
