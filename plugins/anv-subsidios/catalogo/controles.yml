@@ -2092,13 +2092,13 @@ controles:
     # validarlo resulta que necesita su propio control, esta entrada se saca.
     # (11/12/2026: la analista respondió que el comprobante de una pensión
     # alimenticia es la Declaración Jurada de Ingresos Informales, y que no se
-    # toma otro tipo de documento. Las entradas de `declaracion_pension_alimenticia`
-    # quedan porque ese formulario existe en el diccionario y puede llegar, pero
-    # ya no cuenta como comprobante: ver el criterio.)
+    # toma otro tipo de documento. Ese mismo día confirmó además que el formulario
+    # «DJ por Pensión Alimenticia» no existe: se sacó del diccionario y de estas
+    # entradas.)
     # `declaracion_informales.formato` se sumó el 09/12/2026: el criterio exige
     # el formulario oficial sin modificaciones y con el Art. 239, y eso es lo que
     # registra ese campo.
-    entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_informales.formato, declaracion_pension_alimenticia.ingreso_declarado, declaracion_pension_alimenticia.declarante, f21.ingresos, f21.nucleo, bps_negativo.negativo]
+    entradas: [declaracion_informales.ingreso_declarado, declaracion_informales.declarante, declaracion_informales.formato, f21.ingresos, f21.nucleo, bps_negativo.negativo]
     # requiere: la DJ que falta es el hallazgo; «el control mira el F21 primero».
     requiere: [f21]
     cede_a:
@@ -2144,6 +2144,20 @@ controles:
       corresponde y lo que falta es el Certificado de Contador: lo observa
       S22, con un solo texto que dice las dos cosas. Este control queda
       `no_exigible` para ese ingreso.
+
+      **Pensión alimenticia.** Se respalda con esta misma Declaración
+      Jurada de Ingresos Informales; no existe otro formulario para eso.
+      La declaración cubre la pensión y nada más.
+
+      **Si lo que declara no coincide con el F21, no se concluye solo.** La
+      diferencia puede tener más de una causa —otro ingreso que no se
+      declaró, un trabajo con vínculo activo en BPS, un error al completar
+      cualquiera de los dos papeles—, así que el control queda para la
+      analista (`revision_humana`), con lo que se sabe a la vista: los dos
+      montos, y si la Historia Laboral muestra un vínculo activo. Lo que sí
+      es regla: quien tiene un vínculo activo debe presentar los recibos de
+      sueldo de ese trabajo además de la declaración por la pensión —eso lo
+      cuenta S23, renglón por renglón del F21—.
     observacion: >
       [Se declaran [ingresos informales / una pensión alimenticia] en el Formulario
       F21 del socio [N] y falta la Declaración Jurada de Ingresos Informales, firmada por quien percibe el ingreso
@@ -2152,6 +2166,12 @@ controles:
       el concepto / el F21 no declara ese ingreso]. Deben corregir la declaración o el
       formulario.]
     nota: >
+      **Precisado con analista el 11/12/2026**: la «DJ por Pensión
+      Alimenticia» no existe; lo único que justifica una pensión
+      alimenticia es esta declaración. Y no exonera de los recibos de otro
+      ingreso: si en BPS hay un vínculo activo, van los recibos de ese
+      trabajo más la declaración por la pensión.
+
       **Validado con analista el 11/12/2026**: el comprobante de una pensión
       alimenticia es la Declaración Jurada de Ingresos Informales, y no se toma
       otro tipo de documento. Antes la pensión se comprobaba con la DJ por

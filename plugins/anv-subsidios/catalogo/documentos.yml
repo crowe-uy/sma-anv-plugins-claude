@@ -848,6 +848,17 @@ exigibilidad:
           lo_observa: S27
       deja_de_pedirse: [recibos]
       nota: >
+        **Precisado con la analista el 11/12/2026**, en dos puntos. Uno:
+        no existe una «Declaración Jurada por Pensión Alimenticia»; si
+        llega algo así se descarta, y lo único que justifica una pensión
+        alimenticia es la Declaración Jurada de Ingresos Informales.
+        Dos: la declaración cubre la pensión y nada más. Si lo que
+        declara no coincide con el F21 es porque puede estar percibiendo
+        otro ingreso: si en BPS tiene un vínculo activo, debe presentar
+        además los recibos de sueldo de ese trabajo. Por eso
+        `deja_de_pedirse` vale sólo para el renglón de la pensión, no
+        para los demás ingresos del integrante.
+
         **Validado con la analista el 11/12/2026**: el comprobante de una
         pensión alimenticia es la Declaración Jurada de Ingresos Informales, y
         no se toma otro tipo de documento. Hasta entonces la fila exigía la DJ
@@ -2274,69 +2285,11 @@ documentos:
           aclaracion: {tipo: texto}
           firmada:    {tipo: booleano}
 
-  declaracion_pension_alimenticia:
-    nombre: DJ por Pensión Alimenticia
-    nivel: socio
-    orden: 52.5
-    aporta: socio
-    versionable: true
-    nota: >
-      Dos socios de un mismo paquete la presentaron y el clasificador la dejó
-      como `documento_desconocido` las dos veces: el recaudo existe y el
-      diccionario no lo declaraba. Es una declaración jurada de un ingreso que
-      se percibe sin recibo, como la de informales, pero por una causa distinta
-      —una cuota alimentaria— y eso cambia qué respaldo corresponde pedir.
-
-      **Corregido con la analista el 11/12/2026**: el comprobante de una pensión
-      alimenticia es la Declaración Jurada de Ingresos Informales, y no se toma
-      otro tipo de documento. Este formulario queda en el diccionario porque el
-      lector tiene que poder nombrarlo si llega —ya llegó—, pero ninguna
-      exigencia lo pide ni S27 lo acepta como comprobante. Falta preguntarle a la
-      analista si existe como formulario de la ANV o si es un papel que las
-      cooperativas armaron por su cuenta.
-    campos:
-      encabezado:
-        etiqueta: Encabezado
-        forma: pares
-        columnas:
-          formulario:       {tipo: texto}
-          fecha:            {tipo: fecha}
-          cooperativa:      {tipo: texto}
-          numero_socio:     {tipo: numero}
-          socio_titular:    {tipo: texto}
-      declarante:
-        etiqueta: Quién declara
-        forma: pares
-        columnas:
-          nombre:                  {tipo: texto}
-          ci:                      {tipo: texto, formato: "N.NNN.NNN-N o NNN.NNN-N"}
-          parentesco_con_titular:  {tipo: texto}
-          integra_nucleo:          {tipo: booleano}
-          firmada:                 {tipo: booleano}
-      ingreso_declarado:
-        etiqueta: Lo que declara percibir
-        forma: pares
-        columnas:
-          concepto:   {tipo: texto}
-          importe:    {tipo: moneda}
-          # El mismo canon que `f21.ingresos` y que la DJ de informales: si cada
-          # documento escribe la frecuencia a su manera, el cruce contra el F21
-          # deja de ser un join.
-          frecuencia: {tipo: texto, valores: [mensual, quincenal, semanal, bimensual, jornal, otro]}
-          moneda:     {tipo: texto, valores: [pesos, dolares, unidades_indexadas, otro]}
-          aproximado: {tipo: booleano}
-          # Quién paga la cuota, si el documento lo dice. No es lo mismo que el
-          # declarante: acá va el obligado al pago.
-          obligado:   {tipo: texto}
-          # Si hay sentencia o convenio homologado, el documento suele citarlo.
-          respaldo_judicial: {tipo: texto}
-      firmas:
-        etiqueta: Firmas
-        forma: tabla
-        columnas:
-          rol:        {tipo: texto, valores: [declarante, presidente, secretario, otro]}
-          aclaracion: {tipo: texto}
-          firmada:    {tipo: booleano}
+  # Hasta el 11/12/2026 acá estaba `declaracion_pension_alimenticia` («DJ por Pensión
+  # Alimenticia»). La analista confirmó que ese formulario no existe en la ANV: lo
+  # único que se acepta para justificar una pensión alimenticia es la Declaración
+  # Jurada de Ingresos Informales. Un papel que llegue con otro formato no es un
+  # documento del catálogo: queda sin clasificar y se aparta a `Fuera del análisis/`.
 
   servicios:
     nombre: Recibos de servicios

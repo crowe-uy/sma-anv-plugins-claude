@@ -211,7 +211,7 @@ a la raíz desde `db/`: una ruta relativa al socio da un enlace roto.
 ## El catálogo es la autoridad
 
 `catalogo/controles.yml` (56 controles: C01–C25 de cooperativa, S01–S31 de
-socio) y `catalogo/documentos.yml` (30 documentos, con el tipo y el vocabulario
+socio) y `catalogo/documentos.yml` (29 documentos, con el tipo y el vocabulario
 cerrado de cada columna) son **la fuente de verdad**. Todo lo demás deriva de
 ahí, incluido este archivo.
 

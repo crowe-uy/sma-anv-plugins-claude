@@ -30,7 +30,8 @@ def test_documentos(plugin) -> None:
     # declararon los cuatro que subsanan C06/C09/C11, S19, S25 y S29. 30 desde el
     # 11/12/2026: el Acta que refrenda es una versión nueva de `acta_asamblea` y
     # `acta_refrendo` se fue.
-    assert len(documentos) == 30
+    # 29 desde que salió la «DJ por Pensión Alimenticia», que no existe (11/12/2026).
+    assert len(documentos) == 29
     assert "acta_refrendo" not in documentos
     alias = [d["alias"] for d in documentos.values() if d.get("alias")]
     assert len(alias) == len(set(alias)), "dos documentos comparten alias"
@@ -260,7 +261,7 @@ def test_lo_que_respondio_la_analista_el_11_de_diciembre(plugin) -> None:
     pension = sit["pension_alimenticia"]
     assert pension["estado"] == "validado"
     assert [e["documento"] for e in pension["exige"]] == ["declaracion_informales"]
-    assert "declaracion_pension_alimenticia" in _cargar(plugin, "documentos.yml")["documentos"]
+    assert "declaracion_pension_alimenticia" not in _cargar(plugin, "documentos.yml")["documentos"]
     # La Historia Laboral del dependiente ya no es una pregunta.
     assert next(e for e in sit["dependiente_fijo"]["exige"] if e["documento"] == "bps_hln")["lo_observa"] == "S16"
 
