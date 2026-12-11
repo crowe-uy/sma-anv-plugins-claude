@@ -128,3 +128,28 @@ def test_una_ficha_con_notas_valida(herramienta) -> None:
     jsonschema = pytest.importorskip("jsonschema")
     jsonschema.validate(ficha, esquema)
     assert validar is not None
+
+
+def test_deja_el_lanzador_para_abrir_guardando(paquete: pathlib.Path) -> None:
+    assert generar(str(paquete)).returncode == 0
+    lanzador = paquete / "Abrir visor.cmd"
+    assert lanzador.exists()
+    texto = lanzador.read_text(encoding="utf-8")
+    assert "abrir-paquete.py" in texto
+    assert 'set "PAQUETE=%~dp0."' in texto, "abre la carpeta donde está, no una ruta fija: el paquete se puede mover"
+    assert texto.isascii() or "anv-subsidios" in texto, "sólo la ruta del plugin puede traer letras con tilde"
+    assert all(ord(c) < 128 for linea in texto.splitlines() if linea.startswith(("echo", "rem")) for c in linea)
+
+
+def test_con_salida_aparte_no_deja_lanzador(paquete: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    destino = tmp_path / "afuera" / "X.html"
+    destino.parent.mkdir()
+    assert generar(str(paquete), "--salida", str(destino)).returncode == 0
+    assert not (destino.parent / "Abrir visor.cmd").exists()
+    assert not (paquete / "Abrir visor.cmd").exists()
+
+
+def test_el_visor_frena_si_lo_abren_con_doble_clic(plugin: pathlib.Path) -> None:
+    html = (plugin / "herramientas/plantilla-nueva.html").read_text(encoding="utf-8")
+    assert "Abrir visor.cmd" in html
+    assert "seguirSinGuardar" in html

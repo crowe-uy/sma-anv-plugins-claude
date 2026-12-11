@@ -4,7 +4,7 @@ El visor es el `index.html` que queda en la carpeta del paquete. Muestra primero
 lo que hay que resolver, deja siempre a la vista el texto para la cooperativa y
 guarda solo.
 
-Abrilo con `python abrir-paquete.py "<paquete>"`. Si lo abrís con doble clic
+Abrilo con doble clic en **`Abrir visor.cmd`**, que está en la carpeta del paquete al lado del `index.html`. Si lo abrís con doble clic
 (`file://`) no hay servidor y **nada se guarda**; el visor lo dice arriba, en
 rojo.
 

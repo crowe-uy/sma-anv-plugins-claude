@@ -472,6 +472,8 @@ def main():
             otro = candidato if candidato.exists() else None
         escribir_visor(visor, datos, destino, otro)
         print(f"escrito ({visor}): {destino}")
+    if not args.salida:
+        print(f"para abrirlo guardando, doble clic en: {escribir_lanzador(carpeta)}")
 
     socios = [f for f in fichas if f["tipo"] == "socio"]
     print(f"  {carpeta.name} · {len(socios)} socio(s)"
@@ -491,6 +493,53 @@ def nombre_del_otro(destino: pathlib.Path, visor: str) -> str:
         return f"{destino.stem}-anterior{destino.suffix}"
     base = destino.stem[: -len("-anterior")] if destino.stem.endswith("-anterior") else "index"
     return f"{base}{destino.suffix}"
+
+
+LANZADOR = "Abrir visor.cmd"
+
+# El lanzador va en ASCII a propósito: `cmd` lee el archivo con la página de
+# códigos de la consola, y un acento en un `echo` sale como basura. La ruta del
+# plugin sí puede traer letras con tilde (el nombre del usuario), y por eso el
+# archivo se escribe en UTF-8 y arranca con `chcp 65001`.
+_LANZADOR = """@echo off
+chcp 65001 >nul
+title Visor de subsidios
+rem Abre el visor de este paquete de modo que GUARDE lo que decidis.
+rem Abrir index.html con doble clic no guarda nada: usa este archivo.
+set "PAQUETE=%~dp0."
+set "ABRIR={abrir}"
+rem Si el plugin se actualizo y cambio de carpeta, se lo busca. BUSCAR va afuera
+rem del bloque: adentro, cmd lo expandiria antes de asignarlo.
+set "BUSCAR=%USERPROFILE%\\.claude\\abrir-paquete.py"
+if not exist "%ABRIR%" (
+  for /f "delims=" %%F in ('dir /s /b "%BUSCAR%" 2^>nul ^| findstr /i "anv-subsidios"') do set "ABRIR=%%F"
+)
+if not exist "%ABRIR%" (
+  echo.
+  echo No encuentro el plugin anv-subsidios en esta maquina.
+  echo Abri Claude Code y pedi: abri el visor de este paquete.
+  echo.
+  pause
+  exit /b 1
+)
+echo Abriendo el visor. Deja esta ventana abierta mientras trabajas:
+echo se cierra sola un rato despues de que cierres el visor.
+python "%ABRIR%" "%PAQUETE%"
+if errorlevel 1 pause
+"""
+
+
+def escribir_lanzador(carpeta: pathlib.Path) -> pathlib.Path:
+    """Deja en el paquete el archivo que abre el visor con doble clic y guardando.
+
+    Las analistas abrían `index.html` directamente, y así no hay servidor: el
+    visor no puede guardar. El lanzador llama a `abrir-paquete.py` con la
+    carpeta donde él mismo está, así que sigue sirviendo si el paquete se mueve.
+    """
+    abrir = pathlib.Path(__file__).resolve().parent / "abrir-paquete.py"
+    destino = carpeta / LANZADOR
+    destino.write_text(_LANZADOR.format(abrir=abrir), encoding="utf-8", newline="\r\n")
+    return destino
 
 
 def escribir_visor(visor: str, datos: dict, destino: pathlib.Path, otro: pathlib.Path | None) -> None:

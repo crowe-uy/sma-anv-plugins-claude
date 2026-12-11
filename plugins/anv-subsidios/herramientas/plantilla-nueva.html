@@ -559,7 +559,7 @@ function pintarGuardado(){
   g.className = "guardado";
   if(servidor === "file"){
     g.className = "guardado mal";
-    g.innerHTML = "<b>Nada se guarda</b>: abriste el archivo con doble clic. Abrilo con abrir-paquete.py para que guarde.";
+    g.innerHTML = "<b>Nada se guarda</b>: abriste el archivo con doble clic. Cerralo y abrí «Abrir visor.cmd», que está en esta carpeta.";
   } else if(servidor === "sin"){
     g.className = "guardado mal";
     g.innerHTML = "<b>Nada se guarda</b>: esta página no la sirve abrir-paquete.py.";
@@ -1176,6 +1176,24 @@ document.addEventListener("error", function(e){
 function latir(){
   if(!sesion) return;
   try{ fetch("/__vivo?s=" + encodeURIComponent(sesion), {method: "POST", keepalive: true}).catch(function(){}); }catch(e){}
+}
+/* Abierto con doble clic no hay quien guarde. El aviso de arriba no alcanzó: las
+   analistas trabajaban igual y perdían lo decidido. Así que se frena antes de
+   empezar, y seguir sin guardar es una decisión que hay que tomar a propósito. */
+if(location.protocol === "file:" && !(D || {}).anonimizado){
+  var freno = document.createElement("div");
+  freno.setAttribute("role", "alertdialog");
+  freno.style.cssText = "position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.62);padding:20px";
+  freno.innerHTML = '<div style="background:var(--papel);color:var(--tinta);border:1px solid var(--linea);border-radius:10px;' +
+    'max-width:560px;padding:26px 28px;font-size:16px;line-height:1.5">' +
+    '<h2 style="font-size:20px;margin:0 0 10px">Así abierto, el visor no guarda</h2>' +
+    '<p style="margin:0 0 10px">Abriste <b>index.html</b> con doble clic. De esta forma lo que decidas, edites o anotes ' +
+    '<b>se pierde al cerrar</b>.</p>' +
+    '<p style="margin:0 0 16px">Cerrá esta pestaña y hacé doble clic en <b>«Abrir visor.cmd»</b>, que está en la misma ' +
+    'carpeta que este archivo. Abre este mismo visor, pero guardando.</p>' +
+    '<button class="btn" id="seguirSinGuardar">Seguir igual, sólo para mirar</button></div>';
+  document.body.appendChild(freno);
+  freno.querySelector("#seguirSinGuardar").addEventListener("click", function(){ freno.remove(); });
 }
 if(location.protocol !== "file:"){
   fetch("/__quien").then(function(r){ return r.json(); }).then(function(i){

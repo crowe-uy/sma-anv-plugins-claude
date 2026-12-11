@@ -38,3 +38,6 @@ Thumbs.db
 
 # Worktrees de los agentes
 .claude/worktrees/
+
+# Templates de la ANV y planes de trabajo: no se publican
+anv-subsidios/templates/
