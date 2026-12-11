@@ -379,6 +379,13 @@ que compara contra una versión que no existe, y lo que depende de un dato de GA
 analista todavía no cargó. Y arma los `campos_analista` para que el visor dibuje dónde
 cargarlos.
 
+**Un socio sin Formulario F21 no se sigue analizando**: `preevaluar.py` deja a S04 observado
+—«No se presentó el Formulario F21 del socio N»— y a todos los demás controles del socio sin
+evaluar (`no_exigible`: «No se evalúa: falta el Formulario F21, que se observa»). Lo mismo
+vale, control por control, para un documento que el control `requiere` y no llegó. Cuando a
+una unidad no le queda nada en `para_el_agente`, `preevaluar.py` deja un `juicio.json` vacío
+y **no hace falta lanzar un evaluador**: va directo a `fusionar-evaluado.py`.
+
 ```
 agente evaluador (sonnet), uno por unidad  ->  db/evaluado/<unidad>/juicio.json
 python "<plugin>/herramientas/fusionar-evaluado.py" "<paquete>" --aplicar
