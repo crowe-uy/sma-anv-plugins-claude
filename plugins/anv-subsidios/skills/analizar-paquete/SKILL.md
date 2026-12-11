@@ -389,6 +389,17 @@ El evaluador **no abre un solo documento**: lee la ficha. El fusionador deriva `
 y los erraba en la mitad de los casos— y recalcula por su cuenta C06, C17 y S08, cantando
 si el agente concluyó otra cosa.
 
+**Después de fundir, lo que no se le pide.** Si el evaluador marcó `documentos_que_sobran` —un papel válido
+del catálogo que a esa persona no le corresponde—, el fusionador deja la marca `apartado` en la ficha y
+este paso mueve los archivos, sin confirmación. Va **antes de generar el visor**, que ya no lo muestra:
+
+```bash
+python "<plugin>/herramientas/apartar-sobrantes.py" "<paquete>" --aplicar --solo no-pedidos
+```
+
+Las rutas de la ficha pasan a apuntar a `Fuera del análisis/…`, así que nada queda roto, y la observación
+que menciona el papel (S22) sale igual. Guardate el resumen: se lo contás a la analista al final.
+
 **Si el catálogo sumó controles después de evaluar** —S31 en las fichas de antes de
 0.5.0—, `estado-paquete.py` lo dice y los nombra: no rehagas la unidad, evaluá sólo esos.
 
@@ -558,7 +569,10 @@ Lo que el script no sabe y vos sí, agregalo a mano. Lo que importa es esto:
 - los socios salteados por tener `Obs/`;
 - **lo que se apartó**, con su motivo, tal como lo imprimieron los dos pasos de `apartar-sobrantes.py`:
   qué archivo, por qué salió (duplicado exacto de cuál, hoja en blanco, o papel que no es ningún
-  documento del catálogo) y que quedó en `Fuera del análisis/`. La analista no tuvo que confirmar
+  documento del catálogo) y que quedó en `Fuera del análisis/`. **Y los documentos que sobran**
+  —el paso `--solo no-pedidos`—: cuál era, de quién y el motivo que escribió el evaluador («presentó
+  una DJ de ingresos informales por un ingreso de monotributo»); la observación que lo menciona sigue
+  saliendo. La analista no tuvo que confirmar
   nada, así que tiene que enterarse acá. Decile también que puede abrir esa carpeta, y que si un
   papel apartado resulta ser un documento válido alcanza con que lo pida: se devuelve a su lugar con
   `apartar-sobrantes.py "<paquete>" --aplicar --devolver "<ruta>"` y se vuelve a leer la unidad a la

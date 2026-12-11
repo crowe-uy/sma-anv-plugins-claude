@@ -32,6 +32,13 @@ donde se cuelan los errores de escritura.
 vive en la raíz: una ruta relativa al socio produce un enlace roto. Vale para
 `archivos[].ruta`, `evidencia.archivo` y `archivos_sin_ubicar[].ruta`.
 
+**`documentos.<tipo>.apartado`** (1.4, opcional): `{motivo, control, archivos?}`. Lo deja
+`fusionar-evaluado.py` cuando el evaluador dice que ese documento a esa persona no se le
+pide; `archivos` son rutas originales y faltan si sobra el documento entero. Después
+`apartar-sobrantes.py --solo no-pedidos` mueve los archivos a `Fuera del análisis/` y
+**reescribe las rutas de la ficha** a su lugar nuevo (`--devolver` las vuelve y saca la marca).
+El visor no muestra ese documento; los controles que lo mencionan sí.
+
 Un archivo por socio y no uno por paquete: en un reenvío cambia un socio, no los
 38. Evita reescribir todo, evita que dos analistas se pisen, y mantiene los diffs
 chicos.

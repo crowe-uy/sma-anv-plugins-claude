@@ -55,5 +55,5 @@ un instante después de cada cambio; arriba dice «Guardado HH:MM», «Guardando
 error. Una ficha de esquema anterior al 1.2 muestra un aviso: hay que reanalizar el
 paquete.
 
-Lo que no es parte del análisis —duplicados exactos, hojas en blanco y papeles que no son ningún documento del catálogo— el visor no lo muestra:
+Lo que no es parte del análisis —duplicados exactos, hojas en blanco, papeles que no son ningún documento del catálogo y documentos que a esa persona no se le piden— el visor no lo muestra (una observación que menciona un documento apartado sigue saliendo):
 queda en la carpeta `Fuera del análisis/` del paquete, con un `LEEME.txt` que dice qué es cada cosa y por qué salió.
