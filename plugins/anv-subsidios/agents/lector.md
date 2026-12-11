@@ -356,6 +356,10 @@ que no existen y que un control concluya sobre nada. Y el `motivo` es lo **únic
 describe qué es ese archivo: la ruta no dice nada, y es lo que lee la analista en el
 informe del paquete.
 
+Si la hoja está **en blanco o vacía**, el `motivo` empieza diciendo «hoja en blanco»: es
+lo que reconoce `apartar-sobrantes.py` para sacarla del paquete. Y si no se lee, empieza con
+«ilegible»: ésa **no** se aparta, se observa.
+
 Casos reales que van ahí, para que se vea de qué tamaño es la categoría: tickets de
 Redpagos, una Planilla de Nuevas Autoridades del MVOT, una Declaración Jurada por Pensión
 Alimenticia, cartas de solicitud dirigidas a la ANV.

@@ -38,7 +38,7 @@ import pathlib
 import re
 import sys
 
-from comun import cargar_herramienta
+from comun import cargar_herramienta, leer_apartados
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -226,6 +226,9 @@ def proyectar(raiz: pathlib.Path, val):
     # Los md5 de TODO lo que hay en disco, no sólo de lo reclamado: el cruce de
     # duplicados necesita el hash de la página que nadie nombró.
     md5s = hashes_de(raiz, val.renders_del_paquete(raiz))
+    # Lo que `apartar-sobrantes.py` ya movió sigue nombrado en `sin_clasificar`
+    # —el lector lo vio antes de que se apartara— y su md5 está en el registro.
+    md5s.update({x["ruta_original"]: x["md5"] for x in leer_apartados(raiz) if x.get("md5")})
 
     for d in sorted(ext.iterdir()):
         if not d.is_dir():

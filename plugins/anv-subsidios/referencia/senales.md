@@ -143,6 +143,39 @@ catálogo sí declara — vale una segunda mirada del lector antes de darla por 
 
 ---
 
+## `apartar-sobrantes.py`
+
+Mueve a `Fuera del análisis/` los duplicados exactos y las hojas en blanco, y deja el registro
+en `LEEME.txt` y `apartados.json` de esa carpeta. No borra nada; lo que movió se devuelve con
+`--devolver "<ruta>"`.
+
+### `N página(s) ilegible(s) NO se apartan`
+
+Una página que no se lee no sobra: se observa (S02). Se queda donde está.
+
+### `N papel(es) sin clasificar que no son hojas en blanco se quedan`
+
+Un ticket, una planilla, una carta: el catálogo no los declara pero son papeles de verdad, y
+la analista los ve en el informe con el `motivo` del lector. Sólo se aparta lo que el lector
+dijo que es una hoja en blanco o vacía.
+
+### `se deja, no es una copia que sobre: A = B`
+
+El mismo archivo en carpetas de socios distintos. Puede ser un documento que dos socios
+comparten de verdad —apartar uno le dejaría a un socio sin él—, así que no se toca. Si es un
+error de armado, la analista lo ve y decide.
+
+### `! <ruta>: ya hay algo en Fuera del análisis/…`
+
+El destino está ocupado. No se pisa: no se mueve ni uno ni otro.
+
+### `todavía no hay db/manifiesto.json`
+
+Las hojas en blanco salen de `sin_clasificar`, así que se apartan después de
+`derivar-manifiesto.py`. Los duplicados no esperan: van antes de leer.
+
+---
+
 ## `fusionar-extraido.py`
 
 ### `✗ no valida: cedula ... el digito verificador no cierra` · `formato ... y el declarado es ...`

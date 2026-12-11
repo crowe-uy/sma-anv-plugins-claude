@@ -9,6 +9,7 @@ import pathlib
 import sys
 
 import pymupdf
+from comun import en_area_de_lectura
 
 DPI = 200
 
@@ -100,7 +101,7 @@ def main(raiz):
         # `render-pdfs.py "<paquete>"` despues del apartado volvia a abrir el PDF
         # del padron.
         rel = pdf.relative_to(raiz).as_posix()
-        if rel.startswith("db/") or "/db/" in rel:
+        if not en_area_de_lectura(rel) or "/db/" in rel:
             continue
         # Y un documento que el catalogo declara `lee: script` tampoco se
         # renderiza: sus datos los saca un parser de la capa de texto, asi que
