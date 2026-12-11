@@ -1,12 +1,13 @@
 # Cómo se trabaja en el visor
 
-El visor es el `index.html` que queda en la carpeta del paquete. Muestra primero
+El visor se abre con **`Abrir visor.cmd`**, el archivo que queda en la carpeta del paquete. Muestra primero
 lo que hay que resolver, deja siempre a la vista el texto para la cooperativa y
 guarda solo.
 
-Abrilo con doble clic en **`Abrir visor.cmd`**, que está en la carpeta del paquete al lado del `index.html`. Si lo abrís con doble clic
-(`file://`) no hay servidor y **nada se guarda**; el visor lo dice arriba, en
-rojo.
+Doble clic en `Abrir visor.cmd` y se abre en el navegador. Queda una ventana negra abierta mientras
+trabajás: es la que guarda, y se cierra sola un rato después de cerrar el visor. El archivo del visor
+en sí está en `db/index.html`; si lo abrís directamente no hay quien guarde, y el visor frena con un
+aviso que te manda al lanzador.
 
 Hasta la versión 0.7 el visor era otro. Si hace falta volver a verlo,
 `python generar-ficha.py "<paquete>" --visor ambos` lo deja al lado como

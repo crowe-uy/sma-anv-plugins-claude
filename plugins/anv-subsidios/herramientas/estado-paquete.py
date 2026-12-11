@@ -303,7 +303,9 @@ def visor_al_dia(raiz: pathlib.Path) -> bool | None:
     `index.html` que no se deja leer así —de otra versión, anonimizado— se
     compara la fecha.
     """
-    html = raiz / "index.html"
+    html = raiz / "db" / "index.html"
+    if not html.exists():
+        html = raiz / "index.html"          # paquetes generados antes de 0.8.6
     if not html.exists():
         return None
     db = raiz / "db"
@@ -491,7 +493,7 @@ def estado(raiz: pathlib.Path):
         "socios": {"esperados": [], "hechos": [], "extraidos": [],
                    "faltan": [], "invalidos": [], "con_avisos": [],
                    "a_medias": {}, "catalogo_nuevo": {}, "unidad": {}},
-        "visor": (raiz / "index.html").exists(),
+        "visor": (raiz / "db" / "index.html").exists() or (raiz / "index.html").exists(),
         "deriva": [],
         "consultas": {},
         "consultas_socio": {},

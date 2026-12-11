@@ -192,7 +192,7 @@ el documento diga otro.
 ### La planilla de SIGB
 
 La analista completa `plantillas/Planilla Sigb.xlsx` —la que viaja con el plugin— y la
-deja **en la raíz del paquete**. Trae la cooperativa, el régimen, la cuota del préstamo,
+deja **en `DOCS/`, con los documentos de la cooperativa** (también se encuentra si queda en la raíz). Trae la cooperativa, el régimen, la cuota del préstamo,
 el calculador, la fecha de solicitud, el mes de carga y un renglón por socio con el tipo
 de trámite, la fecha de la última modificación y si está al día. Se reconoce por
 contenido, no por nombre, y el `.docx` de antes se sigue leyendo; si están los dos, gana
@@ -429,7 +429,12 @@ python "<plugin>/herramientas/abrir-paquete.py" "<paquete>"
 ```
 
 Lo segundo lo sirve desde localhost, que es lo que le permite al visor **escribir las
-fichas solo**, sin pedir carpeta ni descargar nada. Con doble clic no puede.
+fichas solo**, sin pedir carpeta ni descargar nada.
+
+El visor queda en `db/index.html`, no en la raíz: ahí la analista lo abría con doble clic, y
+así no guarda. En la raíz queda **`Abrir visor.cmd`**, que hace lo mismo que el segundo comando.
+**Decíselo a la analista al terminar**: para volver a abrir el paquete más tarde, doble clic en
+`Abrir visor.cmd`; no hace falta pedírselo a Claude.
 
 El visor lleva las fichas adentro. Si alguna cambia después de generarlo —se refundió,
 se evaluó de nuevo—, `siguiente:` dice **«regenerar el visor»** y no «completo»: guardar

@@ -38,24 +38,38 @@ def datos_embebidos(html: pathlib.Path) -> dict:
     return json.loads(m.group(1))
 
 
+def visores(paquete: pathlib.Path) -> set[str]:
+    """Los archivos de visor que hay en el paquete, relativos a su raíz."""
+    return {p.relative_to(paquete).as_posix() for p in [*paquete.glob("index*.html"), *paquete.glob("db/index*.html")]}
+
+
 def test_por_defecto_escribe_solo_el_vigente(paquete: pathlib.Path) -> None:
     r = generar(str(paquete))
     assert r.returncode == 0, r.stderr
-    assert {p.name for p in paquete.glob("index*.html")} == {"index.html"}
-    assert "cede_a" in datos_embebidos(paquete / "index.html")["catalogo"]["S02"], "index.html es el visor nuevo"
+    assert visores(paquete) == {"db/index.html"}, "en la raíz no queda ningún index: sólo el lanzador"
+    assert "cede_a" in datos_embebidos(paquete / "db/index.html")["catalogo"]["S02"], "es el visor nuevo"
+    assert datos_embebidos(paquete / "db/index.html")["raiz"] == "../"
 
 
 def test_saca_el_index_nuevo_que_dejaron_las_versiones_anteriores(paquete: pathlib.Path) -> None:
-    (paquete / "index-nuevo.html").write_text("<html>viejo</html>", encoding="utf-8")
+    nuestro = '<html><script id="datos" type="application/json">{}</script></html>'
+    (paquete / "index-nuevo.html").write_text(nuestro, encoding="utf-8")
+    (paquete / "index.html").write_text(nuestro, encoding="utf-8")
     assert generar(str(paquete)).returncode == 0
-    assert not (paquete / "index-nuevo.html").exists()
+    assert visores(paquete) == {"db/index.html"}
 
 
-@pytest.mark.parametrize("visor,esperados", [("nuevo", {"index.html"}), ("anterior", {"index-anterior.html"}),
-                                              ("ambos", {"index.html", "index-anterior.html"})])
+def test_no_borra_un_index_que_no_es_un_visor(paquete: pathlib.Path) -> None:
+    (paquete / "index.html").write_text("<html>una página que dejó la cooperativa</html>", encoding="utf-8")
+    assert generar(str(paquete)).returncode == 0
+    assert (paquete / "index.html").exists()
+
+
+@pytest.mark.parametrize("visor,esperados", [("nuevo", {"db/index.html"}), ("anterior", {"index-anterior.html"}),
+                                              ("ambos", {"db/index.html", "index-anterior.html"})])
 def test_visor_respeta_la_eleccion(paquete: pathlib.Path, visor: str, esperados: set[str]) -> None:
     assert generar(str(paquete), "--visor", visor).returncode == 0
-    assert {p.name for p in paquete.glob("index*.html")} == esperados
+    assert visores(paquete) == esperados
 
 
 def test_salida_con_ambos_pone_sufijo_al_anterior(paquete: pathlib.Path, tmp_path: pathlib.Path) -> None:
@@ -68,7 +82,7 @@ def test_salida_con_ambos_pone_sufijo_al_anterior(paquete: pathlib.Path, tmp_pat
 
 def test_el_nuevo_embebe_fichas_y_catalogo(paquete: pathlib.Path) -> None:
     generar(str(paquete), "--visor", "ambos")
-    nuevo, actual = datos_embebidos(paquete / "index.html"), datos_embebidos(paquete / "index-anterior.html")
+    nuevo, actual = datos_embebidos(paquete / "db/index.html"), datos_embebidos(paquete / "index-anterior.html")
     assert nuevo["fichas"][0]["identificacion"]["socio"] == 99
     assert nuevo["fichas"][0]["_archivo"] == "socio-99.json"
     assert "S01" in nuevo["catalogo"] and "cede_a" in nuevo["catalogo"]["S02"]
@@ -77,18 +91,18 @@ def test_el_nuevo_embebe_fichas_y_catalogo(paquete: pathlib.Path) -> None:
 
 def test_los_dos_se_enlazan(paquete: pathlib.Path) -> None:
     generar(str(paquete), "--visor", "ambos")
-    assert datos_embebidos(paquete / "index.html")["enlaceOtro"]["href"] == "index-anterior.html"
-    assert datos_embebidos(paquete / "index-anterior.html")["enlaceOtro"]["href"] == "index.html"
+    assert datos_embebidos(paquete / "db/index.html")["enlaceOtro"]["href"] == "../index-anterior.html"
+    assert datos_embebidos(paquete / "index-anterior.html")["enlaceOtro"]["href"] == "db/index.html"
 
 
 def test_el_vigente_solo_no_enlaza_a_un_visor_que_no_esta(paquete: pathlib.Path) -> None:
     generar(str(paquete))
-    assert "enlaceOtro" not in datos_embebidos(paquete / "index.html")
+    assert "enlaceOtro" not in datos_embebidos(paquete / "db/index.html")
 
 
 def test_anonimizar_sigue_andando_en_el_nuevo(paquete: pathlib.Path) -> None:
     assert generar(str(paquete), "--anonimizar", "--visor", "nuevo").returncode == 0
-    assert datos_embebidos(paquete / "index.html")["anonimizado"] is True
+    assert datos_embebidos(paquete / "db/index.html")["anonimizado"] is True
 
 
 def test_el_javascript_del_nuevo_tiene_sintaxis_valida(tmp_path: pathlib.Path) -> None:

@@ -20,6 +20,7 @@ Por eso no se copia dentro de cada paquete — se regenera.
 """
 import argparse
 import json
+import os
 import pathlib
 import re
 import sys
@@ -454,22 +455,31 @@ def main():
         "docOrder": doc_order,
     }
 
-    salida = pathlib.Path(args.salida) if args.salida else carpeta / "index.html"
+    salida = pathlib.Path(args.salida) if args.salida else carpeta / "db" / "index.html"
     if not salida.is_absolute():
         salida = pathlib.Path.cwd() / salida
     destinos = rutas_de_salida(salida, args.visor)
-    if args.visor == "anterior" and not args.salida:
-        destinos = {"anterior": carpeta / "index-anterior.html"}
     if not args.salida:
-        # De 0.7.1 a 0.7.4 el visor vigente se llamaba así, al lado del de antes.
-        # Dejarlo sería tener dos archivos distintos que dicen ser «el nuevo».
-        (carpeta / "index-nuevo.html").unlink(missing_ok=True)
+        # En el paquete el visor vigente va adentro de `db/`: en la raíz la
+        # analista lo abría con doble clic, y así no guarda. A la vista queda
+        # sólo «Abrir visor.cmd». El anterior, que se pide a propósito, va en
+        # la raíz como siempre.
+        destinos = {v: (carpeta / "db" / "index.html" if v == "nuevo" else carpeta / "index-anterior.html")
+                    for v in destinos}
+        sacar_visores_viejos(carpeta)
 
     for visor, destino in destinos.items():
         otro = destinos.get("nuevo" if visor == "anterior" else "anterior")
-        if otro is None:
+        if otro is None and args.salida:
             candidato = destino.with_name(nombre_del_otro(destino, visor))
             otro = candidato if candidato.exists() else None
+        elif otro is None:
+            candidato = carpeta / "index-anterior.html" if visor == "nuevo" else carpeta / "db" / "index.html"
+            otro = candidato if candidato.exists() else None
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        # Las rutas de una ficha son relativas a la raíz del paquete: el visor
+        # necesita saber cómo llegar ahí desde donde quedó.
+        datos["raiz"] = "../" if not args.salida and visor == "nuevo" else ""
         escribir_visor(visor, datos, destino, otro)
         print(f"escrito ({visor}): {destino}")
     if not args.salida:
@@ -529,6 +539,24 @@ if errorlevel 1 pause
 """
 
 
+def sacar_visores_viejos(carpeta: pathlib.Path) -> None:
+    """Borra de la raíz del paquete los visores que dejaron las versiones anteriores.
+
+    Hasta 0.8.5 el visor era `index.html` en la raíz (y de 0.7.1 a 0.7.4,
+    `index-nuevo.html`). Sólo se borra lo que es un visor nuestro: el archivo
+    tiene que traer el bloque de datos que escribe este script.
+    """
+    for nombre in ("index.html", "index-nuevo.html"):
+        viejo = carpeta / nombre
+        try:
+            es_nuestro = viejo.is_file() and '<script id="datos" type="application/json">' in viejo.read_text(
+                encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if es_nuestro:
+            viejo.unlink()
+
+
 def escribir_lanzador(carpeta: pathlib.Path) -> pathlib.Path:
     """Deja en el paquete el archivo que abre el visor con doble clic y guardando.
 
@@ -549,7 +577,7 @@ def escribir_visor(visor: str, datos: dict, destino: pathlib.Path, otro: pathlib
     contenido = dict(datos, catalogo=cargar_controles(extendido=nuevo))
     if otro is not None:
         contenido["enlaceOtro"] = {
-            "href": otro.name,
+            "href": pathlib.Path(os.path.relpath(otro, destino.parent)).as_posix(),
             "texto": "Ver en el visor anterior" if nuevo else "Volver al visor vigente",
         }
     # El < se escapa para no cerrar el <script> que contiene el JSON.

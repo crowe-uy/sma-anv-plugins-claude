@@ -235,7 +235,7 @@ def test_copiar_sin_fechas_no_manda_a_forzar(tmp_path: pathlib.Path, orden: str)
     for i, p in enumerate(sorted(db.rglob("*.json"), reverse=True)):
         t = 1_000_000 + (i * 100 if orden == "al_reves" else 0)
         os.utime(p, (t, t))
-    os.utime(raiz / "index.html", (900_000, 900_000))
+    os.utime(raiz / "db" / "index.html", (900_000, 900_000))
     e = EP.estado(raiz)
     assert e["falta_fundir"] == {"extraccion": [], "evaluacion": [], "lectura": []}
     assert e["reevaluar"] == {}

@@ -543,6 +543,7 @@ function nombreArchivo(f){
 }
 function rutaEnServidor(f){
   var dir = decodeURIComponent(location.pathname).replace(/\/[^\/]*$/, "").replace(/^\/+/, "");
+  dir = dir.replace(/(^|\/)db$/, "");            /* el visor está en db/: la raíz del paquete es la de arriba */
   return (dir ? dir + "/" : "") + "db/" + nombreArchivo(f);
 }
 async function tokenServidor(){
@@ -559,7 +560,7 @@ function pintarGuardado(){
   g.className = "guardado";
   if(servidor === "file"){
     g.className = "guardado mal";
-    g.innerHTML = "<b>Nada se guarda</b>: abriste el archivo con doble clic. Cerralo y abrí «Abrir visor.cmd», que está en esta carpeta.";
+    g.innerHTML = "<b>Nada se guarda</b>: abriste el archivo con doble clic. Cerralo y abrí «Abrir visor.cmd», que está en la carpeta del paquete.";
   } else if(servidor === "sin"){
     g.className = "guardado mal";
     g.innerHTML = "<b>Nada se guarda</b>: esta página no la sirve abrir-paquete.py.";
@@ -941,7 +942,9 @@ function pintarPaquete(){
 
 /* ---- la vista del documento: la página a la izquierda, lo leído a la derecha. */
 var EXT_IMG = /\.(jpe?g|png|gif|webp|bmp)$/i;
-function urlRuta(r){ return String(r).split("/").map(encodeURIComponent).join("/"); }
+/* Las rutas de la ficha son relativas a la raíz del paquete, y el visor vive en
+   `db/`: `D.raiz` dice cómo llegar a la raíz desde acá. */
+function urlRuta(r){ return (D.raiz || "") + String(r).split("/").map(encodeURIComponent).join("/"); }
 function pintarPanel(){
   var u = actualFicha();
   var f = fichaDe(panel.fu), dd = f && f.documentos && f.documentos[panel.t], ver = dd && dd.versiones[panel.vi];
@@ -1189,8 +1192,8 @@ if(location.protocol === "file:" && !(D || {}).anonimizado){
     '<h2 style="font-size:20px;margin:0 0 10px">Así abierto, el visor no guarda</h2>' +
     '<p style="margin:0 0 10px">Abriste <b>index.html</b> con doble clic. De esta forma lo que decidas, edites o anotes ' +
     '<b>se pierde al cerrar</b>.</p>' +
-    '<p style="margin:0 0 16px">Cerrá esta pestaña y hacé doble clic en <b>«Abrir visor.cmd»</b>, que está en la misma ' +
-    'carpeta que este archivo. Abre este mismo visor, pero guardando.</p>' +
+    '<p style="margin:0 0 16px">Cerrá esta pestaña y hacé doble clic en <b>«Abrir visor.cmd»</b>, que está en la carpeta ' +
+    'del paquete, una arriba de ésta. Abre este mismo visor, pero guardando.</p>' +
     '<button class="btn" id="seguirSinGuardar">Seguir igual, sólo para mirar</button></div>';
   document.body.appendChild(freno);
   freno.querySelector("#seguirSinGuardar").addEventListener("click", function(){ freno.remove(); });

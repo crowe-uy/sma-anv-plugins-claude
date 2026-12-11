@@ -15,7 +15,7 @@ Hacía falta porque la API de archivos del navegador —el otro camino— obliga
 señalar la carpeta a mano, el permiso caduca al recargar, y la llamada tiene que
 ser parte del clic. Queda de respaldo para cuando no hay servidor.
 
-Sirve los visores del paquete: `index.html` (el vigente) e `index-anterior.html`
+Sirve los visores del paquete: `db/index.html` (el vigente) e `index-anterior.html`
 (el nuevo). Escriben la misma ficha por el mismo camino, y al abrir se imprimen
 las dos direcciones.
 
@@ -60,7 +60,17 @@ LATIDO_SEG = 8
 GRACIA_SEG = 30
 # Lo único que el visor tiene derecho a escribir.
 # Los dos visores que genera generar-ficha.py, con cómo se nombran al imprimirlos.
-VISORES = {"index.html": "visor", "index-anterior.html": "visor anterior"}
+# Rutas relativas a la carpeta del paquete. El vigente vive en `db/` desde 0.8.6.
+VISORES = {"db/index.html": "visor", "index-anterior.html": "visor anterior"}
+
+
+def paquete_de(visor: pathlib.Path) -> pathlib.Path | None:
+    """La carpeta del paquete al que pertenece este archivo de visor, o None si no es uno."""
+    if visor.name == "index.html" and visor.parent.name == "db":
+        return visor.parent.parent
+    if visor.name == "index-anterior.html":
+        return visor.parent
+    return None
 NOMBRE_FICHA = re.compile(r"^(cooperativa|socio-\d{1,4})\.json$")
 
 
@@ -72,7 +82,10 @@ def hay_que_regenerar(visor: pathlib.Path) -> bool:
     pasar al otro visor, mostraba lo de antes, y guardar desde ahí pisaba lo
     que acababa de decidir.
     """
-    fichas = list((visor.parent / "db").glob("*.json"))
+    paquete = paquete_de(visor)
+    if paquete is None:
+        return False
+    fichas = list((paquete / "db").glob("*.json"))
     if not fichas:
         return False
     if not visor.exists():
@@ -94,13 +107,14 @@ def regenerar(carpeta: pathlib.Path) -> None:
 
 
 def paquetes_en(raiz: pathlib.Path):
-    """Las carpetas servibles, ordenadas. Un paquete tiene index.html, index-anterior.html o db/."""
+    """Las carpetas servibles, ordenadas. Un paquete tiene db/index.html, index-anterior.html o db/."""
     if any((raiz / v).exists() for v in VISORES) or (raiz / "db").is_dir():
         return [raiz]
     encontrados = []
     for p in sorted(q for v in VISORES for q in raiz.rglob(v)):
-        if p.parent not in encontrados:
-            encontrados.append(p.parent)
+        paquete = paquete_de(p)
+        if paquete is not None and paquete not in encontrados:
+            encontrados.append(paquete)
     return sorted(encontrados)
 
 
@@ -259,7 +273,7 @@ def main():
     # agrega un puerto más que alguien va a olvidar.
     ya, info = buscar_nuestro(raiz)
     if ya:
-        url = f"http://localhost:{ya}/" + ("index.html" if unico else "")
+        url = f"http://localhost:{ya}/" + ("db/index.html" if unico else "")
         print(f"  ya hay un servidor para esta carpeta en :{ya}")
         for rotulo, dir_ in (direcciones(f"http://localhost:{ya}", raiz) if unico else [("paquetes", url)]):
             print(f"  {rotulo}: {dir_}")
@@ -349,8 +363,8 @@ def main():
                 self.wfile.write(cuerpo)
                 return
             pedido = pathlib.Path(self.translate_path(self.path.split("?")[0]))
-            if pedido.name in VISORES and hay_que_regenerar(pedido):
-                regenerar(pedido.parent)
+            if paquete_de(pedido) is not None and hay_que_regenerar(pedido):
+                regenerar(paquete_de(pedido))
             super().do_GET()
 
         def _mia(self):
@@ -430,7 +444,7 @@ def main():
     servidor = http.server.ThreadingHTTPServer(("127.0.0.1", puerto), handler)
     vida = Vida(lambda: threading.Thread(target=servidor.shutdown, daemon=True).start(),
                 gracia=args.gracia)
-    url = f"http://localhost:{puerto}/" + ("index.html" if unico else "")
+    url = f"http://localhost:{puerto}/" + ("db/index.html" if unico else "")
 
     print(f"{len(paqs)} paquete(s) desde {raiz}")
     for p in paqs:

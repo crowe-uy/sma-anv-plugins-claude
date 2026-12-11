@@ -188,7 +188,8 @@ Lo que queda en la carpeta del paquete:
 
 | | |
 |---|---|
-| `index.html` | el visor: lo que abre, lee y edita la analista. Sale de `plantilla-nueva.html`. El de antes de 0.8.0 (`plantilla.html`) se genera a pedido, con `--visor ambos`, como `index-anterior.html` |
+| `Abrir visor.cmd` | lo único que la analista abre: doble clic, y levanta el visor guardando |
+| `db/index.html` | el visor: lo que lee y edita la analista. Va adentro de `db/` para que no lo abran con doble clic, que no guarda. Sale de `plantilla-nueva.html`. El de antes de 0.8.0 (`plantilla.html`) se genera a pedido, con `--visor ambos`, como `index-anterior.html` |
 | `db/paquete.json` | identificación e inventario del paquete |
 | `db/manifiesto.json` | qué documento es cada página — **derivado**, no lo escribe un agente |
 | `db/cooperativa.json`, `db/socio-NN.json` | las fichas: datos y controles, con su evidencia |
@@ -204,7 +205,8 @@ lo sigue leyendo si está, pero el pipeline ya no lo escribe.
 
 `<unidad>` es literalmente `cooperativa` o `socio-NN`. Y **toda ruta de archivo
 dentro de una ficha es relativa a la raíz del paquete** (`43/Socio_43-0003.jpg`),
-porque el `index.html` vive ahí: una ruta relativa al socio da un enlace roto.
+porque así las escribe el lector y así las resuelve el visor, que sabe volver
+a la raíz desde `db/`: una ruta relativa al socio da un enlace roto.
 
 ## El catálogo es la autoridad
 
@@ -243,7 +245,7 @@ En la práctica:
   `P1`, `P2`…; cuál es cuál lo dice `anv-subsidios/casos/CLAVES-paquetes.md`,
   que no entra a git. Vale también para los mensajes de commit.
 - No pegar nada de ahí en un servicio externo ni publicarlo en un artifact.
-- **Los resultados también se quedan ahí**: `db/`, `index.html` e `informe.md`
+- **Los resultados también se quedan ahí**: `db/` —con el visor adentro— e `informe.md`
   viven dentro de la carpeta del paquete y no suben al repositorio.
 - Para mostrar un caso afuera: `generar-ficha.py --anonimizar`, que enmascara
   cédulas, RUC, correos, nombres, empleadores y domicilios, también dentro del

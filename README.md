@@ -138,7 +138,8 @@ En la carpeta del paquete, después de analizarlo:
 
 | | |
 |---|---|
-| `index.html` | **el visor.** Es lo que abre, lee y edita la analista. El de antes de 0.8.0 se genera a pedido como `index-anterior.html` |
+| `Abrir visor.cmd` | **lo que abre la analista**, con doble clic. Levanta el visor de modo que guarde |
+| `db/index.html` | el visor. Está adentro de `db/` a propósito: abierto con doble clic no guarda. El de antes de 0.8.0 se genera a pedido como `index-anterior.html` |
 | `db/cooperativa.json`, `db/socio-NN.json` | **las fichas:** los datos de cada documento y el resultado de cada control, con su evidencia (archivo y página) |
 | `db/paquete.json` | lo que vale para todo el paquete: régimen, fecha de solicitud, inventario de archivos |
 | `db/manifiesto.json` | qué documento es cada página |
@@ -153,7 +154,7 @@ antes de copiar nada.
 ## Para la analista
 
 **[`plugins/anv-subsidios/referencia/leer-el-visor.md`](plugins/anv-subsidios/referencia/leer-el-visor.md)**
-— cómo leer el `index.html`, sección por sección: dónde está el texto para
+— cómo trabajar en el visor, sección por sección: dónde está el texto para
 copiar, qué significan las barras de confianza, quién decide cuándo el criterio
 admite juicio, y cómo saber que un cambio quedó guardado. Está pensado para
 imprimir y dejarlo al lado del monitor.
