@@ -27,8 +27,11 @@ def test_controles(plugin) -> None:
 def test_documentos(plugin) -> None:
     documentos = _cargar(plugin, "documentos.yml")["documentos"]
     # 27 desde que `sigb` es un documento (09/12/2026). 31 desde que se
-    # declararon los cuatro que subsanan C06/C09/C11, S19, S25 y S29.
-    assert len(documentos) == 31
+    # declararon los cuatro que subsanan C06/C09/C11, S19, S25 y S29. 30 desde el
+    # 11/12/2026: el Acta que refrenda es una versión nueva de `acta_asamblea` y
+    # `acta_refrendo` se fue.
+    assert len(documentos) == 30
+    assert "acta_refrendo" not in documentos
     alias = [d["alias"] for d in documentos.values() if d.get("alias")]
     assert len(alias) == len(set(alias)), "dos documentos comparten alias"
 
@@ -117,17 +120,41 @@ def test_todo_remedia_con_es_un_documento_que_subsana(plugin) -> None:
 
 
 def test_los_documentos_que_subsanan_remedian_su_control(plugin) -> None:
-    """Los cuatro documentos de remedio que el catálogo nombraba en prosa."""
+    """Los documentos de remedio que el catálogo nombraba en prosa."""
     controles = {c["id"]: c for c in _cargar(plugin, "controles.yml")["controles"]}
     remedios = {
-        "C06": "acta_refrendo",
-        "C09": "acta_refrendo",
-        "C11": "acta_refrendo",
+        # 11/12/2026: el Negativo de Actividad subsana la Historia Laboral.
+        "S16": "bps_negativo",
         "S19": "constancia_egreso",
         "S25": "constancia_sueldo",
         "S29": "comprobante_titularidad_servicio",
     }
     assert {cid: controles[cid].get("remedia_con") for cid in remedios} == remedios
+    # 11/12/2026: lo que remedia el Acta es otra Acta, y es una versión nueva de
+    # `acta_asamblea`: C06, C09 y C11 ya no tienen documento aparte.
+    assert {cid for cid, c in controles.items() if c.get("remedia_con") == "acta_refrendo"} == set()
+    assert all("remedia_con" not in controles[c] for c in ("C06", "C09", "C11"))
+
+
+def test_el_acta_que_refrenda_es_una_version_de_acta_asamblea(plugin) -> None:
+    """Se descarta la anterior y a la nueva se le aplican los controles del Acta."""
+    documentos = _cargar(plugin, "documentos.yml")["documentos"]
+    acta = documentos["acta_asamblea"]
+    assert acta["versionable"] is True
+    assert "11/12/2026" in acta["nota"] and "versión nueva" in acta["nota"]
+    controles = {c["id"]: c for c in _cargar(plugin, "controles.yml")["controles"]}
+    delActa = {cid for cid, c in controles.items() if c["documento"] == "acta_asamblea"}
+    assert {"C06", "C07", "C08", "C09", "C11"} <= delActa
+
+
+def test_el_negativo_subsana_la_historia_laboral(plugin) -> None:
+    documentos = _cargar(plugin, "documentos.yml")["documentos"]
+    assert documentos["bps_negativo"]["subsana"] == "bps_hln"
+    exig = _cargar(plugin, "documentos.yml")["exigibilidad"]
+    piso = exig["situaciones"]["mayor_18"]["exige"]
+    # La Historia Laboral se pide siempre; el Negativo ya no es un «uno de».
+    assert piso == [{"documento": "bps_hln", "cantidad": 1, "lo_observa": "S16", "se_subsana_con": ["bps_negativo"]}]
+    assert exig["situaciones"]["sin_actividad"]["exige"][0]["se_subsana_con"] == ["bps_negativo"]
 
 
 # --- requiere y cede_a ---------------------------------------------------------
@@ -205,8 +232,37 @@ def test_cada_falta_que_veian_dos_controles_tiene_un_dueno(plugin) -> None:
         ("S27", "S22"),  # la DJ de informales que no corresponde: va el Certificado
         ("S23", "S27"),  # comprobantes que cubre la DJ
         ("S23", "S31"),  # comprobantes que sustituye la Presuntiva
+        ("S23", "S16"),  # sin Historia Laboral no se decide 3 o 6: lo observa S16
     }
     assert cedidas == esperadas
+
+
+def test_lo_que_respondio_la_analista_el_11_de_diciembre(plugin) -> None:
+    """Las siete respuestas que cerraron celdas `a_validar` de exigibilidad."""
+    controles = {c["id"]: c for c in _cargar(plugin, "controles.yml")["controles"]}
+    exig = _cargar(plugin, "documentos.yml")["exigibilidad"]
+    sit = exig["situaciones"]
+    # No queda ninguna celda en duda.
+    assert "a_validar" not in str(exig)
+    # 1 · el F21 que no llegó lo observa S04, que por eso no puede requerirlo.
+    f21 = next(e for e in exig["hogar"] if e["documento"] == "f21")
+    assert f21["lo_observa"] == "S04" and controles["S04"]["requiere"] == []
+    assert controles["S04"]["observacion"].lstrip().startswith("[No se presentó el Formulario F21 del socio [N]")
+    # 3 · el vínculo abierto cuenta dentro del último año, y sólo si el F21 no lo declara.
+    senal = next(s for s in sit["consulta_actividad"]["se_reconoce_por"] if s["campo"] == "bps_hln.vinculos.sin_egreso")
+    assert senal["ventana"] == "hln" and "estado" not in senal and "F21 no declara" in senal["condicion"]
+    # 4 · lo que muestran los recibos no alcanza para decidir 3 o 6.
+    assert all(s["campo"] != "recibos.actividad.variable" for s in sit["ingreso_variable"]["se_reconoce_por"])
+    # 5 · el vínculo 13 es variable.
+    trece = next(s for s in sit["ingreso_variable"]["se_reconoce_por"] if s.get("valores") == [13])
+    assert "estado" not in trece
+    # 6 · la pensión alimenticia se comprueba con la DJ de Ingresos Informales.
+    pension = sit["pension_alimenticia"]
+    assert pension["estado"] == "validado"
+    assert [e["documento"] for e in pension["exige"]] == ["declaracion_informales"]
+    assert "declaracion_pension_alimenticia" in _cargar(plugin, "documentos.yml")["documentos"]
+    # La Historia Laboral del dependiente ya no es una pregunta.
+    assert next(e for e in sit["dependiente_fijo"]["exige"] if e["documento"] == "bps_hln")["lo_observa"] == "S16"
 
 
 def test_lo_que_respondio_la_analista(plugin) -> None:
@@ -470,11 +526,15 @@ def _romper(exig: dict, como: str) -> str:
         sit["otros_subsidios_bps"]["exige"][0]["tipo_comprobante"] = ["comprobante_bps", "ticket_abitab"]
         return "ticket_abitab"
     if como == "ciego":
-        sit["sin_actividad"]["exige"][0]["lo_observa"] = "S18"  # S18 requiere el Negativo
+        sit["ingreso_informal"]["exige"][1]["lo_observa"] = "S18"  # S18 requiere el Negativo
         return "nunca lo"
     if como == "muda":
-        del sit["pension_alimenticia"]["nota"]
+        sit["mayor_18"]["estado"] = "a_validar"
+        del sit["mayor_18"]["nota"]
         return "qué preguntar"
+    if como == "subsana":
+        sit["mayor_18"]["exige"][0]["se_subsana_con"] = ["bps"]  # sin páginas: nunca llega
+        return "'bps'"
     if como == "salvo_si":
         sit["ingreso_informal"]["salvo_si"] = ["unipersonal"]
         return "unipersonal"
@@ -501,6 +561,7 @@ def _romper(exig: dict, como: str) -> str:
         "salvo_si",
         "dentro_de",
         "clave",
+        "subsana",
     ],
 )
 def test_el_guardia_canta_una_exigibilidad_rota(

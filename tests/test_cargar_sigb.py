@@ -135,9 +135,14 @@ def test_sin_planilla_no_hace_nada(tmp_path) -> None:
 
 
 def ficha_socio(fila: dict | None, solicitud: str = "2026-11-20", campos: dict | None = None) -> dict:
-    """Una ficha de socio con su renglón de la planilla, o sin planilla."""
+    """Una ficha de socio con su renglón de la planilla, o sin planilla.
+
+    Con el F21 presentado: sin él `preevaluar.py` no sigue con el socio.
+    """
     f = {"tipo": "socio", "identificacion": {"socio": 43, "fecha_solicitud": solicitud},
-         "documentos": {}, "controles": {}}
+         "documentos": {"f21": {"estado": "revision_humana", "version_actual": 1, "versiones": [
+             {"v": 1, "archivos": [{"ruta": "43/f21-0001.jpg", "paginas": [1]}], "datos": {}}]}},
+         "controles": {}}
     if fila is not None:
         f["documentos"]["sigb"] = CS.documento({"socios": [dict({"socio": 43}, **fila)]}, "Planilla Sigb.xlsx")
     if campos:

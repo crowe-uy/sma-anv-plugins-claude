@@ -813,7 +813,7 @@ def catalogo_coherente() -> list[str]:
 
     exige_claves = {"documento", "uno_de", "cantidad", "consecutivos", "ventana", "tipo_comprobante",
                     "servicio", "por", "lo_observa", "presentado_si", "no_lo_sustituye", "salvo",
-                    "segun", "estado", "nota"}
+                    "se_subsana_con", "segun", "estado", "nota"}
     # Qué vocabulario restringe cada clave, y de qué documento es.
     restringe = {"tipo_comprobante": ("recibos", "recibos.comprobante.tipo"),
                  "servicio": ("servicios", "servicios.facturas.servicio")}
@@ -827,6 +827,9 @@ def catalogo_coherente() -> list[str]:
             out.append(mal(donde, "va `documento` o `uno_de`, uno de los dos"))
         out += [mal(donde, f"'{d}' no es un documento con páginas de documentos.yml")
                 for d in docs if not con_paginas(d)]
+        out += [mal(donde, f"`se_subsana_con` nombra '{d}', que no es un documento con páginas "
+                           f"de documentos.yml") for d in e.get("se_subsana_con") or []
+                if not con_paginas(d)]
         cant = e.get("cantidad")
         if cant not in (None, "a_validar") and not (type(cant) is int and cant > 0):
             out.append(mal(donde, f"`cantidad: {cant!r}` no es un entero positivo"))

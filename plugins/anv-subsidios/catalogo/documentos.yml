@@ -392,8 +392,10 @@ estructura:
 #
 # Esto NO cambia qué se exige: pasa a datos lo que ya dicen los criterios, y
 # cada fila nombra en `segun` los controles donde está escrito. Si un criterio
-# cambia, cambia acá también. Hoy lo leen sólo el guardia de `validar.py` y
-# `tests/test_catalogo.py`: ningún script decide todavía con esta tabla.
+# cambia, cambia acá también. Lo leen el guardia de `validar.py` y
+# `tests/test_catalogo.py`, y `preevaluar.py`, que de `hogar` toma una sola cosa:
+# quién observa que falte el F21 (`lo_observa`). Del resto de la tabla ningún
+# script decide todavía.
 #
 #   ventanas      los períodos con que se mide «el mes de la solicitud», «los
 #                 últimos 3 o 6 meses», «el último año». Son distintos y conviven
@@ -424,7 +426,9 @@ estructura:
 #                    `recibos.comprobante.tipo` vale, y `lo_observa`: el control
 #                    que informa que falte. `presentado_si` dice otra forma en que
 #                    cuenta como llegado; `no_lo_sustituye`, un papel que se le
-#                    parece y no sirve.
+#                    parece y no sirve; `se_subsana_con`, el documento que, si
+#                    llega en su lugar, subsana la falta (la Historia Laboral de
+#                    un mayor de 18 la subsana el Negativo de Actividad).
 #   deja_de_pedirse  documentos que esa situación cubre con otro papel. Vale para
 #                    lo que la situación cubre: el Negativo es de la persona, los
 #                    recibos son del ingreso.
@@ -463,14 +467,16 @@ exigibilidad:
     - documento: f21
       por: ficha
       cantidad: 1
-      lo_observa: a_validar
+      lo_observa: S04
       segun: [S04, S05, S06, S07, S08, S09]
       nota: >
-        Que el F21 se exige no está en duda: S04 a S11 lo leen. Lo que el
-        catálogo no dice es qué control informa que no haya llegado: ninguno lo
-        nombra, y hoy cada uno quedaría sin dato por su lado. Preguntar con qué
-        observación se le pide a la cooperativa el F21 de un socio que no lo
-        mandó.
+        **Validado con la analista el 11/12/2026**: muchos controles dependen del
+        F21, y si el socio no lo mandó **no se sigue con el análisis de ese
+        socio**: se lo observa pidiéndole que adjunte el Formulario F21, y nada
+        más. El dueño de esa falta es S04, y es `preevaluar.py` —no el
+        evaluador— quien lo decide: con el F21 sin presentar deja S04 observado
+        con la primera variante de su observación y todos los demás controles
+        del socio sin evaluar, con el hallazgo que dice por qué.
     - documento: cedulas
       por: integrante
       lo_observa: S13
@@ -518,13 +524,24 @@ exigibilidad:
           valores: [false]
           condicion: sólo si no hay fecha de nacimiento ni en la cédula ni en el padrón
       exige:
-        - uno_de: [bps_hln, bps_negativo, bps_consulta_actividad]
+        - documento: bps_hln
+          cantidad: 1
           lo_observa: S16
+          se_subsana_con: [bps_negativo]
       nota: >
-        Es el piso: a un mayor de 18 que no presentó ningún respaldo de BPS lo
-        observa S16. Cuál de los tres corresponde lo dicen las situaciones que
-        siguen: `sin_actividad` pide el Negativo, `consulta_actividad` la
-        Consulta y `seguro_desempleo` la Historia Laboral.
+        **Corregido con la analista el 11/12/2026**: la Historia Laboral se pide
+        siempre, a todo mayor de 18 años. Si no la adjunta, S16 observa que no la
+        adjuntó y que puede presentar el Negativo de Actividad de BPS para
+        subsanar. Antes lo exigible era «algún respaldo de BPS» (la Historia
+        Laboral, el Negativo o la Consulta, a elección).
+
+        Qué dice el Negativo cuando es el que llegó lo juzga S18: tiene que
+        figurar que no tiene actividad, para verificar que no tenga ingresos. Si
+        dice que no cumple —recibe algún ingreso del BPS— debe adjuntar el
+        comprobante de ese ingreso; si dice que cumple y no tiene ningún ingreso
+        de BPS, lo exonera de adjuntar comprobantes de ingresos de BPS o la
+        Liquidación Presuntiva. La Consulta de Actividad ya no es un respaldo
+        que alcance por sí solo: se pide en su situación (`consulta_actividad`).
 
     sin_actividad:
       nombre: Mayor de 18 sin actividad
@@ -539,12 +556,15 @@ exigibilidad:
         - campo: bps_hln.vinculos.egreso
           condicion: la HLN registra el egreso y la persona no está activa en otro empleo (S19)
       exige:
-        - documento: bps_negativo
+        - documento: bps_hln
           cantidad: 1
-          ventana: mes_solicitud
           lo_observa: S16
+          se_subsana_con: [bps_negativo]
       nota: >
-        El Negativo tiene que ser del mes de la solicitud y declarar que no hay
+        **Corregido con la analista el 11/12/2026**: a quien no declara ningún
+        ingreso ya no se le exige el Negativo: se le exige la Historia Laboral,
+        como a todo mayor de 18, y el Negativo la subsana. Si presenta el
+        Negativo, tiene que ser del mes de la solicitud y declarar que no hay
         actividad (S18). Si llegó y marca actividad, eso lo juzga S18, no esta
         fila; si la actividad es un ingreso que el F21 no declara, lo informa
         S20.
@@ -561,14 +581,11 @@ exigibilidad:
           condicion: declara aportes a una caja que no es el BPS
         - campo: bps_hln.vinculos.sin_egreso
           valores: [true]
-          estado: a_validar
-          nota: >
-            S19 pide la Consulta para «vínculos sin fecha de egreso», y lo que
-            sigue en su criterio —pedir constancia de que ya no trabaja ahí—
-            habla de un empleo que el socio da por terminado. Pero un empleo
-            vigente también tiene el vínculo sin egreso. Preguntar si la Consulta
-            se pide sólo cuando el F21 no declara ese empleo, o a todo el que
-            tenga un vínculo abierto.
+          ventana: hln
+          condicion: >-
+            el vínculo abierto cae dentro del último año contado hacia atrás
+            desde la fecha de solicitud, y el F21 no declara ese empleo. Un
+            vínculo abierto que el F21 sí declara no la exige
       exige:
         - documento: bps_consulta_actividad
           cantidad: 1
@@ -580,6 +597,12 @@ exigibilidad:
         pensión debe además sus comprobantes: eso es `ingreso_declarado`. Si la
         Consulta llegó sin fecha de egreso, se pide la constancia de egreso
         (`remedia_con` de S19).
+
+        **Validado con la analista el 11/12/2026**, para el vínculo abierto: la
+        Consulta se pide cuando el F21 NO declara ese empleo, y el vínculo tiene
+        que estar dentro del último año contado hacia atrás desde la fecha de
+        solicitud. Un vínculo abierto que el F21 declara es un empleo vigente y
+        declarado: no la exige.
 
     dependiente_fijo:
       nombre: Dependiente con ingreso fijo
@@ -603,14 +626,15 @@ exigibilidad:
           tipo_comprobante: [recibo_sueldo]
           lo_observa: S23
         - documento: bps_hln
-          estado: a_validar
+          cantidad: 1
           lo_observa: S16
+          se_subsana_con: [bps_negativo]
           nota: >
-            S20, S21 y S23 leen la Historia Laboral de quien trabaja —contra los
-            recibos, por la variabilidad, por el vínculo funcional—, pero ningún
-            criterio dice que al dependiente se le exija la HLN y no alcance con
-            otro respaldo de BPS. Preguntar si la HLN es obligatoria para todo el
-            que declara un empleo.
+            **Validado con la analista el 11/12/2026**: la Historia Laboral es
+            obligatoria para todo mayor de 18 años, y el que declara un empleo
+            no es la excepción (S20, S21 y S23 la leen contra los recibos, por
+            la variabilidad y por el vínculo funcional). Es la misma exigencia
+            de `mayor_18`.
       nota: >
         «Fijo» es lo que no es variable: si el mismo renglón cae también en
         `ingreso_variable`, vale la cantidad mayor y van 6. Los meses que pagó el
@@ -629,22 +653,12 @@ exigibilidad:
           valores: [true]
         - campo: f21.ingresos.frecuencia
           valores: [jornal]
-        - campo: recibos.actividad.variable
-          valores: [true]
-          estado: a_validar
-          nota: >
-            Un comentario del diccionario dice que S23 bifurca por
-            `recibos.actividad.variable`; el criterio de S23 (09/12) dice que la
-            variabilidad se verifica en la HLN y que, si la HLN no alcanza,
-            decide la analista. Preguntar si lo que el lector marca en el recibo
-            alcanza para pedir 6 cuando no hay HLN.
         - campo: bps_hln.vinculos.vinculo_funcional_codigo
           valores: [13]
-          estado: a_validar
           nota: >
-            La regla del codificador nombra al 13 «temporario/zafral» y S23 pide
-            6 a los zafrales, pero ningún criterio dice que el vínculo 13 alcance
-            para pedir 6. Preguntar.
+            Validado con la analista el 11/12/2026: el vínculo 13, temporario o
+            zafral, es por lo general un ingreso variable, y se piden 6
+            comprobantes.
       exige:
         - documento: recibos
           cantidad: 6
@@ -655,6 +669,14 @@ exigibilidad:
         La variabilidad se verifica en la HLN (S23). Si la HLN no alcanza para
         decidirlo, decide la analista: la falta de los comprobantes no es motivo
         para darla por variable ni por fija.
+
+        **Corregido con la analista el 11/12/2026**: lo que muestran los recibos
+        NO alcanza para decidir 3 o 6. Hasta entonces la señal
+        `recibos.actividad.variable` era una pregunta abierta; se retira de
+        `se_reconoce_por`. Sin Historia Laboral —o sin el Negativo que la
+        subsana— no se hace el estudio de ingresos: lo que se observa es que
+        falta la Historia Laboral (S16, `mayor_18`), y los comprobantes se
+        cuentan contra el mínimo de 3.
 
     seguro_desempleo:
       nombre: Amparado por el seguro por desempleo (vínculo funcional 25)
@@ -815,24 +837,30 @@ exigibilidad:
     pension_alimenticia:
       nombre: Pensión alimenticia
       unidad: renglon_f21
-      estado: a_validar
-      segun: [S27]
+      estado: validado
+      segun: [S27, S23]
       se_reconoce_por:
         - campo: f21.ingresos.concepto
           condicion: una cuota alimentaria
       exige:
-        - documento: declaracion_pension_alimenticia
+        - documento: declaracion_informales
           cantidad: 1
           lo_observa: S27
-      deja_de_pedirse: a_validar
+      deja_de_pedirse: [recibos]
       nota: >
-        El diccionario declara la DJ por Pensión Alimenticia y S27 la lee por
-        decisión del equipo, no porque una analista lo validara (ver la salvedad
-        de S27). Falta preguntar tres cosas: si la DJ es el comprobante de ese
-        ingreso o se piden además los recibos o la sentencia; si con la DJ deja
-        de pedirse lo de `ingreso_declarado`; y si a quien la cobra se le pide el
-        Negativo, como al que declara un ingreso informal. No es la pensión del
-        BPS: ésa es `ingreso_declarado`.
+        **Validado con la analista el 11/12/2026**: el comprobante de una
+        pensión alimenticia es la Declaración Jurada de Ingresos Informales, y
+        no se toma otro tipo de documento. Hasta entonces la fila exigía la DJ
+        por Pensión Alimenticia (`declaracion_pension_alimenticia`), que el
+        equipo había puesto sin que una analista lo validara.
+
+        Cubre el ingreso como la DJ de un ingreso informal: no se piden además
+        recibos (`deja_de_pedirse`; la analista no preguntó por eso aparte, se
+        tomó de «el comprobante es la DJ»). El Negativo ya no se pide por
+        pensión: depende de la Historia Laboral y de si la persona afirma que no
+        trabaja. Si afirma que no trabaja y que no recibe ingresos, se corrobora
+        con BPS —la Historia Laboral o el Negativo—, que es la regla general de
+        `mayor_18`. No es la pensión del BPS: ésa es `ingreso_declarado`.
 
 documentos:
 
@@ -1305,6 +1333,17 @@ documentos:
     nota: >
       Pueden coexistir varias actas que aprueban socios distintos. No son versiones:
       cada una es una asamblea.
+
+      **Un Acta que refrenda es una versión nueva de ésta** (validado con la
+      analista el 11/12/2026): la nueva Acta —que da vigencia a la anterior,
+      aclara la categorización del trámite o detalla a los socios— reemplaza a la
+      anterior, que se descarta, y a la nueva se le aplican todos los controles
+      del Acta, C06 a C11 y C15. El 10/12 era un documento aparte
+      (`acta_refrendo`), a propósito, para que esos controles no la leyeran: la
+      analista dijo lo contrario, y como ya hay un `versionable` que hace
+      exactamente esto, el documento aparte sobra. Por eso C06, C09 y C11 ya no
+      tienen `remedia_con`: lo que remedia el Acta es otra Acta, y un documento
+      no se subsana a sí mismo.
     campos:
       encabezado:
         etiqueta: Encabezado
@@ -1392,65 +1431,6 @@ documentos:
           pagina_completa:            {tipo: booleano}
           impresion_pegada_al_libro:  {tipo: booleano}
           legible:                    {tipo: booleano}
-
-  acta_refrendo:
-    nombre: Acta que refrenda o da vigencia a la anterior
-    nivel: cooperativa
-    orden: 20.5
-    aporta: cooperativa
-    versionable: true
-    subsana: acta_asamblea
-    nota: >
-      Una nueva Acta de Asamblea cuyo objeto es refrendar una anterior: darle
-      vigencia, aclarar la categorización del trámite o detallar a los socios.
-      Remedia C06 («deben enviar nueva acta dando vigencia a la anterior»), C09
-      (el Acta no detalla a cada socio) y C11 («deben enviar acta refrendada»).
-
-      **Es un documento aparte, y no una instancia ni una versión de
-      `acta_asamblea`**, a propósito. Como instancia sería un Acta que aprueba
-      socios, y un refrendo no los repite: C09 y C15 la leerían como un Acta que
-      no aprueba a nadie. Como versión reemplazaría los datos del Acta que
-      refrenda —los socios, la votación—, que son justamente los que siguen
-      valiendo. Y `remedia_con` tiene que nombrar a un documento que declare
-      `subsana`: el Acta no se puede subsanar a sí misma.
-
-      **A validar:** qué controles del Acta se le aplican al refrendo —los 60
-      días de C06, las formalidades del libro de C07, las firmas de C08— no lo
-      dice el catálogo. Hay que preguntárselo a la analista; hasta entonces se
-      transcribe lo que trae y ningún control lo juzga.
-    campos:
-      encabezado:
-        etiqueta: Encabezado
-        forma: pares
-        columnas:
-          acta_numero: {tipo: texto}
-          folio:       {tipo: texto}
-          fecha:       {tipo: fecha}
-      refrenda:
-        etiqueta: Acta que refrenda
-        forma: pares
-        columnas:
-          acta_numero:      {tipo: texto}
-          fecha:            {tipo: fecha}
-          da_vigencia:      {tipo: booleano}
-          objeto_declarado: {tipo: texto}
-      socios:
-        etiqueta: Socios que detalla o categoriza
-        forma: tabla
-        columnas:
-          socio: {tipo: numero}
-          # Las mismas tres menciones que `acta_asamblea.categorizacion`: lo que
-          # C11 cruza contra `sigb.socios.tipo`.
-          menciona_nueva:        {tipo: booleano}
-          menciona_renovacion:   {tipo: booleano}
-          menciona_modificacion: {tipo: booleano}
-      firmas:
-        etiqueta: Firmas
-        forma: tabla
-        columnas:
-          rol:     {tipo: texto, valores: [presidente, vicepresidente, secretario, tesorero, integrante, socio_titular, socio]}
-          nombre:  {tipo: texto}
-          firmada: {tipo: booleano}
 
   f20:
     nombre: Formulario F20
@@ -1920,6 +1900,14 @@ documentos:
     orden: 42
     aporta: socio
     versionable: true
+    subsana: bps_hln
+    nota: >
+      Subsana la falta de la Historia Laboral de un mayor de 18 (`remedia_con`
+      de S16), validado con la analista el 11/12/2026. Para eso tiene que figurar
+      que no tiene actividad: así se verifica que no tenga ingresos. Si dice que
+      no cumple, la persona recibe algún ingreso del BPS y debe adjuntar su
+      comprobante; si dice que cumple, la exonera de los comprobantes de ingresos
+      de BPS y de la Liquidación Presuntiva (S18).
     campos:
       negativo:
         etiqueta: Negativos presentados
@@ -2298,6 +2286,14 @@ documentos:
       diccionario no lo declaraba. Es una declaración jurada de un ingreso que
       se percibe sin recibo, como la de informales, pero por una causa distinta
       —una cuota alimentaria— y eso cambia qué respaldo corresponde pedir.
+
+      **Corregido con la analista el 11/12/2026**: el comprobante de una pensión
+      alimenticia es la Declaración Jurada de Ingresos Informales, y no se toma
+      otro tipo de documento. Este formulario queda en el diccionario porque el
+      lector tiene que poder nombrarlo si llega —ya llegó—, pero ninguna
+      exigencia lo pide ni S27 lo acepta como comprobante. Falta preguntarle a la
+      analista si existe como formulario de la ANV o si es un papel que las
+      cooperativas armaron por su cuenta.
     campos:
       encabezado:
         etiqueta: Encabezado

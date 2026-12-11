@@ -209,7 +209,7 @@ porque el `index.html` vive ahí: una ruta relativa al socio da un enlace roto.
 ## El catálogo es la autoridad
 
 `catalogo/controles.yml` (56 controles: C01–C25 de cooperativa, S01–S31 de
-socio) y `catalogo/documentos.yml` (31 documentos, con el tipo y el vocabulario
+socio) y `catalogo/documentos.yml` (30 documentos, con el tipo y el vocabulario
 cerrado de cada columna) son **la fuente de verdad**. Todo lo demás deriva de
 ahí, incluido este archivo.
 
@@ -217,8 +217,11 @@ Quién debe qué también está ahí, como dato y no como prosa: el bloque
 `exigibilidad` de `documentos.yml` dice qué documento se le exige a cada
 integrante según su situación —y quién observa que falte—, y cada control
 declara qué documentos `requiere` para evaluarse y a quién le `cede_a` una falta
-que vería también, para que salga una sola observación. Todavía ningún script
-decide con eso: lo chequean `validar.py` y `tests/test_catalogo.py`.
+que vería también, para que salga una sola observación. Desde el 11/12/2026 `preevaluar.py`
+decide con dos cosas de eso: el `requiere` de cada control (sin el documento, el control
+queda `no_exigible` en vez de ir al agente) y quién observa que falte el F21 (un socio
+sin F21 no se sigue analizando). El resto de la tabla sólo lo chequean
+`validar.py` y `tests/test_catalogo.py`.
 
 La jerarquía, tal como la dice el contrato del evaluador: **la ficha para los
 datos, el catálogo para los criterios, el prompt para nada de eso.** Un criterio

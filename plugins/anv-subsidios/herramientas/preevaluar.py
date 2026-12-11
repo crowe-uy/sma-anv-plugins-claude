@@ -6,7 +6,7 @@ Uso:  python preevaluar.py "<paquete>"
       python preevaluar.py "<paquete>" --aplicar
       python preevaluar.py "<paquete>" --unidad socio-43 --solo S31 --aplicar
 
-Corre ANTES del agente evaluador. Hay cuatro clases de control cuyo veredicto
+Corre ANTES del agente evaluador. Hay cinco clases de control cuyo veredicto
 sale del catálogo y de la ficha, sin leer un criterio ni juzgar nada:
 
   no_aplica       el `aplica_a` no alcanza a esta unidad. El Cuadro de División
@@ -15,6 +15,19 @@ sale del catálogo y de la ficha, sin leer un criterio ni juzgar nada:
   no_exigible     el control compara contra una versión anterior
                   (`entradas` con prefijo `historico.`) y estamos en ronda 1:
                   no hay versión previa contra la cual comparar. C21, S11, S12.
+  sin F21         **un socio que no presentó el Formulario F21 no se sigue
+                  analizando** (validado con la analista el 11/12/2026): el control
+                  que `exigibilidad.hogar` declara dueño de esa falta —S04— queda
+                  `observado`, con la primera variante de su observación, y todos
+                  los demás controles del socio quedan `no_exigible`, «No se
+                  evalúa: falta el Formulario F21, que se observa». No queda nada
+                  para el agente.
+  requiere        un control del socio cuyo `requiere` nombra un documento con
+                  páginas que no se presentó queda `no_exigible`, y el hallazgo
+                  nombra el documento. Que ese documento falte lo observa otro
+                  control (`lo_observa`). Un documento que lee un script —GAPEV,
+                  SIGB— no cuenta: su ausencia es `pendiente_dato`, y lo carga la
+                  analista a mano.
   pendiente_dato  el dato vive en GAPEV o en SIGB (`fuente: externo`) y la
                   analista todavía no lo cargó; o el control es de `alcance:
                   previo`, que vive fuera de la herramienta —el correo está en
@@ -36,6 +49,10 @@ suyo y la planilla no se usa.
 
 Medido: resuelve ~7 de los 30 controles de un socio y ~12 de los 25 de un
 cabezal de propietarios. Lo que queda es juicio, y para eso está el agente.
+
+Si no queda nada para el agente —un socio sin F21, por ejemplo— escribe también un
+`juicio.json` vacío: no hay nada que juzgar, y `fusionar-evaluado.py` funde igual
+lo del script sin esperar a un evaluador.
 
 Cada corrida **abre una ronda de evaluación**: `mecanico.json` lleva la huella de
 la lectura que tiene la ficha (`lectura`), y un `juicio.json` de una ronda sobre
@@ -66,6 +83,54 @@ UMBRAL = 0.85
 
 def cargar_validador():
     return cargar_herramienta("validar")
+
+
+# --- lo que falta de un socio: el F21 y los documentos que un control requiere ---
+
+
+def _presentados(ficha: dict) -> set[str]:
+    """Los documentos de la ficha que de verdad llegaron (con archivos o con datos)."""
+    return cargar_herramienta("cobertura-datos").presentados(ficha)
+
+
+def dueno_de_la_falta(val, documento: str) -> str | None:
+    """El control que `exigibilidad.hogar` declara dueño de que falte `documento`."""
+    for e in (val._DOCS.get("exigibilidad") or {}).get("hogar") or []:
+        if e.get("documento") == documento and e.get("lo_observa") in val.CATALOGO:
+            return e["lo_observa"]
+    return None
+
+
+def variante_inicial(plantilla: str, socio: object) -> str:
+    """La primera variante de una plantilla `[A / B]`, con el número de socio puesto.
+
+    Una plantilla sin variantes se devuelve entera. Los corchetes anidados
+    (`[N]`, `[Nombre]`) no cortan: sólo el ` / ` del primer nivel.
+    """
+    texto = " ".join(str(plantilla or "").split())
+    if texto.startswith("["):
+        profundidad, corte, fin = 0, None, len(texto)
+        for i, ch in enumerate(texto):
+            profundidad += ch == "["
+            profundidad -= ch == "]"
+            if profundidad == 1 and texto.startswith(" / ", i) and corte is None:
+                corte = i
+            if profundidad == 0:
+                fin = i
+                break
+        texto = texto[1:corte if corte is not None else fin]
+    return texto.replace("[N]", str(socio)).strip()
+
+
+def documento_requerido_que_falta(val, cat: dict, presentados: set[str]) -> str | None:
+    """El primer documento con páginas que el control requiere y no se presentó."""
+    for d in cat.get("requiere") or []:
+        decl = val.DOCUMENTOS.get(d) or {}
+        if decl.get("lee") == "script" or decl.get("sin_paginas"):
+            continue
+        if d not in presentados:
+            return d
+    return None
 
 
 def apartar_juicio_de_otra_lectura(carpeta: pathlib.Path, lectura: str | None, aplicar: bool) -> bool:
@@ -253,6 +318,9 @@ def resolver(ficha, val, solo=None):
     nivel = val.nivel_de(ficha)
     ronda = ((ficha.get("estado") or {}).get("ronda")) or 1
     cargados = ficha.get("campos_analista") or {}
+    presentados = _presentados(ficha) if nivel == "S" else set()
+    socio = (ficha.get("identificacion") or {}).get("socio")
+    dueno_f21 = dueno_de_la_falta(val, "f21") if nivel == "S" and "f21" not in presentados else None
 
     veredictos, campos, quedan = {}, {}, []
     for cid, cat in sorted(val.CATALOGO.items()):
@@ -270,10 +338,30 @@ def resolver(ficha, val, solo=None):
                 f"esta cooperativa es de «{val.regimen_de(ficha)}»."))
             continue
 
+        # Sin F21 no se sigue con el socio: se observa eso y nada más.
+        if nivel == "S" and "f21" not in presentados and dueno_f21:
+            if cid == dueno_f21:
+                veredictos[cid] = dict(base, estado="observado", entradas_resueltas={}, hallazgo=(
+                    "No se presentó el Formulario F21 del socio: sin él no se analiza al socio, y se "
+                    "observa que lo adjunten."), observacion={"texto": variante_inicial(
+                        cat.get("observacion"), socio)})
+            else:
+                veredictos[cid] = dict(base, estado="no_exigible", hallazgo=(
+                    "No se evalúa: falta el Formulario F21, que se observa."))
+            continue
+
         if mira_el_historico(cat) and ronda == 1:
             veredictos[cid] = dict(base, estado="no_exigible", hallazgo=(
                 "No exigible en la primera entrega: compara contra una versión "
                 "anterior del documento y todavía no hay ninguna."))
+            continue
+
+        # Un documento que el control necesita y no llegó: sin dato, no observado.
+        falta_doc = documento_requerido_que_falta(val, cat, presentados) if nivel == "S" else None
+        if falta_doc:
+            nombre = (val.DOCUMENTOS.get(falta_doc) or {}).get("nombre") or falta_doc
+            veredictos[cid] = dict(base, estado="no_exigible", hallazgo=(
+                f"No se evalúa: no se presentó {nombre}, que este control necesita."))
             continue
 
         # Un dato de GAPEV/SIGB, o uno que vive fuera de la herramienta.
@@ -375,6 +463,10 @@ def main():
                          "para_el_agente": quedan, **({"solo": solo} if solo else {}),
                          "lectura": lectura},
                         ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        # Nada para el agente: el juicio es vacío, y la ronda se funde sin él.
+        if not quedan and not (destino / "juicio.json").exists():
+            (destino / "juicio.json").write_bytes(
+                (json.dumps({"controles": {}}, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
     print(f"\n  {total_v} control(es) resueltos sin gastar un token · "
           f"{total_q} para el agente evaluador")
