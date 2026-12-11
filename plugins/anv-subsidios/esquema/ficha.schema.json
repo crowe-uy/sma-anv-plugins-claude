@@ -291,6 +291,33 @@
           "type": "integer",
           "minimum": 1
         },
+        "apartado": {
+          "type": "object",
+          "description": "El evaluador marcó este documento como uno que a esa persona no se le pide (el bloque `exigibilidad` del catálogo lo sostiene). Los archivos se mueven a `Fuera del análisis/` y sus rutas, acá, pasan a apuntar allá; el visor no lo muestra. Un control que lo menciona (S22) se muestra igual. Sin `archivos` es el documento entero.",
+          "required": [
+            "motivo",
+            "control"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "description": "Una frase, para la analista, de por qué no corresponde."
+            },
+            "control": {
+              "type": "string",
+              "pattern": "^[CS][0-9]{2}$",
+              "description": "El control que lo explica."
+            },
+            "archivos": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Rutas ORIGINALES, si sobran sólo los papeles de un integrante y no el documento entero."
+            }
+          }
+        },
         "versiones": {
           "type": "array",
           "items": {

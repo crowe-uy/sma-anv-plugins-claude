@@ -78,6 +78,23 @@ def esta_apartado(ruta: pathlib.PurePath | str) -> bool:
     return bool(partes) and partes[0] == CARPETA_APARTADOS
 
 
+def ruta_original(ruta: str) -> str:
+    """La ruta de antes de apartarse: `Fuera del análisis/95/a.jpg` -> `95/a.jpg`; las demás, igual."""
+    r = str(ruta).replace("\\", "/")
+    return r.split("/", 1)[1] if esta_apartado(r) and "/" in r else r
+
+
+def archivos_de_documento(doc: dict) -> list[str]:
+    """Las rutas (originales, sin repetir) de todos los archivos de todas las versiones de un documento de la ficha."""
+    out: list[str] = []
+    for ver in (doc or {}).get("versiones") or []:
+        for a in (ver.get("archivos") or []) if isinstance(ver, dict) else []:
+            r = ruta_original(a["ruta"]) if isinstance(a, dict) and a.get("ruta") else None
+            if r and r not in out:
+                out.append(r)
+    return out
+
+
 def leer_apartados(raiz: pathlib.Path | str) -> list[dict]:
     """Los renglones de `Fuera del análisis/apartados.json`; [] si no hay registro."""
     p = pathlib.Path(raiz) / CARPETA_APARTADOS / REGISTRO_APARTADOS

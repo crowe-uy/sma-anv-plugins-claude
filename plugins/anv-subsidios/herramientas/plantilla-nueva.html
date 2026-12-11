@@ -244,8 +244,15 @@ function vigente(dd){
 function indiceVigente(dd){
   var v = vigente(dd); return v ? dd.versiones.indexOf(v) : -1;
 }
+/* Un documento que el evaluador apartó (`apartado` sin `archivos`) no se muestra: ni sus datos, ni sus páginas. */
+function apartado(dd){ return !!(dd && dd.apartado && !(dd.apartado.archivos && dd.apartado.archivos.length)); }
+/* Los archivos de una versión que se muestran: los que se apartaron viven en «Fuera del análisis/». */
+function archivosDe(ver){
+  return ((ver && ver.archivos) || []).filter(function(a){ return String(a.ruta || "").indexOf("Fuera del análisis/") !== 0; });
+}
 function cadaDato(f, fn){
   Object.keys(f.documentos || {}).forEach(function(t){
+    if(apartado(f.documentos[t])) return;
     var v = vigente(f.documentos[t]); if(!v || !v.datos) return;
     Object.keys(v.datos).forEach(function(k){ fn(t, v, k, v.datos[k]); });
   });
@@ -299,6 +306,7 @@ function itemsDe(f){
     out.push({k: id, id: id, c: f.controles[id], doc: null});
   });
   Object.keys(f.documentos || {}).forEach(function(t){
+    if(apartado(f.documentos[t])) return;
     var cs = f.documentos[t].controles || {};
     Object.keys(cs).forEach(function(id){
       var c = cs[id]; if(!c) return;
@@ -640,7 +648,7 @@ var RE_ENTRADA = /documentos\.([a-z0-9_]+)\.versiones\[(\d+)\]\.datos\.([a-z0-9_
 function entradasDe(f, it){
   var out = [], vistos = {};
   function sumar(fx, t, vi, clave){
-    var dd = fx && fx.documentos && fx.documentos[t]; if(!dd) return;
+    var dd = fx && fx.documentos && fx.documentos[t]; if(!dd || apartado(dd)) return;
     var ver = dd.versiones && dd.versiones[vi], d = ver && ver.datos && ver.datos[clave];
     var k = uid(fx) + "|" + t + "|" + vi + "|" + clave; if(!d || vistos[k]) return;
     vistos[k] = true; out.push({ficha: fx, t: t, vi: vi, clave: clave, d: d});
@@ -662,12 +670,12 @@ function entradasDe(f, it){
   return out;
 }
 function paginaDe(ver, ruta){
-  var a = (ver && ver.archivos) || [];
+  var a = archivosDe(ver);
   for(var i = 0; i < a.length; i++) if(a[i].ruta === ruta) return i;
   return 0;
 }
 function etiquetaPagina(ver, d){
-  var a = (ver && ver.archivos) || [];
+  var a = archivosDe(ver);
   if(!a.length) return "sin archivo";
   var i = paginaDe(ver, d && d.evidencia && d.evidencia.archivo);
   return "página " + (i + 1);
@@ -687,7 +695,7 @@ function enlacesDe(f, it){
   }).slice(0, 4);
   if(es.length) return es.map(function(e){ return enlaceDoc(e, it.k, "Lo usa " + it.id + "."); }).join(" · ");
   var t = it.doc || (CAT[it.id] || {}).documento;
-  if(t && (f.documentos || {})[t] && vigente(f.documentos[t])){
+  if(t && (f.documentos || {})[t] && !apartado(f.documentos[t]) && vigente(f.documentos[t])){
     return '<a href="#" data-doc="' + esc(t) + '" data-fu="' + esc(uid(f)) + '" data-vi="' + indiceVigente(f.documentos[t]) +
       '" data-pag="0" data-foco="" data-ctrl="' + esc(it.k) + '">Ver ' + esc(nomDoc(t)) + "</a>";
   }
@@ -823,8 +831,8 @@ function documentacionDe(f, cl){
   });
   var hogar = {quien: f.tipo === "cooperativa" ? "Cooperativa" : "Del hogar", rol: "", docs: []};
   tipos.forEach(function(t){
-    var dd = f.documentos[t], ver = vigente(dd); if(!ver) return;
-    var n = (ver.archivos || []).length;
+    var dd = f.documentos[t], ver = vigente(dd); if(!ver || apartado(dd)) return;
+    var n = archivosDe(ver).length;
     var marca = dd.estado === "falta" ? "falta" : "ok";
     var base = n + (n === 1 ? " archivo" : " archivos") + (dd.estado && dd.estado !== "cumple" ? " · " + dd.estado.replace(/_/g, " ") : "") +
       (dd.versiones.length > 1 ? " · versión " + ver.v + " de " + dd.versiones.length : "");
@@ -938,7 +946,7 @@ function pintarPanel(){
   var u = actualFicha();
   var f = fichaDe(panel.fu), dd = f && f.documentos && f.documentos[panel.t], ver = dd && dd.versiones[panel.vi];
   if(!ver){ panel = null; pintar(); return; }
-  var archivos = ver.archivos || [], i = Math.max(0, Math.min(panel.i, Math.max(0, archivos.length - 1))); panel.i = i;
+  var archivos = archivosDe(ver), i = Math.max(0, Math.min(panel.i, Math.max(0, archivos.length - 1))); panel.i = i;
   var pag = archivos[i], datos = ver.datos || {}, claves = Object.keys(datos);
   var hayEv = claves.some(function(k){ return datos[k].evidencia && datos[k].evidencia.archivo; });
   var enPag = claves.filter(function(k){ return !hayEv || !pag || (datos[k].evidencia && datos[k].evidencia.archivo === pag.ruta); });
