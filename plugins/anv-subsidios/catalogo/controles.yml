@@ -451,6 +451,13 @@ controles:
       `menciona_modificacion` de `acta.categorizacion`— tiene que ser el que
       registra SIGB para ese socio (la columna `tipo` de su renglón en
       `sigb.socios`). Si no coinciden, se observa el Acta.
+
+      El tipo que registra SIGB llega en la planilla de SIGB que la analista deja
+      en el paquete: la columna «Tipo» de la tabla de socios, que `cargar-sigb.py`
+      pone en `sigb.socios` de la ficha de la cooperativa. Con ese dato el cruce
+      lo hace el evaluador; un socio que el Acta menciona y la planilla no trae
+      queda para la analista. Sin planilla, el tipo de cada socio lo carga ella a
+      mano (`campo_analista`).
     observacion: >
       El Acta de Asamblea no categoriza correctamente el trámite del socio [N]: [no
       aclara que se trata de una Modificación de subsidio vigente / lo menciona como
@@ -470,6 +477,13 @@ controles:
       pasó de `sigb.tipo_subsidio` a `sigb.socios`, la tabla con `socio`,
       `tipo` y `al_dia`. El remedio de la observación —«deben enviar acta
       refrendada»— es `acta_refrendo` (`remedia_con`).
+
+      **11/12/2026**: el dato de SIGB sale de la planilla `.xlsx` que reemplazó
+      al `.docx` (`sigb.socios`, columna `tipo`). Con la planilla el control deja
+      de quedar en «falta el dato» y lo resuelve el evaluador; sin ella, o para
+      un socio que no trae, sigue el `campo_analista`. `fuente` sigue en
+      `externo`: el dato es de SIGB aunque ahora llegue escrito en el paquete, y
+      el camino sin planilla cuelga de eso. No cambia lo que exige.
 
   - id: C12
     nombre: Formato oficial del F20 sin alteraciones
@@ -723,6 +737,14 @@ controles:
       El valor de SIGB es el renglón «Cuota préstamo sigb» del documento SIGB
       (`sigb.cuota_prestamo`), en UR como la «Cuota total» del Cuadro
       (`cuadro.encabezado.cuota_total`).
+
+      Ese valor llega en la planilla de SIGB que la analista deja en el paquete.
+      Con los tres números a mano —la Cuota total, la cuota de SIGB y
+      `cuadro.encabezado.suma_cuota_resultante`— la comparación es directa y la
+      resuelve `preevaluar.py`, sin agente. Si el encabezado del Cuadro se leyó
+      con confianza baja, o falta la suma de la columna y contra SIGB coincide,
+      lo resuelve el evaluador. Sin planilla, la analista marca si coinciden
+      (`campo_analista`).
     observacion: >
       La Cuota total del Cuadro de División de Cuotas no coincide con [la cuota
       registrada para la cooperativa / la suma de la columna «Cuota resultante»].
@@ -735,6 +757,11 @@ controles:
       analista deja en el paquete. La entrada `sigb.cuota_prestamo` reemplaza a
       `sigb.cuota_prestamo_principal`, que no estaba declarada en ningún
       documento.
+
+      **11/12/2026**: la cuota de SIGB sale de la planilla `.xlsx` que reemplazó
+      al `.docx`, y la comparación —exacta, en UR, contra SIGB y contra la suma
+      de la columna— la hace `preevaluar.py`. El `campo_analista` queda para
+      cuando la planilla no vino. No cambia lo que exige.
 
   - id: C20
     nombre: Planilla casa-socio
@@ -982,7 +1009,10 @@ controles:
     # Desde el 09/12/2026 la entrada es `sigb.socios`: el documento SIGB trae un
     # renglón por socio con el tipo de trámite y si está al día (acordado con
     # la analista). `tipo_subsidio` no existe más.
-    entradas: [acta.categorizacion, sigb.socios]
+    # 11/12/2026: la planilla sí trae la fecha (`fecha_ultima_modificacion`), y
+    # `paquete.fecha_solicitud` entra porque es contra ella que se cuentan los
+    # 3 meses. Ver la nota.
+    entradas: [acta.categorizacion, sigb.socios, paquete.fecha_solicitud]
     requiere: [sigb]
     tipo: regla
     fuente: externo
@@ -1001,9 +1031,28 @@ controles:
       Modificación: el Acta debe indicarlo expresamente y deben haber transcurrido
       al menos 3 meses desde el otorgamiento del subsidio vigente o de la última
       modificación.
+
+      El tipo y la fecha del otorgamiento vigente o de la última modificación
+      llegan en la planilla de SIGB, en el renglón del socio (`sigb.socios`:
+      `tipo` y `fecha_ultima_modificacion`). Los 3 meses se cuentan hasta
+      `paquete.fecha_solicitud`, por meses calendario: la solicitud tiene que ser
+      del mismo día tres meses después, o posterior. Una Modificación con menos
+      de 3 meses se observa, y eso lo resuelve `preevaluar.py` sin agente. Si el
+      tipo es Modificación y la planilla no trae la fecha, queda para la analista
+      (`campo_analista`). Lo demás —que el Acta indique la Modificación— lo cruza
+      el evaluador. Sin planilla, o sin el renglón del socio, el tipo lo carga la
+      analista a mano.
     observacion: >
       El socio [N] solicita una Modificación de subsidio y no han transcurrido 3 meses
       desde el otorgamiento del subsidio vigente o de su última modificación.
+    nota: >
+      **11/12/2026**: el tipo de trámite y la fecha de la última modificación
+      salen de la planilla `.xlsx` de SIGB que reemplazó al `.docx`, que no
+      traía la fecha. Con eso los 3 meses de una Modificación se cuentan contra
+      `paquete.fecha_solicitud` —que pasó a ser entrada— y el control deja de
+      quedar en «falta el dato». Una Modificación sin la fecha, o un socio que
+      la planilla no trae, siguen con el `campo_analista`. No cambia lo que
+      exige.
 
   - id: S04
     nombre: Datos del Formulario F21
@@ -2129,6 +2178,12 @@ controles:
       La tolerancia la aplica ella al anotarlo, no el control: consulta SIGB con
       la función 7.26 (Posición por Garantía) y tolera hasta 3 cuotas impagas
       consecutivas, o que aún se visualice el beneficio de buen pagador.
+
+      El «al día» llega en la planilla de SIGB, en la columna «Al día?» del
+      renglón del socio (`sigb.socios.al_dia`): SI cumple, NO se observa. Es una
+      comparación directa y la resuelve `preevaluar.py`, sin agente. Sin
+      planilla, o si no trae a ese socio, la analista lo carga a mano
+      (`campo_analista`).
     observacion: >
       El socio [N] no se encuentra al día con el pago de las cuotas. Debe
       regularizar su situación para que pueda otorgarse el subsidio.
@@ -2140,6 +2195,11 @@ controles:
       la analista anota con la tolerancia ya aplicada. El `campo_analista` pasó
       a preguntar eso mismo, por sí o por no, para cuando el documento SIGB no
       lo trae.
+
+      **11/12/2026**: el «al día» sale de la planilla `.xlsx` de SIGB que
+      reemplazó al `.docx`, y lo resuelve `preevaluar.py`. El `campo_analista`
+      queda para cuando la planilla no vino o no trae al socio. No cambia lo que
+      exige.
   - id: S31
     nombre: Liquidación Presuntiva por Seguro de Desempleo
     documento: liquidacion_presuntiva

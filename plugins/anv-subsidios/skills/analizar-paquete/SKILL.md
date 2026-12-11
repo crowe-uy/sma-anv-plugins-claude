@@ -132,7 +132,8 @@ python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar
 Renderiza los PDF que no tengan `.jpg` al lado —un paquete que llega sólo en PDF es
 ilegible para visión hasta que eso pasa—, busca duplicados y archivos mal ubicados por
 MD5, **revisa si algún PDF trae anotaciones**, **aparta la impresión del padrón de GAPEV
-y la carga**, y escribe `db/paquete.json`. No gasta tokens y es idempotente.
+y la carga**, **toma la fecha de solicitud, el mes de carga y el régimen de la planilla
+de SIGB** si está, y escribe `db/paquete.json`. No gasta tokens y es idempotente.
 
 Lo del padrón importa y está medido: no es un recaudo, su dato lo saca un script de la
 capa de texto, y mientras estuvo en el área de lectura un lector le gastó **38 páginas de
@@ -158,7 +159,11 @@ puede cambiar el veredicto de un control.
 
 ## 2. Pedir lo que sólo sabe el analista — y leer mientras contesta
 
-`fecha_solicitud` y `mes_carga` no salen de ningún documento.
+`fecha_solicitud` y `mes_carga` no salen de lo que manda la cooperativa: los anota la
+analista en la **planilla de SIGB** (ver abajo), y el paso 1 ya los tomó de ahí. **Si
+`preparar-paquete.py` dijo `planilla de SIGB: …` y no dijo `falta cargar`, no le
+preguntes nada: ya están.** Lo que sigue es para cuando la planilla no vino o no los
+trae.
 
 **Preguntá y seguí: no te quedes esperando la respuesta.** Leer no usa la fecha
 para nada, así que la etapa 3 puede arrancar en el mismo mensaje en que preguntás.
@@ -180,8 +185,28 @@ python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar \
        --fecha-solicitud 2026-11-07 --mes-carga 2026-12
 ```
 
-El **régimen** no se lo pidas: lo lee el cabezal del F20 y lo escribe un script en el
-paso 4. Pedírselo invita a que diga uno y el documento diga otro.
+El **régimen** no se lo pidas: sale de la planilla de SIGB, y sin planilla lo lee el
+cabezal del F20 y lo escribe un script en el paso 4. Pedírselo invita a que diga uno y
+el documento diga otro.
+
+### La planilla de SIGB
+
+La analista completa `plantillas/Planilla Sigb.xlsx` —la que viaja con el plugin— y la
+deja **en la raíz del paquete**. Trae la cooperativa, el régimen, la cuota del préstamo,
+el calculador, la fecha de solicitud, el mes de carga y un renglón por socio con el tipo
+de trámite, la fecha de la última modificación y si está al día. Se reconoce por
+contenido, no por nombre, y el `.docx` de antes se sigue leyendo; si están los dos, gana
+la planilla.
+
+Con ella, C19 y S30 los resuelve `preevaluar.py` y C11 y S03 el evaluador, en vez de
+quedar en «falta el dato de SIGB». **Si no vino, se sigue igual**: la fecha y el mes se
+piden como arriba, y esos cuatro controles le piden el dato a la analista en el visor,
+como siempre. Si llega a mitad de camino, volvé a correr el paso 1 —con `--propagar` si
+ya hay fichas— y después `cargar-sigb.py "<paquete>" --aplicar`.
+
+Lo que se pase por línea de comandos manda sobre la planilla, y lo que ya estaba en
+`paquete.json` también; si difieren, el script lo dice. **Si el F20 dice otro régimen que
+la planilla, no lo pises: decíselo a la analista.**
 
 ### El padrón de GAPEV
 
@@ -268,6 +293,7 @@ python "<plugin>/herramientas/estado-paquete.py" "<paquete>"   # dice qué unida
 agente lector con model=opus  ->  db/extraido/<unidad>/diferidos.json
 python "<plugin>/herramientas/fusionar-extraido.py"      "<paquete>" --aplicar
 python "<plugin>/herramientas/cargar-gapev.py"           "<paquete>" --aplicar   # el padrón, DESPUÉS de fundir
+python "<plugin>/herramientas/cargar-sigb.py"            "<paquete>" --aplicar   # la planilla de SIGB, ídem
 python "<plugin>/herramientas/normalizar-vocabulario.py" "<paquete>" --aplicar
 python "<plugin>/herramientas/derivar-manifiesto.py"     "<paquete>" --aplicar
 ```
@@ -276,6 +302,8 @@ python "<plugin>/herramientas/derivar-manifiesto.py"     "<paquete>" --aplicar
 corre antes de que exista ninguna ficha, así que el padrón no tiene dónde cargarse y se
 saltea. Sin esta línea los ocho controles que se resuelven contra él —C03, C04, C05, C10,
 C18, S05, S09, S10— quedan sin dato. Es idempotente: si ya está cargado, no lo pisa.
+**`cargar-sigb.py` va al lado, por lo mismo**: sin él C11, C19, S03 y S30 siguen
+pidiéndole a la analista lo que ella ya escribió en la planilla.
 
 El lector no lee lo manuscrito: lo **difiere**, con el documento ya nombrado. Esta tanda
 lee sólo eso —del orden del 7% de las páginas— y es lo que hace que el modelo caro se
@@ -321,7 +349,8 @@ Dejarlo para después cuesta reloj y está medido: en una corrida el cabezal se
 extrajo **19 minutos tarde** porque hubo que reclasificarlo, y como la etapa
 termina cuando termina el último, esos 19 minutos se los comió el paquete entero.
 
-Cuando vuelva, escribí el régimen:
+Cuando vuelva, escribí el régimen —**sólo si la planilla de SIGB no lo trajo**:
+`estado-paquete.py` y `paquete.json` dicen si ya está—:
 
 ```bash
 python "<plugin>/herramientas/preparar-paquete.py" "<paquete>" --aplicar \

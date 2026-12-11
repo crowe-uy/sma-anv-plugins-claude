@@ -62,6 +62,10 @@
 #               GAPEV cambia su formato se rompen los dos a la vez y no hay un
 #               estado silencioso donde el detector falla y el parser anda.
 #               Medido sobre los 948 PDF del corpus: 5 de 5, cero falsos positivos.
+#   extensiones para un `lee: script` que NO llega como PDF —la planilla de
+#               SIGB es un `.xlsx`—: qué archivos mirar. No hay página 1 con
+#               capa de texto, así que lo reconoce su propio parser (`lo_lee`,
+#               con su función `reconoce`), por las mismas etiquetas que lee.
 #   instancias  columna que distingue cuando conviven varios del mismo tipo
 #               (dos actas que aprueban socios distintos, dos F20)
 #   subsana     existe para remediar la observación de otro documento
@@ -79,7 +83,11 @@ alcance: >
   modificaciones durante la vigencia (sección 6) y las reglas de calendario (sección
   7).
 
-# Datos del paquete que no salen de ningún documento: los carga el analista.
+# Datos del paquete que no salen de lo que manda la cooperativa: los carga el
+# analista. Desde el 11/12/2026 la fecha de solicitud, el mes de carga y el
+# régimen los toma `preparar-paquete.py` de la planilla de SIGB (`sigb`) cuando
+# está, antes de leer nada; lo que se pase por línea de comandos manda sobre la
+# planilla, y si difieren se avisa.
 paquete:
   fecha_solicitud:
     etiqueta: Fecha de recepción de la solicitud
@@ -89,14 +97,16 @@ paquete:
     ayuda: >
       Fecha en que la cooperativa envía el correo con la solicitud. Es la referencia
       de todos los controles de vigencia: C03, C04, C06, S14, S16, S17 y S18. No se
-      deriva de los documentos — los F20 suelen venir sin fecha.
+      deriva de los documentos — los F20 suelen venir sin fecha. La anota la
+      analista en la planilla de SIGB («Fecha solicitud»).
   mes_carga:
     etiqueta: Mes en que se aplicará el subsidio
     tipo: texto
     aporta: analista
     obligatorio: true
     ayuda: >
-      El mes siguiente al de recepción. Formato AAAA-MM.
+      El mes siguiente al de recepción. Formato AAAA-MM. Sale de «Mes carga» en la
+      planilla de SIGB.
   regimen:
     etiqueta: Régimen de la cooperativa
     tipo: texto
@@ -105,6 +115,8 @@ paquete:
     opciones: [usuarios, propietarios]
     ayuda: >
       Define qué controles aplican: el Cuadro de División es sólo de usuarios.
+      Sale de «Tipo de cooperativa» en la planilla de SIGB; sin planilla, del F20
+      del cabezal.
   socios_con_documentacion:
     etiqueta: Socios que efectivamente mandaron documentación
     tipo: lista
@@ -1030,16 +1042,20 @@ documentos:
     lee: script
     # Sin carpeta, igual que `gapev`: el script vive en `herramientas/`.
     lo_lee: parsear-sigb.py
-    # Los rótulos de tres de los cuatro renglones. El del régimen no sirve: es
-    # el nombre de la cooperativa seguido del régimen, sin rótulo propio. Ojo:
-    # `lee-un-script.py` hoy sólo recorre PDF, así que para el `.docx` estas
-    # cadenas describen el formato más de lo que lo detectan. Tienen que ser las
-    # mismas que consume `parsear-sigb.py`: si la analista cambia un rótulo, que
-    # se rompan los dos a la vez.
+    # La planilla y el `.docx` de antes. No son PDF: los reconoce el parser
+    # (`reconoce`), y `lee-un-script.py` los anota en `inventario.lee_script`
+    # para que ningún lector los abra ni los guardias los cuenten como páginas.
+    extensiones: [.xlsx, .docx]
+    # Las etiquetas de la planilla que la delatan: alcanzan dos (la tabla de
+    # socios con su «Al día?» cuenta como una). Son las mismas que lee
+    # `parsear-sigb.py`, así que si la plantilla cambia un rótulo se rompen los
+    # dos a la vez —lo chequea tests/test_planilla_sigb.py—. Las del `.docx`
+    # de antes eran «Cuota préstamo sigb», «Al día con cuota» y «Tipo de subs».
     se_reconoce_por:
       - Cuota préstamo sigb
-      - Al día con cuota
-      - Tipo de subs
+      - Fecha solicitud
+      - Mes carga
+      - Tipo de calculador
     nota: >
       Lo que dice SIGB (ANV) del préstamo de la cooperativa y del subsidio de sus
       socios. No lo manda la cooperativa: la analista lo consulta y deja en la raíz
@@ -1060,15 +1076,37 @@ documentos:
       Por eso `al_dia` (un booleano suelto) y `tipo_subsidio` (una tabla de
       socio y tipo) pasaron a ser una sola tabla, `socios`. Lo leen C11, S03 y
       S30.
+
+      **Desde el 11/12/2026 la fuente es una planilla `.xlsx`**, la que viaja en
+      `plantillas/Planilla Sigb.xlsx`: la analista la completa y la deja en la
+      raíz del paquete. Suma lo que el `.docx` no traía —la cooperativa, el tipo
+      de calculador, la fecha de solicitud, el mes de carga y la fecha de la
+      última modificación de cada socio—, y con eso C19 y S30 los resuelve
+      `preevaluar.py` sin agente y S03 cuenta los 3 meses de una Modificación.
+      El `.docx` queda como forma anterior: se sigue leyendo, con esos campos
+      vacíos, y si en un paquete están los dos gana la planilla.
+      `cargar-sigb.py` lo pone en las fichas después de fundir: todo en la de la
+      cooperativa, y en la de cada socio su renglón de `socios`. Y
+      `preparar-paquete.py` toma de la planilla la fecha, el mes y el régimen
+      antes de leer nada, para que el régimen esté cuando se evalúa.
     campos:
+      cooperativa:
+        etiqueta: Cooperativa según la planilla
+        forma: escalar
+        tipo: texto
+        ayuda: >
+          Tal cual la escribió la analista. Si no coincide con el nombre de la
+          carpeta del paquete es un aviso, no un error.
       regimen:
         etiqueta: Régimen según SIGB
         forma: escalar
         tipo: texto
         valores: [usuarios, propietarios]
         regla: >-
-          el renglón dice «usuario» o «propietario», en singular y detrás del
-          nombre de la cooperativa; se guarda en el canon del bloque `paquete`
+          la celda «Tipo de cooperativa» de la planilla, «Usuarios» o
+          «Propietarios»; en el `.docx`, el renglón que dice «usuario» o
+          «propietario» detrás del nombre de la cooperativa. Se guarda en el
+          canon del bloque `paquete`
       cuota_prestamo:
         etiqueta: Cuota del préstamo en SIGB
         forma: escalar
@@ -1077,25 +1115,62 @@ documentos:
         # sin margen, y comparar UR contra pesos da una diferencia de mil veces
         # que no se ve como error.
         unidad: UR
-        regla: el renglón «Cuota préstamo sigb», con la coma decimal pasada a punto
+        regla: la celda «Cuota préstamo sigb», con la coma decimal pasada a punto
+      tipo_calculador:
+        etiqueta: Calculador de subsidio
+        forma: pares
+        columnas:
+          # Tal cual lo escribió la analista.
+          texto:  {tipo: texto}
+          # El código que cada calculador guarda en su celda `TipoCALC` y lleva
+          # en el nombre del archivo. Vacío si el texto no lo dice sin
+          # ambigüedad: «FIDE 1» solo no alcanza, hay dos.
+          codigo: {tipo: texto, valores: ["2222", "2223", "2224", "2225"]}
+        ayuda: >
+          Qué calculador corresponde a la cooperativa: 2222 Reglamento 2008, 2011
+          y 2015; 2223 Reglamento 1994, Convenio 2008; 2224 FIDE 1 Propietarios
+          (U090 U091); 2225 FIDE 1 Usuarios AHP (U090). Ningún control lo usa
+          todavía: es para completar el calculador.
+      fecha_solicitud:
+        etiqueta: Fecha de solicitud según la planilla
+        forma: escalar
+        tipo: fecha
+        regla: >-
+          la celda «Fecha solicitud», sea fecha de Excel o texto día/mes/año.
+          `preparar-paquete.py` la copia a `paquete.fecha_solicitud`, que es la
+          que leen los controles
+      mes_carga:
+        etiqueta: Mes de carga según la planilla
+        forma: escalar
+        tipo: texto
+        formato: AAAA-MM
+        regla: >-
+          la celda «Mes carga»: una fecha de Excel, «diciembre 2026», «dic-26»,
+          «12/2026» o «2026-12». `preparar-paquete.py` lo copia a
+          `paquete.mes_carga`
       socios:
         etiqueta: Tipo de trámite y morosidad por socio
         forma: tabla
         columnas:
           socio:  {tipo: numero}
           tipo:   {tipo: texto, valores: [nueva, renovacion, modificacion]}
+          # Del otorgamiento del subsidio vigente o de la última modificación.
+          # Sólo lo trae la planilla: el `.docx` no tenía dónde.
+          fecha_ultima_modificacion: {tipo: fecha}
           # SI es true, NO es false. Es lo que anota la analista con la
           # tolerancia de cuotas ya aplicada: S30 no cuenta cuotas.
           al_dia: {tipo: booleano}
         regla: >-
-          un renglón por socio, «Socio 43: MODIFICACIÓN, al día SI». El formato
-          viejo —un solo «Tipo de subs» y un solo «Al día con cuota?» para todo
-          el documento— se lee como un renglón con `socio` vacío, que vale para
-          un paquete de un solo socio
+          un renglón por socio debajo de «Socios:», con las columnas «Tipo»,
+          «Fecha última modif.» y «Al día?». En el `.docx` de antes, «Socio 43:
+          MODIFICACIÓN, al día SI»; el formato más viejo —un solo «Tipo de subs»
+          y un solo «Al día con cuota?» para todo el documento— se lee como un
+          renglón con `socio` vacío, que vale para un paquete de un solo socio
         ayuda: >
           C11 cruza `tipo` contra lo que menciona el Acta (`acta.categorizacion`),
-          S03 lo usa para el plazo de una Modificación, y S30 observa al socio
-          cuyo `al_dia` es false.
+          S03 cuenta los 3 meses de una Modificación desde
+          `fecha_ultima_modificacion`, y S30 observa al socio cuyo `al_dia` es
+          false. En la ficha de cada socio va sólo su renglón.
         nota: >
           Acordado con la analista el 09/12/2026. El único ejemplo real que había
           traía UN solo valor para todo el documento —«Tipo de subs:

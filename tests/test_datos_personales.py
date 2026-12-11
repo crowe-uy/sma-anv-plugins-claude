@@ -6,6 +6,7 @@ Las cédulas y los nombres de acá son inventados.
 from __future__ import annotations
 
 import json
+import pathlib
 
 import publicar
 
@@ -119,6 +120,28 @@ def test_la_guarda_deja_pasar_las_cedulas_del_ejemplo(tmp_path) -> None:
 
 def test_el_ejemplo_publicado_pasa_la_guarda(plugin) -> None:
     assert publicar.revisar(plugin / "referencia/ejemplo-socio.json") == []
+
+
+def test_la_guarda_mira_adentro_de_un_xlsx(tmp_path) -> None:
+    """Office anota solo quién editó el archivo y en qué carpeta: la plantilla de SIGB traía las dos."""
+    import zipfile
+
+    def xlsx(autor: str, ruta_local: bool = False) -> pathlib.Path:
+        p = tmp_path / f"{autor or 'vacio'}.xlsx"
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("docProps/core.xml", f"<cp:coreProperties><dc:creator>{autor}</dc:creator>"
+                                            f"<cp:lastModifiedBy>{autor}</cp:lastModifiedBy></cp:coreProperties>")
+            z.writestr("xl/workbook.xml", '<workbook><x15ac:absPath url="X:\\\\carpeta\\\\"/></workbook>'
+                       if ruta_local else "<workbook/>")
+            z.writestr("xl/sharedStrings.xml", f"<sst><si><t>{CEDULA_INVENTADA}</t></si></sst>"
+                       if autor == "cedula" else "<sst/>")
+        return p
+
+    assert publicar.revisar(xlsx("ANV")) == []
+    assert publicar.revisar(xlsx("")) == []
+    assert any("quien lo editó" in m for m in publicar.revisar(xlsx("Nombre Inventado")))
+    assert any("absPath" in m for m in publicar.revisar(xlsx("ANV", ruta_local=True)))
+    assert any("cédulas" in m for m in publicar.revisar(xlsx("cedula")))
 
 
 def test_la_guarda_ve_el_nombre_de_una_cooperativa(tmp_path) -> None:

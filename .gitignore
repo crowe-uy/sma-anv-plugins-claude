@@ -14,6 +14,11 @@ prototipo-visor/
 *.xls
 *.docx
 *.zip
+# Una sola excepción, por nombre: la plantilla de SIGB que viaja con el plugin
+# para que todas las analistas usen la misma. Es un formulario vacío, y
+# `publicar.py` la revisa por dentro —el texto y quién la editó— antes de cada
+# commit.
+!plugins/anv-subsidios/plantillas/Planilla Sigb.xlsx
 
 # Generados
 __pycache__/

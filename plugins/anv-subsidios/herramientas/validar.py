@@ -1064,6 +1064,10 @@ def renders_del_paquete(raiz: pathlib.Path):
         m = RE_RENDER.match(p.stem)
         if m and (pathlib.PurePosixPath(rel).parent.as_posix(), m.group(1)) in de_scripts:
             continue
+        # Y el archivo mismo, cuando no es un PDF: la planilla de SIGB es un
+        # `.xlsx` que lee `parsear-sigb.py`, no una página para el lector.
+        if (pathlib.PurePosixPath(rel).parent.as_posix(), p.stem) in de_scripts:
+            continue
         out.add(rel)
     return out
 

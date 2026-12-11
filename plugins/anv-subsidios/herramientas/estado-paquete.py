@@ -206,6 +206,9 @@ def quitar_cargados(consultas, ficha_json):
     campos = (ficha_json or {}).get("campos_analista") or {}
     ya = [cid for cid, c in campos.items()
           if isinstance(c, dict) and c.get("cargado") and cid in consultas]
+    # Y lo que ya trajo en la planilla de SIGB: tampoco hay que ir a buscarlo.
+    ya += sorted(c for c in cargar_herramienta("cargar-sigb").cubre(ficha_json or {})
+                 if c in consultas and c not in ya)
     for cid in ya:
         consultas.pop(cid, None)
     return ya
@@ -662,7 +665,8 @@ def estado(raiz: pathlib.Path):
             f"falta fundir: {len(fundir['extraccion'])} unidad(es) con una lectura "
             f"que su ficha no tiene: " + " ".join(fundir["extraccion"])
             + "  (fusionar-extraido.py --unidad <u> --aplicar —con --forzar si ya "
-              "estaba evaluada: no pisa lo de la analista—, cargar-gapev.py --aplicar; "
+              "estaba evaluada: no pisa lo de la analista—, cargar-gapev.py --aplicar, "
+              "cargar-sigb.py --aplicar; "
               "y si estaba evaluada, evaluarla de nuevo: preevaluar.py --unidad <u> "
               "--aplicar, el agente evaluador y fusionar-evaluado.py --unidad <u> "
               "--aplicar, porque su juicio es de la lectura anterior)"
@@ -739,7 +743,7 @@ def estado(raiz: pathlib.Path):
     elif fundir["lectura"]:
         out["siguiente"] = (
             f"fundir lo leído de {len(fundir['lectura'])} unidad(es): "
-            "fusionar-extraido.py --aplicar, cargar-gapev.py --aplicar, "
+            "fusionar-extraido.py --aplicar, cargar-gapev.py --aplicar, cargar-sigb.py --aplicar, "
             "normalizar-vocabulario.py --aplicar y derivar-manifiesto.py --aplicar")
     elif not out["manifiesto"]["existe"]:
         out["siguiente"] = "derivar el manifiesto: derivar-manifiesto.py --aplicar"

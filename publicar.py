@@ -17,6 +17,7 @@ import json
 import pathlib
 import re
 import sys
+import zipfile
 
 REPO = pathlib.Path(__file__).resolve().parent
 PLUGIN = REPO / "plugins/anv-subsidios"
@@ -43,6 +44,11 @@ CASO = re.compile(r"casos[/\\]20\d\d-")
 # `.ps1` desde que el plugin trae `instalar.ps1`. Un formato que la guarda no
 # revisa es un formato por donde puede salir un dato sin que nadie lo vea.
 REVISABLES = {".md", ".json", ".yml", ".yaml", ".py", ".ps1", ".html", ".txt", ".toml"}
+# Y `.xlsx` desde que viaja la plantilla de SIGB. Un documento de Office es un
+# zip de XML: se revisa el texto de adentro, y además lo que Office anota solo
+# —quién lo editó y en qué carpeta—. El template original traía las dos cosas.
+OFFICE = {".xlsx", ".docx"}
+AUTORES_OK = {"", "anv"}
 
 # Un nombre de persona, como viene en los nombres de archivo del corpus:
 # «95_Nombre_Apellido_680-0003.jpg». Dos cosas, las dos aprendidas a golpes:
@@ -115,6 +121,24 @@ def cooperativas_del_corpus(casos: pathlib.Path) -> set[str]:
     return siglas
 
 
+def texto_de_office(p: pathlib.Path) -> tuple[str, list[str]]:
+    """(el texto de los XML de un `.xlsx` o `.docx`, lo que Office anotó solo y no debería viajar)."""
+    try:
+        with zipfile.ZipFile(p) as z:
+            texto = "\n".join(
+                z.read(n).decode("utf-8", "replace") for n in z.namelist() if n.endswith((".xml", ".rels"))
+            )
+    except (OSError, zipfile.BadZipFile) as e:
+        return "", [f"no se puede abrir para revisarlo: {e}"]
+    motivos = []
+    autores = {a.strip() for a in re.findall(r"<(?:dc:creator|cp:lastModifiedBy)>([^<]*)<", texto)}
+    if raros := sorted(a for a in autores if a.lower() not in AUTORES_OK):
+        motivos.append(f"el nombre de quien lo editó: {raros[:2]} (dejá «ANV»)")
+    if "absPath" in texto:
+        motivos.append("la carpeta de la máquina donde se guardó (absPath)")
+    return texto, motivos
+
+
 def revisar(
     p: pathlib.Path,
     nombres: frozenset[str] | set[str] = frozenset(),
@@ -125,13 +149,16 @@ def revisar(
     Revisa el texto entero del archivo, así que una clave de JSON armada con un
     dato cae igual que un valor.
     """
-    if p.suffix.lower() not in REVISABLES:
-        return []
-    try:
-        s = p.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, OSError):
-        return []
     motivos = []
+    if p.suffix.lower() in OFFICE:
+        s, motivos = texto_de_office(p)
+    elif p.suffix.lower() not in REVISABLES:
+        return []
+    else:
+        try:
+            s = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            return []
     ci = set(CEDULA.findall(s)) - CEDULAS_OK
     if ci:
         motivos.append(f"cédulas que no son las del ejemplo: {sorted(ci)[:4]}")

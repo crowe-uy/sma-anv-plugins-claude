@@ -355,6 +355,58 @@ def cargar_render():
     return mod
 
 
+def de_la_planilla(raiz: pathlib.Path, ident: dict, args: argparse.Namespace) -> list[str]:
+    """Fecha de solicitud, mes de carga y régimen desde la planilla de SIGB. (líneas que decir)
+
+    Los toma ANTES de leer nada, para que el régimen esté en `paquete.json` —y
+    de ahí en cada ficha— cuando se evalúa. En el primer análisis real se
+    escribió tarde y el Cuadro de División entero salió «no aplica».
+
+    Lo que se pasa por línea de comandos manda sobre la planilla, y lo que ya
+    estaba en `paquete.json` también —salvo una fecha que era un supuesto—: la
+    planilla completa lo que falta, no pisa. Si difieren, se dice.
+    """
+    from comun import cargar_herramienta
+
+    sigb = cargar_herramienta("parsear-sigb")
+    planilla, avisos = sigb.elegir(sigb.buscar(raiz))
+    if planilla is None:
+        return [f"✗ {a}" for a in avisos] or [
+            "sin planilla de SIGB: la fecha, el mes y el régimen se cargan por línea de comandos"]
+    try:
+        salida = sigb.parsear(planilla)
+    except ValueError as e:
+        return [f"✗ la planilla de SIGB no se puede leer: {e}"]
+    lineas = [f"planilla de SIGB: {planilla.relative_to(raiz).as_posix()}"] + [f"  ! {a}" for a in avisos]
+    if salida.get("cooperativa") and not sigb.misma_cooperativa(salida["cooperativa"], raiz.name):
+        lineas.append(f"  ! la planilla dice «{salida['cooperativa']}» y la carpeta es «{raiz.name}»: "
+                      f"¿es la planilla de este paquete?")
+    for clave, opcion in (("fecha_solicitud", "--fecha-solicitud"), ("mes_carga", "--mes-carga"),
+                          ("regimen", "--regimen")):
+        valor, por_comando, guardado = salida.get(clave), getattr(args, clave), ident.get(clave)
+        if not valor:
+            continue
+        if por_comando:
+            if por_comando != valor:
+                lineas.append(f"  ! {clave}: la línea de comandos dice {por_comando} y la planilla {valor} "
+                              f"— manda la línea de comandos")
+            continue
+        supuesto = clave == "fecha_solicitud" and not ident.get("fecha_solicitud_confirmada")
+        if guardado and guardado != valor and not supuesto:
+            lineas.append(f"  ! {clave}: paquete.json tiene {guardado} y la planilla dice {valor} — queda "
+                          f"{guardado}. Si vale la planilla: {opcion} {valor}")
+            continue
+        if guardado != valor:
+            lineas.append(f"  {clave} {valor}, de la planilla")
+        ident[clave] = valor
+        if clave == "fecha_solicitud":
+            ident["fecha_solicitud_confirmada"] = True
+    if salida.get("sin_reconocer"):
+        lineas.append(f"  ! {len(salida['sin_reconocer'])} renglón(es) de la planilla no se entendieron: "
+                      + " · ".join(salida["sin_reconocer"][:3]))
+    return lineas
+
+
 def departamento_de(nombre: str):
     m = re.search(r"\(([^)]+)\)\s*$", nombre)
     return m.group(1).strip() if m else None
@@ -434,7 +486,7 @@ def main():
         if padrones:
             print()
             print(f"  {len(padrones)} archivo(s) que lee un script, no el agente — "
-                  f"su dato sale de la capa de texto, gratis y exacto")
+                  f"su dato lo saca un programa, gratis y exacto")
             for pdf, clave in padrones:
                 print(f"      {pdf.relative_to(raiz).as_posix()}  ->  {clave}")
             print("    se quedan donde están y no se renderizan: "
@@ -530,6 +582,9 @@ def main():
     ident.setdefault("fecha_solicitud", None)
     ident.setdefault("fecha_solicitud_confirmada", False)
     ident.setdefault("primera_vez", None)
+    print()
+    for linea in de_la_planilla(raiz, ident, args):
+        print(f"  {linea}")
     if args.fecha_solicitud:
         ident["fecha_solicitud"] = args.fecha_solicitud
         ident["fecha_solicitud_confirmada"] = True
@@ -557,8 +612,8 @@ def main():
 
     falta = [k for k in ("fecha_solicitud", "mes_carga") if not ident.get(k)]
     if falta:
-        print(f"\n  falta cargar: {', '.join(falta)} — son datos del paquete, no salen "
-              f"de ningún documento")
+        print(f"\n  falta cargar: {', '.join(falta)} — son datos del paquete: van en la "
+              f"planilla de SIGB, o por línea de comandos")
 
     # Un paquete sin una sola pagina para leer: es lo honesto que hay que decirle
     # al analista, y pasa de verdad — un paquete del corpus trae SOLO la impresion

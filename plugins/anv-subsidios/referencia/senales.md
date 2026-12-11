@@ -62,6 +62,27 @@ pasale la ruta a mano con `cargar-gapev.py "<paquete>" "<el PDF que vale>" --apl
 Ya no existe el aviso de que «en `db/gapev-fuente/` ya hay otro archivo con ese nombre»:
 nada se mueve ahí, así que no hay dos archivos peleando por un nombre.
 
+### `planilla de SIGB: …` y sus `!`
+
+De la planilla salen la fecha de solicitud, el mes de carga y el régimen. Lo que puede
+decir, y qué hacer:
+
+- **`la línea de comandos dice X y la planilla Y — manda la línea de comandos`**, o
+  **`paquete.json tiene X y la planilla dice Y — queda X`**: hay dos valores de la misma
+  analista y el script no elige el de la planilla. **Preguntale cuál vale** y, si es el
+  de la planilla, pasalo con la opción que el aviso nombra. El régimen importa más que
+  nada: decide si el Cuadro de División se evalúa.
+- **`la planilla dice «…» y la carpeta es «…»`**: puede ser la planilla de otro paquete
+  copiada de más. Es un aviso, no un error: confirmalo con ella antes de evaluar.
+- **`N renglón(es) de la planilla no se entendieron`**: algo que no se lee entero —una
+  fecha imposible, un «al día» que no es Si ni No— no se adivina. Ese dato queda sin
+  cargar y el control le pide el dato a mano; si es un socio entero, decíselo para que
+  corrija la planilla.
+- **`también está X.docx, el .docx de antes`**: hay planilla y documento viejo; vale la
+  planilla.
+- **`sin planilla de SIGB`**: no vino. Se sigue como antes: la fecha y el mes se piden y
+  C11, C19, S03 y S30 quedan con el dato para cargar a mano.
+
 ### `N documento(s) repetido(s)` · `N recaudo(s) de cooperativa dentro de la carpeta de un socio`
 
 Se detecta por MD5, o sea que es el **mismo archivo**, no uno parecido. Pasáselo al
@@ -219,6 +240,26 @@ así que no hay que descubrirlo por el rechazo.
 Va a un archivo al lado y no adentro de la ficha porque el esquema no tiene dónde:
 `archivos_sin_ubicar` es de S01, `bitacora` no guarda valores, `observaciones_libres` es
 lo que se le manda a la cooperativa y `avisos` tiene un vocabulario cerrado.
+
+---
+
+## `cargar-sigb.py`
+
+### `socio-NN.json: la planilla no trae al socio NN`
+
+Ese socio no tiene renglón en la planilla: sus S03 y S30 le piden el dato a la analista
+como siempre. Si sí solicita, que lo sume a la planilla y volvé a correr el script.
+
+### `la planilla cambió (…) y la ficha ya está evaluada: no se pisa sin --forzar`
+
+La analista corrigió la planilla después de evaluar. Si el cambio vale, `--forzar` y
+**volver a evaluar** los controles que nombra: el veredicto que hay se hizo con el dato
+viejo. Mientras tanto la ficha queda coherente con el dato anterior.
+
+### `S30: la analista ya cargó el dato a mano — manda lo suyo`
+
+Lo cargó en el visor antes de que llegara la planilla. Se respeta: ese control no usa
+la planilla. Si quiere que la use, que borre lo que cargó.
 
 ---
 

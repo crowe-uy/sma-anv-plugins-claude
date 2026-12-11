@@ -217,7 +217,9 @@ def test_lo_que_respondio_la_analista(plugin) -> None:
     assert controles["S30"]["entradas"] == ["sigb.socios"]
     assert controles["S04"]["entradas"] == ["f21.encabezado.cooperativa", "f21.encabezado.numero_socio"]
     assert "sigb.socios" in controles["C11"]["entradas"] and "sigb.socios" in controles["S03"]["entradas"]
-    assert set(sigb["socios"]["columnas"]) == {"socio", "tipo", "al_dia"}
+    # 11/12/2026: la planilla suma la fecha de la última modificación, que S03
+    # necesita para contar los 3 meses.
+    assert set(sigb["socios"]["columnas"]) == {"socio", "tipo", "fecha_ultima_modificacion", "al_dia"}
     assert "al_dia" not in sigb and "tipo_subsidio" not in sigb
 
 

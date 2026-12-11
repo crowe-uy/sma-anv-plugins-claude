@@ -25,6 +25,15 @@ Y además **arma los `campos_analista`** que esos controles necesitan, con la
 etiqueta y el sistema que declara el catálogo, para que el visor dibuje el campo
 donde la analista carga lo que encontró en GAPEV.
 
+**Con la planilla de SIGB** (`documentos.sigb`, que carga `cargar-sigb.py`) los
+cuatro controles de SIGB dejan de esperar el dato. C19 y S30 son una comparación
+directa y se resuelven acá: la Cuota total del Cuadro contra la de SIGB y contra
+la suma de su columna, y el «al día» del socio. S03 también, cuando la
+Modificación tiene menos de 3 meses: eso se observa sin mirar nada más. C11 y el
+resto de S03 cruzan con el Acta y van al agente. Una Modificación sin la fecha
+de la última queda para la analista. Si ella ya cargó el dato a mano, manda lo
+suyo y la planilla no se usa.
+
 Medido: resuelve ~7 de los 30 controles de un socio y ~12 de los 25 de un
 cabezal de propietarios. Lo que queda es juicio, y para eso está el agente.
 
@@ -42,13 +51,17 @@ controles de la ficha como estaban.
 Simula por defecto.
 """
 import argparse
+import calendar
+import datetime
 import json
 import pathlib
 import sys
 
-from comun import cargar_herramienta, huella_lectura, leer_fundido
+from comun import campo_con_trabajo, cargar_herramienta, huella_lectura, leer_fundido
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
+# Por debajo de esto un dato no sostiene una conclusión: lo mira la analista.
+UMBRAL = 0.85
 
 
 def cargar_validador():
@@ -91,6 +104,146 @@ def mira_el_historico(cat):
     return any(str(e).startswith("historico.") for e in (cat.get("entradas") or []))
 
 
+# --- la planilla de SIGB -----------------------------------------------------
+
+
+def _num(x: object) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _ur(x: float) -> str:
+    """324.78 -> «324,78»: como se escribe una cuota en UR."""
+    entero, _, decimales = f"{float(x):.4f}".rstrip("0").partition(".")
+    return f"{int(entero):,}".replace(",", ".") + "," + decimales.ljust(2, "0")
+
+
+def _dma(iso: str) -> str:
+    return datetime.date.fromisoformat(iso).strftime("%d/%m/%Y")
+
+
+def mas_meses(fecha: datetime.date, meses: int) -> datetime.date:
+    """El mismo día, `meses` después; el último del mes si ese día no existe."""
+    m = fecha.month - 1 + meses
+    anio, mes = fecha.year + m // 12, m % 12 + 1
+    return datetime.date(anio, mes, min(fecha.day, calendar.monthrange(anio, mes)[1]))
+
+
+def _dato_vigente(ficha: dict, documento: str, campo: str) -> tuple[dict, str] | None:
+    """(dato, ruta) de un campo en la versión vigente de un documento de la ficha."""
+    doc = (ficha.get("documentos") or {}).get(documento) or {}
+    versiones = doc.get("versiones") or []
+    indices = [i for i, v in enumerate(versiones) if v.get("v") == doc.get("version_actual")]
+    if not indices and versiones:
+        indices = [max(range(len(versiones)), key=lambda k: versiones[k].get("v") or 0)]
+    for i in indices:
+        dato = (versiones[i].get("datos") or {}).get(campo)
+        if isinstance(dato, dict):
+            return dato, f"documentos.{documento}.versiones[{i}].datos.{campo}"
+    return None
+
+
+def _texto_del_catalogo(cat: dict, socio: object) -> str:
+    """La observación del catálogo con el número de socio puesto."""
+    return " ".join(str(cat.get("observacion") or "").split()).replace("[N]", str(socio))
+
+
+def _c19(sigb, ficha: dict) -> tuple[str, object]:
+    """C19: la Cuota total del Cuadro contra la de SIGB y contra la suma de su columna."""
+    datos, ruta = sigb.datos_de(ficha)
+    cuota = datos["cuota_prestamo"]
+    hallado = _dato_vigente(ficha, "cuadro_division", "encabezado")
+    if hallado is None:
+        return "agente", None
+    enc, ruta_enc = hallado
+    valor = enc.get("valor") if isinstance(enc.get("valor"), dict) else {}
+    total, suma = valor.get("cuota_total"), valor.get("suma_cuota_resultante")
+    # Un Cuadro mal leído no observa: lo mira el evaluador, y deriva.
+    if not _num(total) or not _num(enc.get("confianza")) or enc["confianza"] < UMBRAL:
+        return "agente", None
+    otra_que_sigb = round(float(total), 4) != round(float(cuota), 4)
+    otra_que_suma = _num(suma) and round(float(total), 4) != round(float(suma), 4)
+    if not (otra_que_sigb or otra_que_suma) and not _num(suma):
+        return "agente", None  # contra SIGB cierra; la suma de la columna la hace el evaluador
+    entradas = {"cuadro.encabezado": ruta_enc, "sigb.cuota_prestamo": f"{ruta}.cuota_prestamo"}
+    cifras = (f"Cuota total del Cuadro {_ur(total)} UR, cuota en SIGB {_ur(cuota)} UR"
+              + (f", suma de la columna «Cuota resultante» {_ur(suma)} UR" if _num(suma) else ""))
+    if not (otra_que_sigb or otra_que_suma):
+        return "veredicto", {"estado": "cumple", "entradas_resueltas": entradas,
+                             "hallazgo": f"{cifras}: coinciden las tres, sin margen."}
+    contra = ([f"la cuota registrada para la cooperativa ({_ur(cuota)} UR)"] if otra_que_sigb else []) + (
+        [f"la suma de la columna «Cuota resultante» ({_ur(suma)} UR)"] if otra_que_suma else [])
+    return "veredicto", {
+        "estado": "observado", "entradas_resueltas": entradas,
+        "hallazgo": f"{cifras}: no coinciden, y el criterio no admite margen.",
+        "observacion": {"texto": (f"La Cuota total del Cuadro de División de Cuotas ({_ur(total)} UR) no "
+                                  f"coincide con {' ni con '.join(contra)}. Deben corregirla y reenviar "
+                                  f"el Cuadro.")},
+    }
+
+
+def _s30(sigb, ficha: dict, cat: dict) -> tuple[str, object]:
+    """S30: el «al día» del renglón del socio, tal cual lo anotó la analista."""
+    fila, ruta = sigb.renglon_de(ficha)
+    entradas = {"sigb.socios": ruta}
+    if fila["al_dia"]:
+        return "veredicto", {"estado": "cumple", "entradas_resueltas": entradas,
+                             "hallazgo": f"La planilla de SIGB dice que el socio {fila['socio']} está al día."}
+    return "veredicto", {
+        "estado": "observado", "entradas_resueltas": entradas,
+        "hallazgo": f"La planilla de SIGB dice que el socio {fila['socio']} no está al día con la cuota.",
+        "observacion": {"texto": _texto_del_catalogo(cat, fila["socio"])},
+    }
+
+
+def _s03(sigb, ficha: dict, cat: dict) -> tuple[str, object] | None:
+    """S03: una Modificación con menos de 3 meses se observa; sin la fecha, la completa la analista."""
+    hallado = sigb.renglon_de(ficha)
+    if hallado is None or not hallado[0].get("tipo"):
+        return None
+    fila, ruta = hallado
+    if fila["tipo"] != "modificacion":
+        return "agente", None
+    if not fila.get("fecha_ultima_modificacion"):
+        return "falta", (f"SIGB registra una Modificación para el socio {fila['socio']} y la planilla no trae "
+                         f"la fecha de la última: hay que mirarla en SIGB para contar los 3 meses.")
+    solicitud = (ficha.get("identificacion") or {}).get("fecha_solicitud")
+    if not solicitud:
+        return "agente", None
+    ultima = datetime.date.fromisoformat(fila["fecha_ultima_modificacion"])
+    plazo = mas_meses(ultima, 3)
+    if datetime.date.fromisoformat(solicitud) >= plazo:
+        return "agente", None  # el plazo se cumple; que el Acta lo aclare lo mira el evaluador
+    return "veredicto", {
+        "estado": "observado",
+        "entradas_resueltas": {"sigb.socios": ruta, "paquete.fecha_solicitud": "identificacion.fecha_solicitud"},
+        "hallazgo": (f"Modificación: la última es del {_dma(fila['fecha_ultima_modificacion'])} y la solicitud "
+                     f"del {_dma(solicitud)}; los 3 meses se cumplen el {plazo.strftime('%d/%m/%Y')}."),
+        "observacion": {"texto": _texto_del_catalogo(cat, fila["socio"])},
+    }
+
+
+def por_sigb(cid: str, ficha: dict, cat: dict) -> tuple[str, object] | None:
+    """Qué hacer con un control de SIGB cuando la planilla trae su dato; None si no lo trae.
+
+      ("veredicto", {…})  lo resuelve este script;
+      ("agente", None)    el dato está, y el control cruza con el Acta: va al evaluador;
+      ("falta", texto)    falta un dato que la planilla no trae: lo completa la analista.
+    """
+    if cid not in ("C11", "C19", "S03", "S30"):
+        return None
+    sigb = cargar_herramienta("cargar-sigb")
+    cubre = sigb.cubre(ficha)
+    if cid == "S03":
+        return _s03(sigb, ficha, cat)
+    if cid not in cubre:
+        return None
+    if cid == "C11":
+        return "agente", None
+    if cid == "C19":
+        return _c19(sigb, ficha)
+    return _s30(sigb, ficha, cat)
+
+
 def resolver(ficha, val, solo=None):
     """({control: veredicto}, {control: campo_analista}, [los que quedan]).
 
@@ -128,6 +281,18 @@ def resolver(ficha, val, solo=None):
         if externo:
             etiqueta = cat.get("campo_analista") or cat.get("nombre")
             prev = cargados.get(cid) or {}
+            # La planilla de SIGB trae el dato: no se le pide a la analista.
+            # Lo que ella ya cargó a mano manda sobre la planilla.
+            por = None if campo_con_trabajo(prev) else por_sigb(cid, ficha, cat)
+            falta = None
+            if por and por[0] == "agente":
+                quedan.append(cid)
+                continue
+            if por and por[0] == "veredicto":
+                veredictos[cid] = dict(base, **por[1])
+                continue
+            if por and por[0] == "falta":
+                falta = por[1]
             campos[cid] = {
                 "etiqueta": etiqueta,
                 **({"sistema": cat["sistema"]} if cat.get("sistema") else {}),
@@ -143,7 +308,7 @@ def resolver(ficha, val, solo=None):
                       else ("del correo, que vive fuera del paquete"
                             if cat.get("alcance") == "previo" else "del analista"))
                 veredictos[cid] = dict(base, estado="pendiente_dato", hallazgo=(
-                    f"Falta el dato {de}: {etiqueta}"))
+                    falta or f"Falta el dato {de}: {etiqueta}"))
                 continue
             # Ya cargado: lo juzga el agente contra lo que la analista encontró.
 
